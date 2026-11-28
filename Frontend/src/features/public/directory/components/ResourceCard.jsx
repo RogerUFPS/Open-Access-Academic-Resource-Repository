@@ -114,17 +114,32 @@ export default function ResourceCard({ resource, type }) {
   const title = resource.name ?? resource.title;
   const institution = resource.institution ?? resource.editorial_name;
 
+  const cardGridClass = isDatabase
+    ? "grid gap-x-4 gap-y-4 border-b border-[#e2dcd7] px-2 py-5 sm:grid-cols-[56px_minmax(0,1fr)_auto] sm:items-start sm:px-3"
+    : "grid grid-cols-[90px_minmax(0,1fr)] items-start gap-x-4 gap-y-4 border-b border-[#e2dcd7] px-2 py-5 sm:grid-cols-[130px_minmax(0,1fr)_auto] sm:px-3";
+
   return (
-    <article className="grid gap-x-4 gap-y-4 border-b border-[#e2dcd7] px-2 py-5 sm:grid-cols-[56px_minmax(0,1fr)_auto] sm:items-start sm:px-3">
-      <ResourceThumb
-        className="h-12 w-12"
-        fallback={isDatabase ? "BD" : "R"}
-        imageClassName="h-12 w-12 rounded-md border border-[#e7dfd9] bg-white p-1"
-        loading="lazy"
-        name={title}
-        thumbnailSrc={resource.url_image_thumbnail}
-        src={resource.url_image}
-      />
+    <article className={cardGridClass}>
+      {isDatabase ? (
+        <ResourceThumb
+          className="h-12 w-12"
+          fallback="BD"
+          imageClassName="h-12 w-12 rounded-md border border-[#e7dfd9] bg-white p-1"
+          loading="lazy"
+          name={title}
+          thumbnailSrc={resource.url_image_thumbnail}
+          src={resource.url_image}
+        />
+      ) : (
+        <ResourceThumb
+          fallback="R"
+          loading="lazy"
+          name={title}
+          thumbnailSrc={resource.url_image_thumbnail}
+          src={resource.url_image}
+          variant="cover"
+        />
+      )}
 
       <div className="min-w-0">
         <h2 className="text-lg font-bold leading-6 text-[#1f1a1a] sm:text-xl">

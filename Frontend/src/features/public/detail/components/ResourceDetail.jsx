@@ -80,13 +80,23 @@ export default function ResourceDetail({ resource, type, includedDatabases = [] 
 
       <header className="mt-6 grid gap-6 border-b border-[#e7dfd9] pb-7 sm:grid-cols-[1fr_auto] sm:items-end sm:pb-9">
         <div className="flex flex-col items-start gap-4 sm:flex-row sm:gap-6">
-          <ResourceThumb
-            className="h-20 w-20 sm:h-24 sm:w-24"
-            fallback={isDatabase ? "BD" : "R"}
-            imageClassName="h-20 w-20 shrink-0 rounded-md border border-[#e7dfd9] bg-white p-2 sm:h-24 sm:w-24"
-            name={resource.name}
-            src={resource.url_image}
-          />
+          {isDatabase ? (
+            <ResourceThumb
+              className="h-20 w-20 sm:h-24 sm:w-24"
+              fallback="BD"
+              imageClassName="h-20 w-20 shrink-0 rounded-md border border-[#e7dfd9] bg-white p-2 sm:h-24 sm:w-24"
+              name={resource.name}
+              src={resource.url_image}
+            />
+          ) : (
+            <ResourceThumb
+              fallback="R"
+              name={resource.name}
+              src={resource.url_image}
+              thumbnailSrc={resource.url_image_thumbnail}
+              variant="cover"
+            />
+          )}
           <div>
             <p className="text-sm font-bold uppercase tracking-[0.12em] text-[#7f1218]">
               {isDatabase ? "Base de datos" : "Revista académica"}
