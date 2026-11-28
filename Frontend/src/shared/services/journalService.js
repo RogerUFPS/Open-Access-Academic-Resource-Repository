@@ -1,19 +1,19 @@
 import { fetchPublicApi, PublicApiError, readPage } from "@/shared/services/publicApi";
-import { capitalizeWords } from "@/shared/utils/formatText";
+import { formatResourceName } from "@/shared/utils/formatText";
 
 const endpoint = "/api/journals/public/";
 
 function capitalizeNamedItems(items) {
   return (items ?? []).map((item) => (
     item && typeof item === "object"
-      ? { ...item, name: capitalizeWords(item.name) }
+      ? { ...item, name: formatResourceName(item.name) }
       : item
   ));
 }
 
 function displayNames(items) {
   const names = (items ?? []).map((item) => item.name).filter(Boolean);
-  return names.length ? names.join(", ") : "No especificado";
+  return names.join(", ");
 }
 
 function mapJournal(journal) {
@@ -23,31 +23,23 @@ function mapJournal(journal) {
   const materialTypes = capitalizeNamedItems(journal.material_types);
   const academicPrograms = capitalizeNamedItems(journal.academic_programs);
   const platforms = capitalizeNamedItems(journal.platforms);
+  const licenses = capitalizeNamedItems(journal.licenses);
 
   return {
     ...journal,
-    title: capitalizeWords(journal.title),
-    editorial_name: capitalizeWords(journal.editorial_name),
+    title: formatResourceName(journal.title),
+    editorial_name: formatResourceName(journal.editorial_name),
     languages,
     countries,
     knowledge_areas: knowledgeAreas,
     material_types: materialTypes,
     academic_programs: academicPrograms,
     platforms,
-    name: capitalizeWords(journal.title),
-    description: "",
-    institution: capitalizeWords(journal.editorial_name) ?? "No especificado",
+    licenses,
+    name: formatResourceName(journal.title),
+    institution: formatResourceName(journal.editorial_name),
     country: displayNames(countries),
-    url: "",
-    access_label: "Abrir sitio oficial",
-    geographic_coverage: displayNames(countries),
-    language: displayNames(languages),
-    coverage_period: journal.publication_date ?? "No especificado",
-    material_type: displayNames(materialTypes),
-    license: journal.license,
     identifiers: journal.issn ? [{ identifier_type: "ISSN", identifier_value: journal.issn }] : [],
-    links: [],
-    subject_areas: knowledgeAreas.map((area) => area.name),
   };
 }
 
