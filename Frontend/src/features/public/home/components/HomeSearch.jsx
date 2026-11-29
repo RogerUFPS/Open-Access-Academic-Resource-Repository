@@ -8,7 +8,7 @@ export default function HomeSearch() {
     "min-h-11 border-b-2 px-3 text-sm font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#a3141c] sm:px-4";
 
   return (
-    <div className="mt-8 max-w-2xl rounded-xl border border-[#e7dfd9] bg-white p-4 shadow-[0_12px_36px_rgba(54,35,28,0.08)] sm:p-5">
+    <div className="mt-6 w-full max-w-[700px] rounded-xl border border-[#e7dfd9] bg-white p-4 text-left shadow-[0_14px_38px_rgba(18,5,7,0.32)] sm:p-5">
       <div className="mb-4 flex border-b border-[#e7dfd9]" role="group" aria-label="Tipo de recurso">
         <button
           type="button"
