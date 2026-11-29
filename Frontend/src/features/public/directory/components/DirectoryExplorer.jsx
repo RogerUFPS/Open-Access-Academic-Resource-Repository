@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ChevronLeft, ChevronRight, RotateCw, X } from "lucide-react";
 import Filters from "@/features/public/directory/components/Filters";
+import DatabaseGallery from "@/features/public/directory/components/DatabaseGallery";
 import ResourceCard from "@/features/public/directory/components/ResourceCard";
 import SearchBar from "@/features/public/directory/components/SearchBar";
 import { getDirectoryCatalogs } from "@/features/public/directory/directoryCatalogService";
@@ -55,7 +56,28 @@ function getActiveChips(state, catalogs) {
   return chips;
 }
 
-function ResultSkeleton() {
+function ResultSkeleton({ type }) {
+  if (type === "database") {
+    return (
+      <ul
+        aria-label="Cargando recursos"
+        className="mt-5 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3"
+        role="status"
+      >
+        {[1, 2, 3, 4, 5, 6].map((item) => (
+          <li className="animate-pulse overflow-hidden rounded-md border border-[#e2dcd7] bg-white" key={item}>
+            <div className="aspect-[4/3] w-full bg-[#efedeb]" />
+            <div className="flex items-center justify-between gap-3 px-4 py-3.5">
+              <div className="h-5 w-2/3 rounded bg-[#efedeb]" />
+              <div className="h-11 w-11 shrink-0 rounded-full bg-[#efedeb]" />
+            </div>
+          </li>
+        ))}
+        <li className="sr-only">Cargando recursos…</li>
+      </ul>
+    );
+  }
+
   return (
     <ul aria-label="Cargando recursos" className="mt-4 divide-y divide-[#e2dcd7]" role="status">
       {[1, 2, 3].map((item) => (
@@ -376,7 +398,7 @@ export default function DirectoryExplorer() {
             )}
 
             {loading ? (
-              <ResultSkeleton />
+              <ResultSkeleton type={type} />
             ) : error ? (
               <div aria-live="polite" className="mt-5 rounded-md border border-[#e3b9b8] bg-[#fff7f6] px-5 py-8 text-center" role="alert">
                 <p className="text-xl font-bold text-[#7f1218]">No se pudo cargar el directorio</p>
@@ -391,13 +413,17 @@ export default function DirectoryExplorer() {
                 </button>
               </div>
             ) : resources.length > 0 ? (
-              <ul className="divide-y divide-[#e2dcd7]">
-                {resources.map((resource) => (
-                  <li key={`${type}-${resource.id}`}>
-                    <ResourceCard resource={resource} type={type} />
-                  </li>
-                ))}
-              </ul>
+              type === "database" ? (
+                <DatabaseGallery key={requestKey} resources={resources} />
+              ) : (
+                <ul className="divide-y divide-[#e2dcd7]">
+                  {resources.map((resource) => (
+                    <li key={`${type}-${resource.id}`}>
+                      <ResourceCard resource={resource} type={type} />
+                    </li>
+                  ))}
+                </ul>
+              )
             ) : (
               <div className="mt-5 rounded-md border border-dashed border-[#e2dcd7] px-5 py-10 text-center">
                 <p className="text-xl font-bold text-[#1f1a1a]">No encontramos resultados</p>
