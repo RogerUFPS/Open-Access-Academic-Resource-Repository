@@ -190,5 +190,7 @@ export async function mutateAgent(path, method, body) {
   if (typeof path !== "string" || !ALLOWED_AGENT_MUTATIONS.some(([verb, pattern]) => verb === method && pattern.test(path))) {
     return { status: 400, data: { detail: "La operación del módulo de IA solicitada no es válida." } };
   }
-  return mutateBackend(path, method, body, 90000);
+  // Cancelar puede recargar el modelo anterior en CPU. El Backend controla
+  // el plazo de carga; no cortar aquí la restauración a los 90 segundos.
+  return mutateBackend(path, method, body, path === "/api/agent/models/cancel/" ? null : 90000);
 }

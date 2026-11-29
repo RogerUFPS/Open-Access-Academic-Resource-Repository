@@ -493,7 +493,7 @@ export default function AgentPanel({ compact = false, onClose = null, expandHref
                           </div>
                           {elapsedSeconds >= 12 && (
                             <p className="text-xs leading-5 text-[#5c5252]">
-                              Si el modelo está iniciando en frío, la primera respuesta puede tardar varios minutos.
+                              La consulta puede tardar decenas de minutos, especialmente si hay otros turnos en cola.
                               No hace falta reenviar tu pregunta; seguiremos consultando el estado automáticamente.
                             </p>
                           )}
