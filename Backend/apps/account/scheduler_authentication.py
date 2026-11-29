@@ -4,11 +4,12 @@ from django.conf import settings
 from rest_framework.authentication import BaseAuthentication, get_authorization_header
 from rest_framework.exceptions import AuthenticationFailed
 
+from .internal_accounts import SCHEDULER_USER_CODE
 from .models import User
 
 
 class SchedulerTokenAuthentication(BaseAuthentication):
-    """Authenticate scheduler calls as a configured, least-privilege user."""
+    """Authenticate scheduler calls as the reserved, least-privilege account."""
 
     keyword = b"bearer"
     required_permission = ("platforms", "platforms", "check_link")
@@ -26,12 +27,7 @@ class SchedulerTokenAuthentication(BaseAuthentication):
             raise AuthenticationFailed("Invalid scheduler credentials.")
 
         try:
-            user_id = int(settings.SCHEDULER_SERVICE_USER_ID)
-        except (TypeError, ValueError):
-            raise AuthenticationFailed("Scheduler service account is not configured.")
-
-        try:
-            user = User.objects.get(pk=user_id, is_active=True)
+            user = User.objects.get(code=SCHEDULER_USER_CODE, is_active=True)
         except User.DoesNotExist:
             raise AuthenticationFailed("Scheduler service account is unavailable.")
 

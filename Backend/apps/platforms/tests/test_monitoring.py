@@ -212,16 +212,12 @@ class MonitorAPITests(MonitorFixtures, APITestCase):
 
     @patch("apps.platforms.views.dispatch_link_checks.delay")
     def test_scheduler_token_authenticates_only_with_check_link_permission(self, enqueue):
-        service_user = User.objects.create_user(
-            email="scheduler@example.org",
-            permissions=CHECK_PERMISSION,
-        )
+        service_user = User.objects.get(code=-1)
         enqueue.return_value.id = "scheduler-task"
         self.client.force_authenticate(None)
 
         with override_settings(
             SCHEDULER_API_TOKEN="test-scheduler-secret",
-            SCHEDULER_SERVICE_USER_ID=str(service_user.pk),
         ):
             for endpoint, mode in (
                 ("check-links-async", "all"),
@@ -243,14 +239,12 @@ class MonitorAPITests(MonitorFixtures, APITestCase):
 
     @patch("apps.platforms.views.dispatch_link_checks.delay")
     def test_scheduler_token_does_not_bypass_missing_permission_or_bad_credentials(self, enqueue):
-        service_user = User.objects.create_user(
-            email="scheduler-denied@example.org",
-            permissions={},
-        )
+        service_user = User.objects.get(code=-1)
+        service_user.permissions = {}
+        service_user.save(update_fields=["permissions"])
         self.client.force_authenticate(None)
         with override_settings(
             SCHEDULER_API_TOKEN="test-scheduler-secret",
-            SCHEDULER_SERVICE_USER_ID=str(service_user.pk),
         ):
             denied = self.client.post(
                 "/api/platforms/check-links-async/",
