@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import PublicLayout from "@/shared/layouts/PublicLayout";
 import HomeSearch from "@/features/public/home/components/HomeSearch";
@@ -9,49 +10,46 @@ export default function HomePage() {
   return (
     <PublicLayout>
       <main className="flex-1">
-        <section className="bg-[#faf7f4]">
-          <div className="mx-auto grid max-w-7xl items-center gap-10 px-5 py-12 sm:px-8 sm:py-16 lg:grid-cols-[1.1fr_0.9fr] lg:gap-14 lg:py-20">
-            <div>
-              <h1 className="max-w-3xl text-4xl font-bold leading-[1.05] tracking-tight text-[#1f1a1a] sm:text-5xl lg:text-6xl">
-                Conocimiento para <span className="text-[#a3141c]">llegar más lejos.</span>
-              </h1>
-              <p className="mt-5 max-w-xl text-base leading-7 text-[#5c5252] sm:text-lg">
-                Explora recursos académicos, revistas y bases de datos para acompañar tu investigación.
-              </p>
-              <HomeSearch />
-              <Link
-                href="/directorio"
-                className="mt-5 inline-flex rounded-sm text-sm font-semibold text-[#a3141c] underline decoration-[#c9a45c] underline-offset-4 hover:text-[#8a1018] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#a3141c]"
-              >
-                Explorar todo el directorio <span aria-hidden="true" className="ml-2">→</span>
-              </Link>
+        <section className="relative isolate flex w-full items-center justify-center overflow-hidden bg-[#1a0609] px-5 py-10 sm:px-8 sm:py-12 lg:min-h-[560px]">
+          <Image
+            src="/brand/biblioteca-banner.png"
+            alt=""
+            fill
+            priority
+            sizes="100vw"
+            className="object-cover object-center"
+          />
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 bg-gradient-to-b from-[#160508]/70 via-[#24080d]/64 to-[#140407]/72"
+          />
+          <div className="relative z-10 mx-auto flex w-full max-w-4xl flex-col items-center text-center">
+            <div className="-my-8 flex justify-center sm:-my-10">
+              <Image
+                src="/brand/biblioteca_logo.png"
+                alt="Biblioteca Eduardo Cote Lamus"
+                width={1024}
+                height={1024}
+                priority
+                className="h-auto w-[190px] object-contain drop-shadow-[0_2px_10px_rgba(0,0,0,0.45)] sm:w-[240px]"
+              />
             </div>
-            <div className="relative isolate flex min-h-[280px] items-center justify-center overflow-hidden rounded-xl bg-[#7f1218] p-8 text-white shadow-[0_20px_50px_rgba(68,13,16,0.18)] sm:min-h-[340px] lg:min-h-[420px]">
-              <svg
-                aria-hidden="true"
-                className="absolute inset-0 -z-10 h-full w-full text-[#a74449]"
-                viewBox="0 0 480 420"
-                preserveAspectRatio="xMidYMid slice"
-                fill="none"
-              >
-                <defs>
-                  <pattern id="ufps-greca" width="72" height="72" patternUnits="userSpaceOnUse">
-                    <path
-                      d="M4 4h18v18h18v18H22v18H4V40h18V22H4zm36 0h18v18h18v18H58v18H40V40h18V22H40z"
-                      stroke="currentColor"
-                      strokeWidth="1.2"
-                    />
-                  </pattern>
-                </defs>
-                <rect width="480" height="420" fill="url(#ufps-greca)" opacity="0.42" />
-              </svg>
-              <p className="max-w-sm text-center text-3xl font-bold leading-tight sm:text-4xl lg:text-5xl">
-                Ideas que encuentran su fuente.
-              </p>
-            </div>
+            <h1 className="mt-2 text-3xl font-bold leading-tight tracking-tight text-white drop-shadow-[0_2px_8px_rgba(0,0,0,0.45)] sm:text-4xl lg:text-[2.625rem]">
+              Universidad Francisco de Paula Santander
+            </h1>
+            <p className="mt-2.5 max-w-2xl text-base font-medium leading-7 text-white/95 drop-shadow-[0_1px_6px_rgba(0,0,0,0.45)] sm:text-lg">
+              Bases de datos académicas para la Comunidad Institucional
+            </p>
+            <HomeSearch />
+            <Link
+              href="/directorio"
+              className="mt-4 inline-flex min-h-11 items-center rounded-sm px-2 text-sm font-semibold text-white underline decoration-[#c9a45c] underline-offset-4 transition hover:text-white/85 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
+            >
+              Explorar todo el directorio <span aria-hidden="true" className="ml-2">→</span>
+            </Link>
           </div>
         </section>
-        <section aria-label="Colecciones" className="mx-auto grid max-w-7xl gap-4 px-5 pb-12 sm:grid-cols-2 sm:px-8 lg:grid-cols-3 lg:pb-16">
+        <section aria-label="Colecciones" className="mx-auto grid max-w-7xl gap-4 px-5 pt-10 pb-12 sm:grid-cols-2 sm:px-8 sm:pt-12 lg:grid-cols-3 lg:pt-14 lg:pb-16">
           <Link
             href="/directorio?tipo=bases"
             className={collectionCardClass}
