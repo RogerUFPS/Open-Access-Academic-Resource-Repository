@@ -24,9 +24,10 @@ from apps.core.viewsets import (
 )
 
 from . import filters, models, serializers, services
+from .permissions import JournalLinkVerificationPermission
 from apps.platforms.classification import recalculate_platforms
 from apps.platforms import models as platform_models
-from apps.platforms import services as platform_services
+from apps.platforms import notifications
 from .classification import related_platform_ids
 
 
@@ -51,31 +52,11 @@ class LicenseViewSet(AuditableViewSet):
 
 def with_platform_urls(queryset, *, published_only=False):
     """Prefetch platform URLs and their latest link-check logs for journals."""
-    platform_links = (
-        models.SharedJournalPlatform.objects
-        .filter(platform__deleted_at__isnull=True)
-        .select_related("platform")
-        .prefetch_related(
-            Prefetch(
-                "platform__link_check_logs",
-                queryset=(
-                    platform_models.LinkCheckLog.objects
-                    .filter(journal_platform__isnull=True)
-                    .order_by(*platform_services.LINK_LOG_ORDERING)
-                ),
-                to_attr="_public_link_logs",
-            ),
-            Prefetch(
-                "link_check_logs",
-                queryset=(
-                    platform_models.LinkCheckLog.objects
-                    .order_by(*platform_services.LINK_LOG_ORDERING)
-                ),
-                to_attr="_journal_link_logs",
-            ),
+    platform_links = services.with_latest_platform_links(
+        models.SharedJournalPlatform.objects.filter(
+            platform__deleted_at__isnull=True,
         )
-        .order_by("platform__name")
-    )
+    ).order_by("platform__name")
     if published_only:
         platform_links = platform_links.filter(
             platform__status=platform_models.Platform.Status.PUBLICADO
@@ -295,7 +276,10 @@ class JournalViewSet(ResourceImageMixin, AuditableViewSet):
         summary="Validar y publicar revista",
         description=(
             "Valida explícitamente la ficha de una revista "
-            "y la habilita para consulta pública."
+            "y la habilita para consulta pública. Exige al menos una "
+            "plataforma publicada cuya URL pública y cuya URL de la revista "
+            "estén verificadas y disponibles (verification_status=available). "
+            "La ficha pública solo muestra las plataformas que cumplen esa regla."
         ),
         request=serializers.JournalPublishSerializer,
         responses={
@@ -375,6 +359,64 @@ class JournalViewSet(ResourceImageMixin, AuditableViewSet):
             for link in links.order_by("platform__name")
         ])
 
+    def image_changed(self, instance, request):
+        """Cambiar la imagen es editar la ficha: debe validarse de nuevo."""
+        was_published = instance.active or instance.validated_at is not None
+        serializers.JournalSerializer()._clear_validation(instance)
+        if was_published:
+            recalculate_platforms(
+                related_platform_ids([instance.pk]), user=get_acting_user(request),
+            )
+
+    @extend_schema(
+        summary="Verificar los enlaces de las asociaciones de una revista",
+        description=(
+            "Verifica, para cada asociación vigente de la revista, la URL pública "
+            "de la plataforma y la URL de la revista en esa plataforma, con el "
+            "mismo contador e historial que las demás verificaciones (manual y "
+            "automático comparten fail_count). Una asociación sin URL no se "
+            "verifica. La respuesta indica si cada asociación sirve (is_serving: "
+            "plataforma publicada y ambas URLs disponibles) y si la revista es "
+            "publicable (al menos una asociación sirve). Tras persistir solicita "
+            "la notificación de caídas confirmadas pendientes. Requiere "
+            "platforms.platforms.check_link."
+        ),
+        request=None,
+        responses={200: inline_serializer(
+            name="JournalLinksCheckResponse",
+            fields={
+                "journal": drf_serializers.IntegerField(),
+                "publishable": drf_serializers.BooleanField(),
+                "platforms": serializers.JournalPlatformRelationSerializer(many=True),
+            },
+        )},
+        tags=["Revistas - Administración"],
+    )
+    @action(
+        detail=True,
+        methods=["post"],
+        url_path="check-links",
+        permission_classes=[JournalLinkVerificationPermission],
+    )
+    def check_links(self, request, pk=None):
+        # Sin transaction.atomic: cada verificación hace HTTP fuera de la
+        # transacción y persiste su propio evento.
+        journal = self.get_object()
+        links = services.check_journal_links(
+            journal=journal,
+            user=get_acting_user(request),
+        )
+        notifications.enqueue_pending_link_failure_notification()
+        platforms = [
+            serializers._represent_journal_platform(link, include_relation_key=True)
+            for link in links
+        ]
+        return Response({
+            "journal": journal.pk,
+            "publishable": any(item["is_serving"] for item in platforms),
+            "platforms": platforms,
+        })
+
     @extend_schema(
         summary="Desactivar revista",
         description=(
@@ -426,6 +468,7 @@ class JournalViewSet(ResourceImageMixin, AuditableViewSet):
             "``DELETE`` quita la imagen. Si fue subida por este backend, "
             "también se elimina de RustFS; las URLs externas solo se "
             "desasocian."
+            " Una revista publicada queda inactiva y debe publicarse de nuevo."
         ),
         request=ImageUploadSerializer,
         responses={

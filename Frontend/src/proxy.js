@@ -24,7 +24,6 @@ function contentSecurityPolicy(nonce) {
   const images = ["'self'", "data:", "blob:", "https:", API_ORIGIN, ...extraSources(process.env.CSP_IMG_SRC)];
   if (isDev) {
     connect.push("ws:");
-    images.push("http:");
   }
   const directives = [
     "default-src 'self'",

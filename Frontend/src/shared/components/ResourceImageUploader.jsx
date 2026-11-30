@@ -1,10 +1,100 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
+import { AlertTriangle, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { extractApiErrorText } from "@/shared/services/apiClient";
 
 const MAX_SIZE = 5 * 1024 * 1024;
 const ACCEPTED_TYPES = ["image/jpeg", "image/png", "image/gif", "image/webp"];
+
+function ImageChangeWarningModal({ pendingAction, message, onCancel, onConfirm }) {
+  const titleId = useId();
+  const descriptionId = useId();
+
+  useEffect(() => {
+    if (!pendingAction) return undefined;
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") onCancel();
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [pendingAction, onCancel]);
+
+  if (!pendingAction) return null;
+
+  const isRemove = pendingAction.type === "remove";
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs"
+      onClick={onCancel}
+    >
+      <div
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        aria-describedby={descriptionId}
+        onClick={(event) => event.stopPropagation()}
+        className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-gray-100 animate-in fade-in zoom-in-95 duration-150"
+      >
+        <div className="flex items-center justify-between pb-4 border-b border-gray-100">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-full bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+              <AlertTriangle className="w-5 h-5" aria-hidden="true" />
+            </div>
+            <div>
+              <h3 id={titleId} className="font-bold text-gray-900 text-base">
+                {isRemove ? "Confirmar eliminación de imagen" : "Confirmar cambio de imagen"}
+              </h3>
+              <p className="text-xs text-gray-500 font-medium">Advertencia de publicación</p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onCancel}
+            aria-label="Cerrar advertencia"
+            className="text-gray-400 hover:text-gray-600 p-1 rounded-lg hover:bg-gray-100 transition-colors cursor-pointer"
+          >
+            <X className="w-5 h-5" aria-hidden="true" />
+          </button>
+        </div>
+
+        <div className="mt-4 space-y-4">
+          <div
+            id={descriptionId}
+            className="rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs leading-relaxed text-amber-900"
+          >
+            {message}
+          </div>
+          {!isRemove && pendingAction.file?.name && (
+            <p className="text-xs text-gray-500 truncate">
+              Archivo seleccionado: <span className="font-medium text-gray-700">{pendingAction.file.name}</span>
+            </p>
+          )}
+        </div>
+
+        <div className="flex items-center justify-end gap-2 pt-5">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={onCancel}
+            className="rounded-xl border-gray-200 text-gray-700 text-xs hover:bg-gray-50 cursor-pointer"
+          >
+            Cancelar
+          </Button>
+          <Button
+            type="button"
+            onClick={onConfirm}
+            className="rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-medium px-4 cursor-pointer"
+          >
+            Continuar
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export function ResourceImageUploader({
   value,
@@ -14,6 +104,11 @@ export function ResourceImageUploader({
   deleteImage,
   onImageChange,
   onPendingFileChange,
+  // Si se indica, se pide confirmación antes de cambiar la imagen de un
+  // recurso ya guardado (por ejemplo, porque eso lo despublica).
+  confirmChange,
+  // Recibe el recurso completo devuelto por el Backend tras subir o borrar.
+  onRecordChange,
 }) {
   const inputRef = useRef(null);
   const objectUrlRef = useRef(null);
@@ -22,6 +117,7 @@ export function ResourceImageUploader({
   const [selectedFile, setSelectedFile] = useState(null);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState("");
+  const [pendingAction, setPendingAction] = useState(null);
 
   useEffect(() => {
     if (!objectUrlRef.current) {
@@ -34,18 +130,7 @@ export function ResourceImageUploader({
     if (objectUrlRef.current) URL.revokeObjectURL(objectUrlRef.current);
   }, []);
 
-  const selectFile = async (event) => {
-    const file = event.target.files?.[0];
-    if (!file) return;
-    setError("");
-    if (!ACCEPTED_TYPES.includes(file.type)) {
-      setError("Formato no permitido. Usa JPEG, PNG, GIF o WebP.");
-      return;
-    }
-    if (file.size > MAX_SIZE) {
-      setError("La imagen supera el tamaño máximo permitido (5 MB).");
-      return;
-    }
+  const performUpload = async (file) => {
     if (objectUrlRef.current) URL.revokeObjectURL(objectUrlRef.current);
     const objectUrl = URL.createObjectURL(file);
     objectUrlRef.current = objectUrl;
@@ -62,6 +147,7 @@ export function ResourceImageUploader({
         setPreview(updated.url_image || null);
         setSelectedFile(null);
         onImageChange?.(updated.url_image || null);
+        onRecordChange?.(updated);
         onPendingFileChange?.(null);
       } catch (err) {
         setError(imageErrorMessage(err));
@@ -69,6 +155,42 @@ export function ResourceImageUploader({
         setUploading(false);
       }
     }
+  };
+
+  const performRemove = async () => {
+    setUploading(true);
+    setError("");
+    try {
+      const updated = await deleteImage(resourceId);
+      setPreview(updated.url_image || null);
+      setSelectedFile(null);
+      onImageChange?.(updated.url_image || null);
+      onRecordChange?.(updated);
+    } catch (err) {
+      setError(imageErrorMessage(err));
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const selectFile = async (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    setError("");
+    if (!ACCEPTED_TYPES.includes(file.type)) {
+      setError("Formato no permitido. Usa JPEG, PNG, GIF o WebP.");
+      return;
+    }
+    if (file.size > MAX_SIZE) {
+      setError("La imagen supera el tamaño máximo permitido (5 MB).");
+      return;
+    }
+    if (resourceId && uploadImage && confirmChange) {
+      setPendingAction({ type: "upload", file });
+      return;
+    }
+    await performUpload(file);
   };
 
   const remove = async () => {
@@ -81,17 +203,21 @@ export function ResourceImageUploader({
       onImageChange?.(null);
       return;
     }
-    setUploading(true);
-    setError("");
-    try {
-      const updated = await deleteImage(resourceId);
-      setPreview(updated.url_image || null);
-      setSelectedFile(null);
-      onImageChange?.(updated.url_image || null);
-    } catch (err) {
-      setError(imageErrorMessage(err));
-    } finally {
-      setUploading(false);
+    if (confirmChange) {
+      setPendingAction({ type: "remove" });
+      return;
+    }
+    await performRemove();
+  };
+
+  const confirmPendingAction = async () => {
+    const action = pendingAction;
+    setPendingAction(null);
+    if (!action) return;
+    if (action.type === "upload") {
+      await performUpload(action.file);
+    } else if (action.type === "remove") {
+      await performRemove();
     }
   };
 
@@ -118,6 +244,12 @@ export function ResourceImageUploader({
         </div>
       </div>
       {error && <p className="text-xs text-rose-600">{error}</p>}
+      <ImageChangeWarningModal
+        pendingAction={pendingAction}
+        message={confirmChange}
+        onCancel={() => setPendingAction(null)}
+        onConfirm={confirmPendingAction}
+      />
     </div>
   );
 }
