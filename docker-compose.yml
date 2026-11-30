@@ -24,10 +24,9 @@ x-service: &service
     - services
 
 services:
-  # Solo con --profile local-agent: CPU y pesos locales. Nunca en up normal.
+  # Agente CPU incluido en el arranque general, con pesos locales persistentes.
   agent-api:
     <<: *service
-    profiles: [local-agent]
     build:
       context: ./Agent
       target: api
@@ -53,7 +52,6 @@ services:
 
   llama:
     <<: *service
-    profiles: [local-agent]
     build:
       context: ./Agent
       target: inference

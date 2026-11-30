@@ -15,7 +15,7 @@ class AgentUnavailable(Exception):
 def configured_models():
     parsed = urlparse(settings.AGENT_URL)
     available = bool(parsed.scheme in {"http", "https"} and parsed.hostname)
-    return {name: available for name in ("qwen", "glm", "llama")}
+    return {name: available for name in ("qwen", "qwen3", "qwen35")}
 
 
 class AgentClient:

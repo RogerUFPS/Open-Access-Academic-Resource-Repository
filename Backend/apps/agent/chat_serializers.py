@@ -1,6 +1,6 @@
 from rest_framework import serializers
 
-from .models import ChatTurn, Conversation
+from .models import ChatTurn, Conversation, MODEL_CHOICES
 
 
 class StrictSerializer(serializers.Serializer):
@@ -21,7 +21,7 @@ class SubmitMessageSerializer(StrictSerializer):
 
 
 class SwitchModelSerializer(StrictSerializer):
-    model = serializers.ChoiceField(choices=["qwen", "glm", "llama"])
+    model = serializers.ChoiceField(choices=MODEL_CHOICES)
 
 
 class ChatTurnSerializer(serializers.ModelSerializer):

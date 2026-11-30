@@ -12,7 +12,7 @@ Todos los comandos de Docker se ejecutan desde la raíz del repositorio:
 
 ```bash
 cp Agent/.env.example Agent/.env
-docker compose --env-file Agent/.env --profile local-agent up --build -d agent-api
+docker compose --env-file Agent/.env up --build -d agent-api
 docker compose logs -f llama agent-api
 curl http://127.0.0.1:8001/health
 ```
@@ -27,11 +27,11 @@ forman parte de la imagen final. `LLAMA_ARG_THREADS_BATCH` controla los hilos de
 defecto). El único [Compose](../docker-compose.yml) construye y conecta ambos
 servicios mediante los targets `api` e `inference` del mismo Dockerfile.
 
-El perfil es optativo: `docker compose up -d` continúa levantando únicamente los
-servicios generales. El servidor de inferencia no publica puertos al host.
-La API privada escucha en `127.0.0.1:8001`. Para arrancar todo el conjunto con
-el agente, omitir `agent-api` del comando anterior. Para detener únicamente el
-agente: `docker compose stop agent-api llama`.
+El agente forma parte del arranque general: `docker compose up -d` levanta también
+`agent-api` y `llama`, sin activar perfiles. El servidor de inferencia no publica
+puertos al host. La API privada escucha en `127.0.0.1:8001`. Para arrancar todo
+el conjunto, omitir `agent-api` del comando anterior. Para detener únicamente
+el agente: `docker compose stop agent-api llama`.
 
 Los volúmenes `llama-cache` y `agent-data` reutilizan por defecto los nombres
 del despliegue anterior (`biblioteca-agent_llama-cache` y
@@ -117,7 +117,7 @@ Estas pruebas no requieren descargar un modelo. La prueba real de inferencia
 se ejecuta por separado:
 
 ```bash
-docker compose --env-file Agent/.env --profile local-agent run --build --rm agent-smoke
+docker compose --env-file Agent/.env run --build --rm agent-smoke
 ```
 
 También puede ejecutarse el script desde el host con las dependencias instaladas
@@ -148,7 +148,7 @@ evidencia; el adaptador de despliegue se eliminó del código operativo.
 Con `agent-api` saludable y sin consultas en curso:
 
 ```bash
-docker compose --env-file Agent/.env --profile local-agent run --rm --no-deps agent-smoke python /app/tests/smoke_light_models.py
+docker compose --env-file Agent/.env run --rm --no-deps agent-smoke python /app/tests/smoke_light_models.py
 ```
 
 Carga cada modelo secuencialmente y comprueba una herramienta forzada, argumentos

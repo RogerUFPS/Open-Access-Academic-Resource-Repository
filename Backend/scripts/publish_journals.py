@@ -9,11 +9,16 @@ BIBLIOTECA_PASSWORD. Ver --help para limitar o simular una ejecución.
 
 import argparse
 import asyncio
+from copy import copy
 import getpass
+from html import unescape
+from http.cookies import SimpleCookie
+import ipaddress
 import math
 import mimetypes
 import os
 from pathlib import Path
+import re
 import sys
 import time
 
@@ -24,24 +29,70 @@ class PublicationError(Exception):
     """Error de la API que puede mostrarse sin imprimir credenciales."""
 
 
+def is_local_http(url):
+    """Limita la compatibilidad con cookies Secure por HTTP a loopback."""
+    if url.scheme != "http":
+        return False
+    if url.host == "localhost":
+        return True
+    try:
+        return ipaddress.ip_address(url.host).is_loopback
+    except ValueError:
+        return False
+
+
+def response_error(response):
+    if "text/html" in response.headers.get("content-type", "").lower():
+        if response.status_code == 403 and "CSRF" in response.text:
+            # Django incluye el motivo en <pre> cuando DEBUG=True. No truncar
+            # el HTML antes del motivo ni imprimir toda la página de error.
+            reason = re.search(r"<pre\b[^>]*>(.*?)</pre>", response.text, re.DOTALL | re.IGNORECASE)
+            detail = "Verificación CSRF fallida."
+            if reason:
+                detail += " " + unescape(re.sub(r"<[^>]+>", "", reason.group(1))).strip()[:500]
+            return detail + " Revisa el origen, el nombre y el alcance de la cookie CSRF."
+        return "El servidor devolvió una página HTML de error; revisa sus registros."
+    return response.text[:1200]
+
+
 class Publisher:
     def __init__(self, client, csrf_cookie="csrftoken"):
         self.client = client
         self.csrf_cookie = csrf_cookie
 
     async def request(self, method, path, **kwargs):
-        headers = {"Referer": str(self.client.base_url)}
+        request = self.client.build_request(
+            method, path, headers={"Referer": str(self.client.base_url)}, **kwargs,
+        )
+        if is_local_http(request.url):
+            # Django puede marcar CSRF y sesión Secure incluso en localhost
+            # sin TLS. Aplicar la excepción solo a esta petición local, sin
+            # modificar las cookies originales ni su protección para HTTPS.
+            local_cookies = httpx.Cookies()
+            for cookie in self.client.cookies.jar:
+                local_cookie = copy(cookie)
+                local_cookie.secure = False
+                local_cookies.jar.set_cookie(local_cookie)
+            request.headers.pop("Cookie", None)
+            # CookieJar sigue comprobando dominio, path y expiración.
+            local_cookies.set_cookie_header(request)
         if method != "GET":
-            token = self.client.cookies.get(self.csrf_cookie)
-            if not token:
-                raise PublicationError("La sesión no contiene la cookie CSRF.")
-            headers["X-CSRFToken"] = token
+            cookies = SimpleCookie()
+            cookies.load(request.headers.get("Cookie", ""))
+            token = cookies.get(self.csrf_cookie)
+            if token is None:
+                raise PublicationError(
+                    f"La petición no contiene la cookie CSRF '{self.csrf_cookie}'. "
+                    "Comprueba su nombre, dominio y ruta; las cookies Secure "
+                    "requieren HTTPS fuera de localhost/loopback."
+                )
+            request.headers["X-CSRFToken"] = token.value
         # No repetir POST automáticamente: un timeout puede ocurrir después
         # de que el servidor haya guardado la imagen o publicado la revista.
-        response = await self.client.request(method, path, headers=headers, **kwargs)
+        response = await self.client.send(request)
         if not response.is_success:
             raise PublicationError(
-                f"{method} {path}: HTTP {response.status_code}: {response.text[:1200]}"
+                f"{method} {path}: HTTP {response.status_code}: {response_error(response)}"
             )
         return response
 

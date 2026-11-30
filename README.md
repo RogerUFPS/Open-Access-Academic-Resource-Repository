@@ -18,20 +18,19 @@ A Django REST API that manages the catalog, research resources, and harvesting o
 
 A Celery worker that processes resource harvesting tasks outside the API request cycle.
 
-### Optional CPU agent
+### CPU agent
 
 The root [docker-compose.yml](docker-compose.yml) also defines the private
 FastAPI agent and llama.cpp CPU inference. Both images use targets of the single
-[Agent/Dockerfile](Agent/Dockerfile). Only one model is loaded at a time.
+[Agent/Dockerfile](Agent/Dockerfile). Both services start with `docker compose up`.
+Only one model is loaded at a time.
 Create `Agent/.env` from [Agent/.env.example](Agent/.env.example), then run:
 
 ```bash
-# General services, without local inference:
+# All services, including the local CPU agent:
 docker compose up -d
 # Agent only (also starts its llama.cpp dependency):
-docker compose --env-file Agent/.env --profile local-agent up -d --build agent-api
-# General services plus the local agent:
-docker compose --env-file Agent/.env --profile local-agent up -d --build
+docker compose --env-file Agent/.env up -d --build agent-api
 # Agent unit tests, without model loading:
 docker compose --env-file Agent/.env --profile test run --build --rm --no-deps agent-tests
 ```

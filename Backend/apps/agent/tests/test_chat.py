@@ -109,7 +109,7 @@ class AnonymousChatTests(APITestCase):
         ordinary = User.objects.create_user(email="chat-reader@example.com", permissions={"agent": {"models": {"view": True}}})
         self.client.force_authenticate(ordinary)
         self.assertEqual(self.client.get("/api/agent/models/").status_code, 200)
-        self.assertEqual(self.client.post("/api/agent/models/switch/", {"model": "glm"}).status_code, 403)
+        self.assertEqual(self.client.post("/api/agent/models/switch/", {"model": "qwen3"}).status_code, 403)
         self.assertEqual(self.client.get("/api/agent/conversations/").status_code, 403)
 
     def test_unclear_flag_survives_later_clear_answers_and_pagination(self):
@@ -141,7 +141,7 @@ class AnonymousChatTests(APITestCase):
 
     def test_drain_waits_for_queued_and_running_and_blocks_new_requests(self):
         turn = self.submit()
-        state = request_switch("glm")
+        state = request_switch("qwen3")
         generation = str(state.generation)
         with patch("apps.agent.tasks.AgentClient") as client, patch.object(advance_switch, "apply_async"):
             advance_switch.run(generation)
@@ -156,7 +156,7 @@ class AnonymousChatTests(APITestCase):
             old.control.return_value = {"inflight": 0}
             client.side_effect = [Mock(__enter__=Mock(return_value=old), __exit__=Mock()), Mock(__enter__=Mock(return_value=new), __exit__=Mock())]
             advance_switch.run(generation)
-            self.assertEqual(AgentState.objects.get().active_model, "glm")
+            self.assertEqual(AgentState.objects.get().active_model, "qwen3")
             self.assertEqual(AgentState.objects.get().pending_model, "")
             new.activate.assert_called_once_with()
 
@@ -173,7 +173,7 @@ class AnonymousChatTests(APITestCase):
         self.assertEqual(QueryTopic.objects.count(), 2)
 
     def test_failed_load_stays_pending_and_retry_does_not_redrain_source(self):
-        state = request_switch("llama")
+        state = request_switch("qwen35")
         generation = str(state.generation)
         remote = Mock()
         remote.control.return_value = {"inflight": 0}
@@ -182,29 +182,29 @@ class AnonymousChatTests(APITestCase):
             client.return_value.__enter__.return_value = remote
             advance_switch.run(generation)
             state.refresh_from_db()
-            self.assertEqual((state.active_model, state.pending_model, state.phase), ("qwen", "llama", "error"))
+            self.assertEqual((state.active_model, state.pending_model, state.phase), ("qwen", "qwen35", "error"))
             self.assertTrue(state.source_drained)
             remote.activate.side_effect = None
             advance_switch.run(generation)
             state.refresh_from_db()
-            self.assertEqual((state.active_model, state.pending_model, state.phase), ("llama", "", "ready"))
+            self.assertEqual((state.active_model, state.pending_model, state.phase), ("qwen35", "", "ready"))
             remote.control.assert_called_once_with("drain")
 
     def test_old_controller_generation_cannot_change_model(self):
-        request_switch("llama")
+        request_switch("qwen35")
         with patch("apps.agent.tasks.AgentClient") as client:
             advance_switch.run(str(uuid.uuid4()))
             client.assert_not_called()
 
     def test_cancel_restores_source_if_target_is_already_loaded(self):
-        state = request_switch("llama")
+        state = request_switch("qwen35")
         state.phase = "error"
         state.source_drained = True
         state.save()
         self.client.force_authenticate(self.admin)
         with patch("apps.agent.chat_views.AgentClient") as client:
             remote = client.return_value.__enter__.return_value
-            remote.control.return_value = {"model": "llama", "loaded": True, "switching": False}
+            remote.control.return_value = {"model": "qwen35", "loaded": True, "switching": False}
             response = self.client.post("/api/agent/models/cancel/", {}, format="json")
             self.assertEqual(response.status_code, 200)
             remote.activate.assert_called_once_with()
@@ -230,14 +230,14 @@ class AnonymousChatTests(APITestCase):
         remote = Mock()
         remote.control.return_value = {"inflight": 0, "switching": False}
         def admin_switch():
-            request_switch("llama")
+            request_switch("qwen35")
             raise AgentUnavailable("Supervisor reiniciado")
         remote.verify.side_effect = admin_switch
         with patch("apps.agent.tasks.AgentClient") as client:
             client.return_value.__enter__.return_value = remote
             reconcile.run()
         state.refresh_from_db()
-        self.assertEqual(state.pending_model, "llama")
+        self.assertEqual(state.pending_model, "qwen35")
         remote.activate.assert_not_called()
 
     def test_failed_transport_is_persisted_and_flagged(self):
