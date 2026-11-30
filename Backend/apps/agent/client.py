@@ -13,30 +13,24 @@ class AgentUnavailable(Exception):
 
 
 def configured_models():
-    def available(name):
-        url = settings.AGENT_ENDPOINTS.get(name, "")
-        parsed = urlparse(url)
-        return bool(parsed.scheme in {"http", "https"} and parsed.hostname
-            and (not parsed.hostname.endswith(".modal.direct") or settings.AGENT_MODAL_KEY and settings.AGENT_MODAL_SECRET))
-    return {name: available(name) for name in ("qwen", "glm", "llama")}
+    parsed = urlparse(settings.AGENT_URL)
+    available = bool(parsed.scheme in {"http", "https"} and parsed.hostname)
+    return {name: available for name in ("qwen", "qwen3", "qwen35")}
 
 
 class AgentClient:
-    def __init__(self, name):
-        url = settings.AGENT_ENDPOINTS.get(name, "").rstrip("/")
-        if not url:
+    def __init__(self, name, timeout=None):
+        url = settings.AGENT_URL.rstrip("/")
+        if name not in configured_models() or not configured_models()[name]:
             raise AgentUnavailable("El modelo no tiene un endpoint configurado.")
         headers = {"Connection": "close"}
         if settings.AGENT_SERVICE_API_KEY:
             headers["X-API-Key"] = settings.AGENT_SERVICE_API_KEY
-        # No filtrar credenciales de Modal a un endpoint local o ajeno.
-        modal_endpoint = (urlparse(url).hostname or "").endswith(".modal.direct")
-        if modal_endpoint and settings.AGENT_MODAL_KEY and settings.AGENT_MODAL_SECRET:
-            headers.update({"Modal-Key": settings.AGENT_MODAL_KEY, "Modal-Secret": settings.AGENT_MODAL_SECRET})
         self.name = name
-        self.deadline = time.monotonic() + settings.AGENT_TIMEOUT_SECONDS
+        timeout = settings.AGENT_TIMEOUT_SECONDS if timeout is None else timeout
+        self.deadline = time.monotonic() + timeout
         self.http = httpx.Client(base_url=url, headers=headers, follow_redirects=False,
-            timeout=httpx.Timeout(settings.AGENT_TIMEOUT_SECONDS, connect=15), trust_env=False)
+            timeout=httpx.Timeout(timeout, connect=min(15, timeout)), trust_env=False)
 
     def __enter__(self):
         return self
@@ -47,7 +41,7 @@ class AgentClient:
     def call(self, method, path, **kwargs):
         # Solo repetir operaciones idempotentes, nunca POST /v1/query: una
         # desconexión allí no permite saber si ya se ejecutó la inferencia.
-        retry_safe = method == "GET" or path == "/v1/catalog/snapshots"
+        retry_safe = kwargs.pop("retry", True) and (method == "GET" or path == "/v1/catalog/snapshots")
         delay = 2
         while True:
             remaining = self.deadline - time.monotonic()
@@ -76,16 +70,25 @@ class AgentClient:
             self.call("POST", "/v1/catalog/snapshots", json={"digest": digest, "snapshot": payload})
         return digest
 
-    def query(self, prompt, snapshot, etag, previous_prompt="", previous_topic=""):
+    def query(self, prompt, snapshot, etag, previous_prompt="", previous_topic="", previous_state=None):
         digest = self.sync_catalog(snapshot, etag)
         return self.call("POST", "/v1/query", json={"prompt": prompt, "model_name": self.name,
             "catalog_digest": digest, "previous_prompt": previous_prompt,
-            "previous_topic": previous_topic, "return_analysis": True})
+            "previous_topic": previous_topic, "return_analysis": True,
+            **({'previous_state': previous_state} if previous_state else {})})
 
     def control(self, action="status"):
         return self.call("GET" if action == "status" else "POST", f"/v1/control/{action}")
 
     def verify(self):
         status = self.call("GET", "/v1/models")
-        if status.get("modelo_predeterminado") != self.name:
+        if status.get("modelo_predeterminado") != self.name or not status.get("loaded"):
             raise AgentUnavailable("El endpoint sirve un modelo distinto al solicitado.")
+        self.call("GET", "/ready", retry=False)
+
+    def activate(self):
+        # Idempotente en el agente. Si se pierde la respuesta, el reconciliador
+        # verifica/reintenta; nunca repite una consulta del usuario.
+        self.call("POST", "/v1/control/switch", json={"model_name": self.name})
+        self.verify()
+        self.control("resume")

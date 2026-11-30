@@ -9,7 +9,8 @@ from rest_framework.test import APITestCase
 from apps.account.models import User
 from apps.agent.models import AgentState, ChatTurn, Conversation, QueryTopic
 from apps.agent.services import finish_turn, request_switch
-from apps.agent.tasks import advance_switch, process_turn
+from apps.agent.tasks import advance_switch, process_turn, reconcile
+from apps.agent.client import AgentUnavailable
 
 
 GOOD = {"estado": "ok", "mensaje": None, "programas_seleccionados": [
@@ -20,8 +21,19 @@ SNAPSHOT = {"programas": [{"id": 12, "nombre": "Sistemas"}], "areas": [{"id": 7,
     "plataformas": [{"id": 3, "nombre": "Plataforma"}]}
 
 
-@override_settings(AGENT_ENDPOINTS={"qwen": "http://qwen", "glm": "http://glm", "llama": "http://llama"})
+@override_settings(AGENT_URL="http://agent:8000")
 class AnonymousChatTests(APITestCase):
+    def test_worker_passes_structured_state_to_next_turn(self):
+        first = self.submit()
+        state = {'version': 1, 'tema': 'inteligencia artificial', 'idioma': 'es',
+                 'programas': [12], 'programas_excluidos': [], 'filtros': [], 'catalog_digest': None}
+        finish_turn(first.data['id'], GOOD, {'estado_consulta': state, 'tema': state['tema']})
+        second = self.submit('Y en inglés')
+        with patch('apps.agent.tasks.AgentClient') as client, patch('apps.agent.views.cached_public_snapshot', return_value=(SNAPSHOT, 'digest')):
+            client.return_value.__enter__.return_value.query.return_value = {'respuesta': GOOD, 'analisis': {}, 'modelo': 'qwen'}
+            process_turn.run(second.data['id'])
+            self.assertEqual(client.return_value.__enter__.return_value.query.call_args.kwargs['previous_state'], state)
+
     def setUp(self):
         self.publisher = patch("apps.agent.services.enqueue_turn").start()
         self.switch_publisher = patch("apps.agent.services.enqueue_switch").start()
@@ -48,6 +60,16 @@ class AnonymousChatTests(APITestCase):
         self.assertEqual(history.data["total_items"], 1)
         self.assertEqual(history["Cache-Control"], "private, no-store")
         self.assertNotIn("Set-Cookie", history)
+
+    def test_catalog_information_is_valid_and_not_an_unclear_answer(self):
+        from apps.agent.chat_serializers import AgentResultSerializer
+        result = {'estado': 'informacion_catalogo', 'mensaje': 'Plataforma: 0 revistas asociadas.',
+            'programas_seleccionados': [], 'busquedas': [], 'filtros_no_aplicados': []}
+        serializer = AgentResultSerializer(data=result)
+        self.assertTrue(serializer.is_valid(), serializer.errors)
+        submitted = self.submit()
+        finish_turn(submitted.data['id'], result)
+        self.assertFalse(ChatTurn.objects.get(pk=submitted.data['id']).unclear)
 
     def test_no_user_relation_and_redaction_even_with_logged_in_account(self):
         self.client.force_login(self.admin)
@@ -87,7 +109,7 @@ class AnonymousChatTests(APITestCase):
         ordinary = User.objects.create_user(email="chat-reader@example.com", permissions={"agent": {"models": {"view": True}}})
         self.client.force_authenticate(ordinary)
         self.assertEqual(self.client.get("/api/agent/models/").status_code, 200)
-        self.assertEqual(self.client.post("/api/agent/models/switch/", {"model": "glm"}).status_code, 403)
+        self.assertEqual(self.client.post("/api/agent/models/switch/", {"model": "qwen3"}).status_code, 403)
         self.assertEqual(self.client.get("/api/agent/conversations/").status_code, 403)
 
     def test_unclear_flag_survives_later_clear_answers_and_pagination(self):
@@ -119,7 +141,7 @@ class AnonymousChatTests(APITestCase):
 
     def test_drain_waits_for_queued_and_running_and_blocks_new_requests(self):
         turn = self.submit()
-        state = request_switch("glm")
+        state = request_switch("qwen3")
         generation = str(state.generation)
         with patch("apps.agent.tasks.AgentClient") as client, patch.object(advance_switch, "apply_async"):
             advance_switch.run(generation)
@@ -134,10 +156,9 @@ class AnonymousChatTests(APITestCase):
             old.control.return_value = {"inflight": 0}
             client.side_effect = [Mock(__enter__=Mock(return_value=old), __exit__=Mock()), Mock(__enter__=Mock(return_value=new), __exit__=Mock())]
             advance_switch.run(generation)
-            self.assertEqual(AgentState.objects.get().active_model, "glm")
+            self.assertEqual(AgentState.objects.get().active_model, "qwen3")
             self.assertEqual(AgentState.objects.get().pending_model, "")
-            new.verify.assert_called_once()
-            new.control.assert_called_once_with("resume")
+            new.activate.assert_called_once_with()
 
     def test_inference_task_uses_backend_catalog_and_is_not_repeated(self):
         turn = self.submit()
@@ -150,6 +171,74 @@ class AnonymousChatTests(APITestCase):
                 self.assertEqual(client.return_value.__enter__.return_value.query.call_count, 1)
         self.assertEqual(ChatTurn.objects.get().status, "completed")
         self.assertEqual(QueryTopic.objects.count(), 2)
+
+    def test_failed_load_stays_pending_and_retry_does_not_redrain_source(self):
+        state = request_switch("qwen35")
+        generation = str(state.generation)
+        remote = Mock()
+        remote.control.return_value = {"inflight": 0}
+        remote.activate.side_effect = AgentUnavailable("No se pudo cargar")
+        with patch("apps.agent.tasks.AgentClient") as client:
+            client.return_value.__enter__.return_value = remote
+            advance_switch.run(generation)
+            state.refresh_from_db()
+            self.assertEqual((state.active_model, state.pending_model, state.phase), ("qwen", "qwen35", "error"))
+            self.assertTrue(state.source_drained)
+            remote.activate.side_effect = None
+            advance_switch.run(generation)
+            state.refresh_from_db()
+            self.assertEqual((state.active_model, state.pending_model, state.phase), ("qwen35", "", "ready"))
+            remote.control.assert_called_once_with("drain")
+
+    def test_old_controller_generation_cannot_change_model(self):
+        request_switch("qwen35")
+        with patch("apps.agent.tasks.AgentClient") as client:
+            advance_switch.run(str(uuid.uuid4()))
+            client.assert_not_called()
+
+    def test_cancel_restores_source_if_target_is_already_loaded(self):
+        state = request_switch("qwen35")
+        state.phase = "error"
+        state.source_drained = True
+        state.save()
+        self.client.force_authenticate(self.admin)
+        with patch("apps.agent.chat_views.AgentClient") as client:
+            remote = client.return_value.__enter__.return_value
+            remote.control.return_value = {"model": "qwen35", "loaded": True, "switching": False}
+            response = self.client.post("/api/agent/models/cancel/", {}, format="json")
+            self.assertEqual(response.status_code, 200)
+            remote.activate.assert_called_once_with()
+            remote.control.assert_called_once_with()
+            client.assert_called_once_with("qwen")
+        state.refresh_from_db()
+        self.assertEqual((state.active_model, state.pending_model, state.phase), ("qwen", "", "ready"))
+
+    def test_recovery_claims_generation_instead_of_loading_outside_controller(self):
+        state, _ = AgentState.objects.get_or_create(pk=1, defaults={"active_model": "qwen"})
+        remote = Mock()
+        remote.control.return_value = {"inflight": 0, "switching": False}
+        remote.verify.side_effect = AgentUnavailable("Supervisor reiniciado")
+        with patch("apps.agent.tasks.AgentClient") as client:
+            client.return_value.__enter__.return_value = remote
+            reconcile.run()
+        state.refresh_from_db()
+        self.assertEqual((state.pending_model, state.phase), ("qwen", "draining"))
+        remote.activate.assert_not_called()
+
+    def test_recovery_does_not_overwrite_a_new_administrator_switch(self):
+        state, _ = AgentState.objects.get_or_create(pk=1, defaults={"active_model": "qwen"})
+        remote = Mock()
+        remote.control.return_value = {"inflight": 0, "switching": False}
+        def admin_switch():
+            request_switch("qwen35")
+            raise AgentUnavailable("Supervisor reiniciado")
+        remote.verify.side_effect = admin_switch
+        with patch("apps.agent.tasks.AgentClient") as client:
+            client.return_value.__enter__.return_value = remote
+            reconcile.run()
+        state.refresh_from_db()
+        self.assertEqual(state.pending_model, "qwen35")
+        remote.activate.assert_not_called()
 
     def test_failed_transport_is_persisted_and_flagged(self):
         turn = self.submit()

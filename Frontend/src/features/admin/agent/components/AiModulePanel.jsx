@@ -53,20 +53,20 @@ const PHASE_META = {
   switching: {
     label: "Cambiando modelo",
     state: "info",
-    description: "Validando y reactivando el modelo de destino antes de enrutar el tráfico.",
+    description: "Se libera el modelo anterior y se carga el solicitado. La primera carga puede incluir una descarga y tardar varios minutos. No se admiten nuevas consultas hasta finalizar.",
   },
   error: {
     label: "Error en transición",
     state: "error",
-    description: "Se conserva el modelo de origen y el controlador reintentará periódicamente.",
+    description: "El servicio no admite nuevas consultas. El modelo anterior puede haberse descargado de memoria; el controlador reintentará periódicamente.",
   },
 };
 
 function formatModelTitle(name) {
   const labels = {
-    qwen: "Qwen",
-    glm: "GLM",
-    llama: "Llama",
+    qwen: "Qwen3 4B Instruct 2507",
+    qwen3: "Qwen3 4B",
+    qwen35: "Qwen3.5-4B",
   };
   const key = String(name ?? "").toLowerCase();
   return labels[key] || String(name ?? "—");
@@ -107,7 +107,7 @@ function ModelControlSection({ canUpdateModels }) {
       } else {
         setFeedback({
           variant: "neutral",
-          message: `Cambio hacia ${formatModelTitle(targetModel)} iniciado. No se mostrará como activo hasta que termine el drenaje y la fase vuelva a «Listo».`,
+          message: `Cambio hacia ${formatModelTitle(targetModel)} solicitado. El panel actualizará el estado automáticamente hasta que el modelo esté listo para recibir consultas.`,
         });
       }
       await queryClient.invalidateQueries({ queryKey: queryKeys.agent.models });
@@ -130,7 +130,7 @@ function ModelControlSection({ canUpdateModels }) {
       await agentMutations.cancelModelSwitch();
       setFeedback({
         variant: "success",
-        message: "Cambio pendiente cancelado. Se conserva o reactiva el modelo de origen.",
+        message: "Cambio cancelado. El modelo de origen está listo para recibir consultas.",
       });
       await queryClient.invalidateQueries({ queryKey: queryKeys.agent.models });
     } catch (error) {
@@ -168,7 +168,7 @@ function ModelControlSection({ canUpdateModels }) {
         <div>
           <h2 className="text-lg font-bold text-[#1F242E]">Estado del modelo activo</h2>
           <p className="text-sm text-[#6B758A]">
-            Consulta y realiza cambios seguros entre modelos configurados sin interrumpir turnos en curso.
+            Se carga un solo modelo a la vez. Antes de reemplazarlo se espera a que terminen los turnos aceptados.
           </p>
         </div>
         <Button
@@ -186,13 +186,13 @@ function ModelControlSection({ canUpdateModels }) {
       {/* Tarjetas de estado del controlador */}
       <div className="grid gap-4 grid-cols-3">
         <MetricCard
-          value={data?.active_model ? formatModelTitle(data.active_model) : "Sin activo"}
-          label="Modelo activo actual"
+          value={data?.active_model ? formatModelTitle(data.active_model) : "Sin selección"}
+          label={phase === "ready" ? "Modelo activo actual" : "Modelo de origen"}
           delta={phaseMeta.label}
         />
         <MetricCard
           value={data?.pending_model ? formatModelTitle(data.pending_model) : "Ninguno"}
-          label="Cambio pendiente"
+          label={data?.pending_model === data?.active_model && transitioning ? "Recuperación pendiente" : "Cambio pendiente"}
           delta={
             data?.pending_model
               ? "Aún no está activo; esperando fin de transición"
@@ -223,11 +223,17 @@ function ModelControlSection({ canUpdateModels }) {
               onClick={handleCancelSwitch}
             >
               <RotateCcw className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
-              {busyAction === "cancel" ? "Cancelando…" : "Cancelar cambio"}
+              {busyAction === "cancel" ? "Restaurando origen…" : "Cancelar y restaurar origen"}
             </Button>
           )}
         </div>
       </div>
+
+      {busyAction === "cancel" && (
+        <Notice live>
+          <p className="text-sm">Restaurando el modelo de origen. Si necesita volver a cargarse, puede tardar varios minutos. El estado se seguirá actualizando automáticamente.</p>
+        </Notice>
+      )}
 
       {data?.last_error && (
         <Notice variant="error" live>
@@ -237,7 +243,7 @@ function ModelControlSection({ canUpdateModels }) {
               <p className="font-semibold">Último error reportado por el controlador</p>
               <p className="whitespace-pre-wrap break-words">{String(data.last_error)}</p>
               <p className="text-xs opacity-90">
-                Mientras persista el error se conserva el modelo de origen y el controlador reintenta periódicamente.
+                El controlador reintenta periódicamente. Cancelar puede requerir volver a cargar el modelo de origen antes de reabrir las consultas.
               </p>
             </div>
           </div>
@@ -255,7 +261,7 @@ function ModelControlSection({ canUpdateModels }) {
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h3 className="text-base font-bold text-[#1F242E]">Modelos disponibles</h3>
           <p className="text-xs text-[#6B758A]">
-            «Configurado» indica configuración disponible en el servidor, no una prueba remota de salud.
+            «Configurado» indica un perfil disponible para cargar. Solo el modelo marcado como «Activo» está listo para recibir consultas.
           </p>
         </div>
 
@@ -312,12 +318,12 @@ function ModelControlSection({ canUpdateModels }) {
                         </Badge>
                       )}
                       {isOriginDuringTransition && (
-                        <Badge state="warning">Origen actual (drenando)</Badge>
+                        <Badge state="warning">{phase === "draining" ? "Origen (terminando turnos)" : "Origen (sin nuevas consultas)"}</Badge>
                       )}
                       {isPendingTarget && (
                         <Badge state="info">
                           <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-                          Destino pendiente
+                          {data?.pending_model === data?.active_model ? "Recuperación pendiente" : "Destino pendiente"}
                         </Badge>
                       )}
                     </div>
@@ -328,9 +334,11 @@ function ModelControlSection({ canUpdateModels }) {
                         : fullyActive
                           ? "Atendiendo actualmente las consultas del asistente público."
                           : isPendingTarget
-                            ? "Cambio en curso: pasará a activo únicamente cuando el controlador complete el drenaje y vuelva a fase «Listo»."
+                            ? "Se marcará como activo cuando termine la carga y el servicio vuelva a admitir consultas."
                             : isOriginDuringTransition
-                              ? "Seguirá respondiendo los turnos aceptados hasta completar el cambio seguro."
+                              ? phase === "draining"
+                                ? "Termina los turnos aceptados antes de liberar el modelo de memoria."
+                                : "Puede haberse liberado de memoria. Para volver a usarlo, el controlador debe completar su carga."
                               : "Disponible para programar un cambio seguro sin interrumpir turnos actuales."}
                     </p>
                   </div>

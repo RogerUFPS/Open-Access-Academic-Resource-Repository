@@ -7,7 +7,4 @@ data/
 .env
 docs/
 README.md
-query_agent.sh
-.modal.toml
-deploy/modal/
 tests/

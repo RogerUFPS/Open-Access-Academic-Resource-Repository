@@ -1,6 +1,6 @@
 from rest_framework import serializers
 
-from .models import ChatTurn, Conversation
+from .models import ChatTurn, Conversation, MODEL_CHOICES
 
 
 class StrictSerializer(serializers.Serializer):
@@ -21,7 +21,7 @@ class SubmitMessageSerializer(StrictSerializer):
 
 
 class SwitchModelSerializer(StrictSerializer):
-    model = serializers.ChoiceField(choices=["qwen", "glm", "llama"])
+    model = serializers.ChoiceField(choices=MODEL_CHOICES)
 
 
 class ChatTurnSerializer(serializers.ModelSerializer):
@@ -69,7 +69,7 @@ class UnappliedSerializer(serializers.Serializer):
 
 
 class AgentResultSerializer(serializers.Serializer):
-    estado = serializers.ChoiceField(choices=["ok", "fuera_de_tema", "informacion_insuficiente", "error_sistema"])
+    estado = serializers.ChoiceField(choices=["ok", "informacion_catalogo", "fuera_de_tema", "informacion_insuficiente", "error_sistema"])
     mensaje = serializers.CharField(allow_null=True, max_length=4000)
     programas_seleccionados = SelectedProgramSerializer(many=True)
     busquedas = SearchSerializer(many=True)

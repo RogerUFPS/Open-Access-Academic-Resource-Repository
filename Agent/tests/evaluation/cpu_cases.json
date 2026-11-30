@@ -1,0 +1,8 @@
+[
+  {"id":"literatura","prompt":"Necesito artículos sobre inteligencia artificial aplicada a la educación","estado_esperado":"ok"},
+  {"id":"seguimiento","prompt":"Solo en español","estado_esperado":"ok","seguir":"literatura"},
+  {"id":"catalogo","prompt":"¿Cuántos programas académicos hay en el catálogo?","estado_esperado":"informacion_catalogo"},
+  {"id":"fuera_de_tema","prompt":"Dame una receta de pastel de chocolate","estado_esperado":"fuera_de_tema"},
+  {"id":"programa_explicito","prompt":"Necesito artículos sobre bases de datos para Ingeniería de Sistemas","estado_esperado":"ok"},
+  {"id":"disciplinas","prompt":"Necesito artículos sobre la enseñanza de las matemáticas","estado_esperado":"ok"}
+]

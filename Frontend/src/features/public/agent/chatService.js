@@ -152,14 +152,14 @@ export function describeChatError(error) {
     return "Ya hay una pregunta en proceso en este chat. Espera a que termine antes de enviar otra.";
   }
   if (status === 429 || code === "agent_busy") {
-    return "El asistente está atendiendo otras consultas en este momento. Espera unos segundos para reintentar sin perder tu mensaje.";
+    return "El asistente está atendiendo otras consultas en este momento. La espera puede ser de varios minutos. Conserva tu mensaje e intenta más tarde.";
   }
   if (status === 503) {
     if (code === "model_switch_pending") {
-      return "El asistente está cambiando de modelo de IA en este momento. Espera unos instantes e intenta nuevamente.";
+      return "El asistente está preparando un modelo de IA. Este proceso puede tardar varios minutos. Conserva tu mensaje e intenta más tarde.";
     }
     if (code === "agent_unavailable") {
-      return "El asistente no está disponible temporalmente porque no hay un modelo configurado. Intenta más tarde.";
+      return "El asistente no está disponible temporalmente. El modelo puede estar cargándose o recuperándose. Conserva tu mensaje e intenta más tarde.";
     }
     return "El servicio del asistente no está disponible temporalmente. Intenta nuevamente en unos instantes.";
   }

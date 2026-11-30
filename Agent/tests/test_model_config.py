@@ -1,52 +1,39 @@
-import sys
-import unittest
+"""El perfil de despliegue y la API deben identificar el mismo modelo."""
+import os
 from pathlib import Path
+import unittest
+from unittest.mock import patch
 
-
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT))
-sys.path.insert(0, str(ROOT / "src"))
-
-from deploy.model_config import build_vllm_command, deployment_environment, load_deployment_model
-
-
-def environment(name: str) -> dict[str, str]:
-    values: dict[str, str] = {}
-    for line in (ROOT / "deploy" / "models" / f"{name}.env").read_text().splitlines():
-        if line and not line.startswith("#"):
-            key, value = line.split("=", 1)
-            values[key] = value
-    return values
+from biblioteca_agent.config import Settings
+from biblioteca_agent.model import ModelDefinition, ModelConfigurationError
 
 
 class DeploymentConfigTests(unittest.TestCase):
-    def test_cloud_reimport_keeps_entire_selected_profile(self):
-        for name in ("qwen", "glm", "llama"):
-            model = load_deployment_model(environment(name))
-            self.assertEqual(load_deployment_model(deployment_environment(model)), model)
+    def test_profiles_keep_public_aliases_and_match_llama_server(self):
+        root = Path(__file__).resolve().parents[1]
+        self.assertEqual({p.stem for p in (root / 'deploy/models').glob('*.env')}, {'qwen', 'qwen3', 'qwen35'})
+        for profile, name in (('qwen', 'qwen'), ('qwen3', 'qwen3'), ('qwen35', 'qwen35')):
+            with self.subTest(profile=profile):
+                values = dict(line.split('=', 1) for line in (root / f'deploy/models/{profile}.env').read_text().splitlines()
+                              if line and not line.startswith('#'))
+                with patch.dict(os.environ, values, clear=True):
+                    settings = Settings.from_env()
+                self.assertEqual(settings.model_name, name)
+                self.assertIn(settings.served_model, settings.model_aliases)
+                self.assertEqual(settings.served_model, values['LLAMA_ARG_ALIAS'])
+                self.assertEqual(settings.model_checkpoint, values['LLAMA_ARG_HF_REPO'])
+                self.assertEqual(values['MODEL_FILE'], values['LLAMA_ARG_HF_FILE'])
+                self.assertTrue(values['MODEL_FILE'].endswith('.gguf'))
+                self.assertEqual(settings.inference_request_options,
+                                 {'chat_template_kwargs': {'enable_thinking': False}} if profile in {'qwen3', 'qwen35'} else {})
 
-    def test_qwen_uses_compose_environment_and_awq(self):
-        model = load_deployment_model(environment("qwen"))
-        command = build_vllm_command(model, api_key="internal-test-key")
+    def test_missing_endpoint_fails_instead_of_falling_back(self):
+        definition = ModelDefinition('qwen', (), 'biblioteca-qwen3-8b', 'Qwen/Qwen3-8B-GGUF', '', '', {})
+        with self.assertRaises(ModelConfigurationError):
+            definition.endpoint()
 
-        self.assertEqual(model.name, "qwen")
-        self.assertIn("Qwen/Qwen3-8B-AWQ", command)
-        self.assertIn("--quantization", command)
-        self.assertIn("--enable-auto-tool-choice", command)
-        self.assertIn("--enforce-eager", command)
-        self.assertIn("hermes", command)
-
-    def test_all_compose_model_environments_are_valid(self):
-        for name in ("qwen", "glm", "llama"):
-            with self.subTest(name=name):
-                self.assertEqual(load_deployment_model(environment(name)).name, name)
-
-    def test_non_quantized_models_do_not_emit_empty_argument(self):
-        model = load_deployment_model(environment("llama"))
-        self.assertNotIn("--quantization", build_vllm_command(model))
-
-    def test_missing_required_model_value_is_rejected(self):
-        values = environment("qwen")
-        values["MODEL_CHECKPOINT"] = ""
-        with self.assertRaises(ValueError):
-            load_deployment_model(values)
+    def test_invalid_inference_options_fail_at_startup(self):
+        for raw in ('[]', '{broken'):
+            with self.subTest(raw=raw), patch.dict(os.environ, {'AGENT_INFERENCE_OPTIONS_JSON': raw}, clear=True):
+                with self.assertRaises(RuntimeError):
+                    Settings.from_env()

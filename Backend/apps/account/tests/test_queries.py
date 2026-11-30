@@ -3,6 +3,7 @@
 from django.test import TestCase
 from rest_framework.test import APIRequestFactory
 
+from apps.account.internal_accounts import INTERNAL_USER_CODES
 from apps.account.models import AccessPreset, User
 from apps.account.views import ArchivedUsersView, UsersView
 
@@ -38,7 +39,7 @@ class UserListQueryTests(TestCase):
             )
 
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(len(response.data), User.objects.count())
+        self.assertEqual(len(response.data), User.objects.exclude(code__in=INTERNAL_USER_CODES).count())
         row = next(item for item in response.data if item["email"] == "account-query-0@example.org")
         self.assertEqual(row["presets"], [self.preset.pk])
         self.assertTrue(

@@ -5,7 +5,7 @@ from django.db import models
 from django.db.models import Q
 
 
-MODEL_CHOICES = [(name, name.upper()) for name in ("qwen", "glm", "llama")]
+MODEL_CHOICES = [("qwen", "Qwen3-4B-Instruct-2507"), ("qwen3", "Qwen3-4B"), ("qwen35", "Qwen3.5-4B")]
 
 
 class AgentState(models.Model):
