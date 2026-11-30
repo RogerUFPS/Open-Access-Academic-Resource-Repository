@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
-import { Open_Sans } from "next/font/google";
+import { openSans } from "@/shared/fonts/fonts";
 import Button from "@/shared/components/Button";
 import AccountFeedback from "@/shared/components/AccountFeedback";
 import { useAccountsApi } from "@/shared/components/AccountsProvider";
@@ -12,7 +12,6 @@ import { getUserDisplayName } from "@/shared/services/userService";
 import { queryKeys } from "@/shared/query/queryKeys";
 
 const outlineStyle = "!border-[#7f1218] !text-[#7f1218]";
-const openSans = Open_Sans({ subsets: ["latin"], weight: ["400", "600", "700"], display: "swap" });
 
 function deletionDate(value) {
   if (!value) return "—";
