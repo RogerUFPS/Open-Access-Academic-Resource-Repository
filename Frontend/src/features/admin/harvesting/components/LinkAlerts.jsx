@@ -458,7 +458,7 @@ export default function LinkAlerts() {
 
   return (
     <div className="flex-1 bg-[#F7F8FA] font-sans text-sm leading-[22px] text-[#171A1F]">
-      <div className="mx-auto flex w-full max-w-[1088px] flex-col gap-5">
+      <div className="flex w-full flex-col gap-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h1 className="text-[26px] leading-[34px] font-bold tracking-[-0.3px] min-[541px]:text-[32px] min-[541px]:leading-10">
             Disponibilidad de enlaces

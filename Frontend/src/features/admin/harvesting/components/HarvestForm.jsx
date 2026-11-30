@@ -118,7 +118,7 @@ export default function HarvestForm() {
 
   return (
     <div className="flex-1 bg-[#F7F8FA] font-sans text-sm leading-[22px] text-[#171A1F]">
-      <div className="mx-auto flex w-full max-w-[1088px] flex-col gap-5">
+      <div className="flex w-full flex-col gap-5">
         <h1 className="text-[26px] leading-[34px] font-bold tracking-[-0.3px] min-[541px]:text-[32px] min-[541px]:leading-10">Nueva cosecha de revistas</h1>
         <p className="text-sm leading-[22px] text-[#68707C] min-[541px]:text-base min-[541px]:leading-[26px]">Selecciona una base de datos de origen y configura su cosecha. Podrás consultar los resultados en las ejecuciones.</p>
         <form className="flex flex-col gap-5" onSubmit={submit} onChange={() => setError("")} aria-busy={saving}>

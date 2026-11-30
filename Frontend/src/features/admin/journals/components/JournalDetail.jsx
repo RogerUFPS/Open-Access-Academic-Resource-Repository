@@ -343,7 +343,7 @@ export default function JournalDetail({ journalId }) {
   const associatedPlatforms = Array.isArray(journal.platforms) ? journal.platforms : [];
 
   return (
-    <div className="space-y-6 max-w-5xl mx-auto">
+    <div className="w-full space-y-6">
       {actionMessage && (
         <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-medium flex items-center justify-between shadow-xs">
           <div className="flex items-center gap-2">

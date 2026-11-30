@@ -97,7 +97,7 @@ export default function ValidSintaxisManager() {
     catch (err) { setError(getErrorMessage(err)); }
   };
 
-  return <div className="mx-auto max-w-5xl space-y-6">
+  return <div className="w-full space-y-6">
     <header className="flex items-center justify-between gap-4"><div><h1 className="text-2xl font-bold">Sintaxis válidas</h1><p className="mt-1 text-sm text-gray-500">Administra los formatos de búsqueda admitidos por las plataformas.</p></div></header>
     {error && <div role="alert" className="flex gap-2 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800"><AlertCircle className="h-5 w-5 shrink-0" />{error}</div>}
     <form onSubmit={submit} className="space-y-4 rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">

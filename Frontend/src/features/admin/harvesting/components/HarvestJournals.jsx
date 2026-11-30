@@ -77,7 +77,7 @@ export default function HarvestJournals({ harvestId }) {
   const lastItem = data?.results.length ? firstItem + data.results.length - 1 : 0;
 
   return (
-    <div className="mx-auto flex w-full max-w-[1088px] flex-col gap-5 text-sm leading-[22px] text-[#171A1F]">
+    <div className="flex w-full flex-col gap-5 text-sm leading-[22px] text-[#171A1F]">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-[26px] leading-[34px] font-bold tracking-[-0.3px] min-[541px]:text-[32px] min-[541px]:leading-10">Revistas de la cosecha #{harvestId}</h1>
         <Button href="/admin/cosecha" variant="quiet">Volver a cosechas</Button>
