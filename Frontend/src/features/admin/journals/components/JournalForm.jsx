@@ -440,7 +440,7 @@ export default function JournalForm({ initialData = null, isEdit = false, publis
         event.preventDefault();
         handleSubmit("save");
       }}
-      className="max-w-6xl mx-auto"
+      className="w-full"
       noValidate
     >
       {/* Header */}

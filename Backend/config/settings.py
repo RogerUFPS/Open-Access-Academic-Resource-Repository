@@ -96,7 +96,6 @@ CELERY_BEAT_SCHEDULE = {
 }
 SCHEDULER_API_URL = os.getenv("SCHEDULER_API_URL", "http://backend:8000")
 SCHEDULER_API_TOKEN = os.getenv("SCHEDULER_API_TOKEN", "")
-SCHEDULER_SERVICE_USER_ID = os.getenv("SCHEDULER_SERVICE_USER_ID", "")
 LINK_CHECK_BATCH_SIZE = max(1, int(os.getenv("LINK_CHECK_BATCH_SIZE", "50")))
 AGENT_SNAPSHOT_CACHE_SECONDS = max(
     0, int(os.getenv("AGENT_SNAPSHOT_CACHE_SECONDS", "300"))
@@ -104,11 +103,9 @@ AGENT_SNAPSHOT_CACHE_SECONDS = max(
 AGENT_DEFAULT_MODEL = os.getenv("AGENT_DEFAULT_MODEL", "qwen")
 if AGENT_DEFAULT_MODEL not in {"qwen", "glm", "llama"}:
     raise ImproperlyConfigured("AGENT_DEFAULT_MODEL debe ser qwen, glm o llama.")
-AGENT_ENDPOINTS = {name: os.getenv(f"AGENT_{name.upper()}_URL", "").strip() for name in ("qwen", "glm", "llama")}
+AGENT_URL = os.getenv("AGENT_URL", "http://biblioteca-agent:8000").strip()
 AGENT_SERVICE_API_KEY = os.getenv("AGENT_SERVICE_API_KEY", "")
-AGENT_MODAL_KEY = os.getenv("AGENT_MODAL_KEY", "")
-AGENT_MODAL_SECRET = os.getenv("AGENT_MODAL_SECRET", "")
-AGENT_TIMEOUT_SECONDS = max(60, int(os.getenv("AGENT_TIMEOUT_SECONDS", "900")))
+AGENT_TIMEOUT_SECONDS = max(60, int(os.getenv("AGENT_TIMEOUT_SECONDS", "5400")))
 AGENT_MAX_PENDING = max(1, int(os.getenv("AGENT_MAX_PENDING", "64")))
 
 # AuditCompressor: consulta de auditoría archivada (solo lectura desde el Backend).

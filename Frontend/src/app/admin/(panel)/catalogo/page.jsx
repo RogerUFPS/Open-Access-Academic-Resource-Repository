@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { AlertCircle, Boxes } from "lucide-react";
+import { AlertCircle } from "lucide-react";
 import { useAccountsApi } from "@/shared/components/AccountsProvider";
 import CatalogManager from "@/features/admin/catalogs/CatalogManager";
 import { CATALOG_RESOURCES } from "@/features/admin/catalogs/catalogAdminService";
@@ -56,20 +56,11 @@ export default function CatalogsPage() {
 
   return (
     <div className="min-h-screen font-sans text-slate-900">
-      <main className="mx-auto max-w-6xl px-5 py-8 sm:py-10">
-        <nav aria-label="Ruta" className="text-sm text-slate-600">
-          Administración <span aria-hidden="true">/</span> <span className="font-medium text-slate-900">Catálogos</span>
-        </nav>
-
-        <header className="mt-4">
-          <div className="flex items-center gap-3">
-            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-rose-100 text-[#7f1218]">
-              <Boxes className="h-5 w-5" aria-hidden="true" />
-            </span>
-            <div>
-              <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Catálogos</h1>
-              <p className="mt-1 text-sm text-slate-600">Gestiona las instituciones, idiomas y países del repositorio.</p>
-            </div>
+      <main className="w-full">
+        <header>
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Catálogos</h1>
+            <p className="mt-1 text-sm text-slate-600">Gestiona las instituciones, idiomas y países del repositorio.</p>
           </div>
         </header>
 

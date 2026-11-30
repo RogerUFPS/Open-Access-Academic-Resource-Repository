@@ -6,6 +6,7 @@ from rest_framework import serializers, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
+from apps.account.internal_accounts import SYSTEM_USER_CODE
 from apps.account.models import User
 
 from .serializers import ImageUploadSerializer
@@ -15,8 +16,6 @@ from .storage import (
     delete_image_by_url,
     upload_image,
 )
-
-SYSTEM_USER_CODE = 0
 
 
 class PublicReadCacheMixin:

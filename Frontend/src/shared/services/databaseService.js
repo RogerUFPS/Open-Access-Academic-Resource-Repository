@@ -1,24 +1,19 @@
 import { fetchPublicApi, PublicApiError, readPage } from "@/shared/services/publicApi";
-import { capitalizeWords } from "@/shared/utils/formatText";
+import { formatResourceName } from "@/shared/utils/formatText";
 
 const endpoint = "/api/platforms/public/";
 
 function capitalizeNamedItems(items) {
   return (items ?? []).map((item) => (
     item && typeof item === "object"
-      ? { ...item, name: capitalizeWords(item.name) }
+      ? { ...item, name: formatResourceName(item.name) }
       : item
   ));
 }
 
 function displayNames(items) {
   const names = (items ?? []).map((item) => item.name).filter(Boolean);
-  return names.length ? names.join(", ") : "No especificado";
-}
-
-function formatPeriod(start, finish) {
-  if (!start && !finish) return "No especificado";
-  return `${start ?? "Inicio no especificado"} – ${finish ?? "Actualidad"}`;
+  return names.join(", ");
 }
 
 function mapPlatform(platform) {
@@ -31,32 +26,18 @@ function mapPlatform(platform) {
   const materialTypes = capitalizeNamedItems(platform.material_types);
   const academicPrograms = capitalizeNamedItems(platform.academic_programs);
   const country = displayNames(countries);
-  const url = platform.public_url ?? "";
 
   return {
     ...publicPlatform,
-    name: capitalizeWords(platform.name),
+    name: formatResourceName(platform.name),
     public_url: platform.public_url,
     institutions,
     languages,
     countries,
     knowledge_areas: knowledgeAreas,
     material_types: materialTypes,
-    description: "",
     institution: displayNames(institutions),
     country,
-    url,
-    access_label: "Abrir sitio oficial",
-    geographic_coverage: country,
-    language: displayNames(languages),
-    coverage_period: formatPeriod(platform.start_period, platform.finish_period),
-    material_type: displayNames(materialTypes),
-    license: null,
-    identifiers: [],
-    links: platform.public_url
-      ? [{ link_type: "Sitio oficial", url: platform.public_url }]
-      : [],
-    subject_areas: knowledgeAreas.map((area) => area.name),
     academic_programs: academicPrograms,
   };
 }

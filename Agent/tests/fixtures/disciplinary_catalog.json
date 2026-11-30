@@ -1,0 +1,427 @@
+{
+  "schema_version": 1,
+  "advertencia": "Relaciones públicas de programas y áreas del 2026-11-28. Revistas y plataformas sintéticas; no representan disponibilidad real.",
+  "programas": [
+    {
+      "id": 7,
+      "nombre": "enfermería",
+      "areas": [
+        31
+      ]
+    },
+    {
+      "id": 14,
+      "nombre": "ingeniería de sistemas",
+      "areas": [
+        1,
+        20
+      ]
+    },
+    {
+      "id": 19,
+      "nombre": "licenciatura en matemáticas",
+      "areas": [
+        14,
+        22
+      ]
+    },
+    {
+      "id": 28,
+      "nombre": "tecnología en obras civiles",
+      "areas": [
+        39
+      ]
+    },
+    {
+      "id": 32,
+      "nombre": "tecnología en analítica de datos",
+      "areas": [
+        2,
+        22,
+        24
+      ]
+    },
+    {
+      "id": 34,
+      "nombre": "especialización en educación mediada por las tecnologías de la información y la comunicación",
+      "areas": [
+        1,
+        16
+      ]
+    },
+    {
+      "id": 38,
+      "nombre": "especialización en práctica pedagógica",
+      "areas": [
+        15
+      ]
+    },
+    {
+      "id": 41,
+      "nombre": "maestría en ciencias biológicas",
+      "areas": [
+        28
+      ]
+    },
+    {
+      "id": 42,
+      "nombre": "maestría en educación matemática",
+      "areas": [
+        15,
+        23
+      ]
+    },
+    {
+      "id": 44,
+      "nombre": "maestría en práctica pedagógica",
+      "areas": [
+        15
+      ]
+    },
+    {
+      "id": 47,
+      "nombre": "maestría en tecnologías de la información y la comunicación (tic) aplicadas a la educación",
+      "areas": [
+        1,
+        16
+      ]
+    },
+    {
+      "id": 50,
+      "nombre": "maestría en transformación digital",
+      "areas": [
+        1,
+        46
+      ]
+    }
+  ],
+  "areas": [
+    {
+      "id": 1,
+      "nombre": "004 ciencia de la computación"
+    },
+    {
+      "id": 2,
+      "nombre": "006.312 minería de datos"
+    },
+    {
+      "id": 14,
+      "nombre": "370.71 formación de docentes"
+    },
+    {
+      "id": 15,
+      "nombre": "371.3 métodos de enseñanza y estudio"
+    },
+    {
+      "id": 16,
+      "nombre": "371.33 medios educativos (tecnología educativa)"
+    },
+    {
+      "id": 20,
+      "nombre": "500 ciencias naturales y matemáticas"
+    },
+    {
+      "id": 22,
+      "nombre": "510 matemáticas"
+    },
+    {
+      "id": 23,
+      "nombre": "510.7 estudio y enseñanza de las matemáticas"
+    },
+    {
+      "id": 24,
+      "nombre": "519.5 estadística (matemáticas estadísticas)"
+    },
+    {
+      "id": 28,
+      "nombre": "570 ciencias de la vida y biología"
+    },
+    {
+      "id": 31,
+      "nombre": "610.73 enfermería"
+    },
+    {
+      "id": 39,
+      "nombre": "624 ingeniería civil"
+    },
+    {
+      "id": 46,
+      "nombre": "658 gerencia general"
+    }
+  ],
+  "filtros": [
+    {
+      "id": 1,
+      "clave": "idioma",
+      "nombre": "Idioma",
+      "tipo": "lista",
+      "valores_validos": [
+        "es",
+        "en",
+        "pt"
+      ],
+      "formato": null
+    },
+    {
+      "id": 2,
+      "clave": "tipo_documento",
+      "nombre": "Tipo de documento",
+      "tipo": "lista",
+      "valores_validos": [
+        "articulo",
+        "tesis",
+        "libro"
+      ],
+      "formato": null
+    },
+    {
+      "id": 3,
+      "clave": "fecha_publicacion",
+      "nombre": "Fecha de publicación",
+      "tipo": "rango_anios",
+      "valores_validos": null,
+      "formato": "AAAA-AAAA"
+    }
+  ],
+  "plataformas": [
+    {
+      "id": 3,
+      "nombre": "SciELO (ejemplo)",
+      "idiomas": [
+        "es",
+        "en",
+        "pt"
+      ],
+      "idioma_principal": "es",
+      "valid_sintaxis": {
+        "booleans": [
+          "AND",
+          "OR",
+          "NOT"
+        ],
+        "parenthesis": true,
+        "fields": {
+          "title": "ti({})",
+          "subject": "su({})",
+          "language": "la({})",
+          "year": "py({})"
+        }
+      }
+    },
+    {
+      "id": 5,
+      "nombre": "Dialnet (ejemplo)",
+      "idiomas": [
+        "es"
+      ],
+      "idioma_principal": "es",
+      "valid_sintaxis": {
+        "booleans": [
+          "AND"
+        ],
+        "parenthesis": false,
+        "fields": {}
+      }
+    }
+  ],
+  "revistas": [
+    {
+      "id": 1007,
+      "titulo": "Revista de prueba enfermería",
+      "programas": [
+        7
+      ],
+      "plataformas": [
+        3
+      ],
+      "idiomas": [
+        "es",
+        "en"
+      ],
+      "tipos_documento": [
+        "articulo"
+      ],
+      "fecha_publicacion": "2023-01-01"
+    },
+    {
+      "id": 1014,
+      "titulo": "Revista de prueba ingeniería de sistemas",
+      "programas": [
+        14
+      ],
+      "plataformas": [
+        3
+      ],
+      "idiomas": [
+        "es",
+        "en"
+      ],
+      "tipos_documento": [
+        "articulo"
+      ],
+      "fecha_publicacion": "2023-01-01"
+    },
+    {
+      "id": 1019,
+      "titulo": "Revista de prueba licenciatura en matemáticas",
+      "programas": [
+        19
+      ],
+      "plataformas": [
+        3
+      ],
+      "idiomas": [
+        "es",
+        "en"
+      ],
+      "tipos_documento": [
+        "articulo"
+      ],
+      "fecha_publicacion": "2023-01-01"
+    },
+    {
+      "id": 1032,
+      "titulo": "Revista de prueba tecnología en analítica de datos",
+      "programas": [
+        32
+      ],
+      "plataformas": [
+        3
+      ],
+      "idiomas": [
+        "es",
+        "en"
+      ],
+      "tipos_documento": [
+        "articulo"
+      ],
+      "fecha_publicacion": "2023-01-01"
+    },
+    {
+      "id": 1034,
+      "titulo": "Revista de prueba especialización en educación mediada por las tecnologías de la información y la comunicación",
+      "programas": [
+        34
+      ],
+      "plataformas": [
+        3
+      ],
+      "idiomas": [
+        "es",
+        "en"
+      ],
+      "tipos_documento": [
+        "articulo"
+      ],
+      "fecha_publicacion": "2023-01-01"
+    },
+    {
+      "id": 1038,
+      "titulo": "Revista de prueba especialización en práctica pedagógica",
+      "programas": [
+        38
+      ],
+      "plataformas": [
+        3
+      ],
+      "idiomas": [
+        "es",
+        "en"
+      ],
+      "tipos_documento": [
+        "articulo"
+      ],
+      "fecha_publicacion": "2023-01-01"
+    },
+    {
+      "id": 1041,
+      "titulo": "Revista de prueba maestría en ciencias biológicas",
+      "programas": [
+        41
+      ],
+      "plataformas": [
+        3
+      ],
+      "idiomas": [
+        "es",
+        "en"
+      ],
+      "tipos_documento": [
+        "articulo"
+      ],
+      "fecha_publicacion": "2023-01-01"
+    },
+    {
+      "id": 1042,
+      "titulo": "Revista de prueba maestría en educación matemática",
+      "programas": [
+        42
+      ],
+      "plataformas": [
+        3
+      ],
+      "idiomas": [
+        "es",
+        "en"
+      ],
+      "tipos_documento": [
+        "articulo"
+      ],
+      "fecha_publicacion": "2023-01-01"
+    },
+    {
+      "id": 1044,
+      "titulo": "Revista de prueba maestría en práctica pedagógica",
+      "programas": [
+        44
+      ],
+      "plataformas": [
+        3
+      ],
+      "idiomas": [
+        "es",
+        "en"
+      ],
+      "tipos_documento": [
+        "articulo"
+      ],
+      "fecha_publicacion": "2023-01-01"
+    },
+    {
+      "id": 1047,
+      "titulo": "Revista de prueba maestría en tecnologías de la información y la comunicación (tic) aplicadas a la educación",
+      "programas": [
+        47
+      ],
+      "plataformas": [
+        3
+      ],
+      "idiomas": [
+        "es",
+        "en"
+      ],
+      "tipos_documento": [
+        "articulo"
+      ],
+      "fecha_publicacion": "2023-01-01"
+    },
+    {
+      "id": 1050,
+      "titulo": "Revista de prueba maestría en transformación digital",
+      "programas": [
+        50
+      ],
+      "plataformas": [
+        3
+      ],
+      "idiomas": [
+        "es",
+        "en"
+      ],
+      "tipos_documento": [
+        "articulo"
+      ],
+      "fecha_publicacion": "2023-01-01"
+    }
+  ]
+}

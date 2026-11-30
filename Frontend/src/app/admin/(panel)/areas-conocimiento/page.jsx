@@ -469,12 +469,8 @@ export default function Page() {
 
   return (
     <div className="min-h-screen font-sans text-slate-900">
-      <main className="mx-auto max-w-6xl px-5 py-8 sm:py-10">
-        <nav aria-label="Ruta" className="text-sm text-slate-600">
-          Administración <span aria-hidden>/</span> <span className="font-medium text-slate-900">Clasificación</span>
-        </nav>
-
-        <header className="mt-4 flex flex-wrap items-start justify-between gap-4">
+      <main className="w-full">
+        <header className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Clasificación y programas académicos</h1>
             <p className="mt-2 text-sm text-slate-600">

@@ -300,11 +300,7 @@ function RecentAuditLog() {
   return (
     <div className="font-sans text-slate-900">
       <main>
-        <nav aria-label="Ruta" className="text-sm text-slate-600">
-          Administración <span aria-hidden>/</span> <span className="font-medium text-slate-900">Bitácora</span>
-        </nav>
-
-        <header className="mt-4 flex flex-wrap items-start justify-between gap-4">
+        <header className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Bitácora de cambios</h1>
             <p className="mt-2 text-sm text-slate-600">

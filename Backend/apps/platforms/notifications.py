@@ -11,6 +11,7 @@ from django.utils import timezone
 from kombu.exceptions import OperationalError
 
 from apps.account import email
+from apps.account.internal_accounts import INTERNAL_USER_CODES
 from apps.account.models import User
 from apps.account.permissions import has_permission
 
@@ -24,7 +25,10 @@ RECIPIENT_QUERY_CHUNK_SIZE = 200
 
 def failure_recipients():
     addresses = set()
-    users = User.objects.filter(is_active=True).order_by("pk")
+    users = (
+        User.objects.filter(is_active=True)
+        .exclude(code__in=INTERNAL_USER_CODES).order_by("pk")
+    )
     last_pk = None
     while True:
         page = users if last_pk is None else users.filter(pk__gt=last_pk)

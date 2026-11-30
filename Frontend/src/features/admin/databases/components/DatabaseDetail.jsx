@@ -217,6 +217,7 @@ export default function DatabaseDetail({ platformId }) {
     ? buildPlatformChecklist({
         publicUrl: platform.public_url,
         urlStatus: verificationStatus,
+        urlImage: platform.url_image,
         validSintaxis: typeof platform.valid_sintaxis === "object" ? platform.valid_sintaxis?.id : platform.valid_sintaxis,
         institutions: platform.institutions,
         countries: platform.countries,
@@ -433,7 +434,7 @@ export default function DatabaseDetail({ platformId }) {
   const canPublish = currentStatus === "BORRADOR" && isChecklistComplete(publishChecklist);
 
   return (
-    <div className="space-y-6 max-w-5xl mx-auto">
+    <div className="w-full space-y-6">
       {/* Toast Notification */}
       {actionMessage && (
         <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-medium flex items-center justify-between shadow-xs">

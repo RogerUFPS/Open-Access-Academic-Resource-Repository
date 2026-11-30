@@ -182,19 +182,19 @@ test("admin agent permission checks respect superadmin and granular agent keys",
 
 test("admin model target is only considered active when active_model matches, pending_model is null, and phase is ready", () => {
   assert.equal(
-    adminService.isTargetActivated({ active_model: "glm", pending_model: null, phase: "ready" }, "glm"),
+    adminService.isTargetActivated({ active_model: "qwen3", pending_model: null, phase: "ready" }, "qwen3"),
     true,
   );
   assert.equal(
-    adminService.isTargetActivated({ active_model: "qwen", pending_model: "glm", phase: "draining" }, "glm"),
+    adminService.isTargetActivated({ active_model: "qwen", pending_model: "qwen3", phase: "draining" }, "qwen3"),
     false,
   );
   assert.equal(
-    adminService.isTargetActivated({ active_model: "glm", pending_model: "llama", phase: "switching" }, "glm"),
+    adminService.isTargetActivated({ active_model: "qwen3", pending_model: "qwen35", phase: "switching" }, "qwen3"),
     false,
   );
   assert.equal(
-    adminService.isTargetActivated({ active_model: "glm", pending_model: null, phase: "error" }, "glm"),
+    adminService.isTargetActivated({ active_model: "qwen3", pending_model: null, phase: "error" }, "qwen3"),
     false,
   );
 });
@@ -203,13 +203,13 @@ test("admin model mutations send expected payloads (switch with model, cancel wi
   const calls = [];
   const api = adminService.createAgentMutations(async (path, method, body) => {
     calls.push({ path, method, body });
-    if (path.endsWith("/switch/")) return { status: 202, data: { pending_model: "glm", phase: "draining" } };
+    if (path.endsWith("/switch/")) return { status: 202, data: { pending_model: "qwen3", phase: "draining" } };
     return { status: 200, data: { active_model: "qwen", pending_model: null, phase: "ready" } };
   });
 
-  const switched = await api.switchModel("glm");
+  const switched = await api.switchModel("qwen3");
   assert.equal(switched.status, 202);
-  assert.deepEqual(calls[0], { path: "/api/agent/models/switch/", method: "POST", body: { model: "glm" } });
+  assert.deepEqual(calls[0], { path: "/api/agent/models/switch/", method: "POST", body: { model: "qwen3" } });
 
   const cancelled = await api.cancelModelSwitch();
   assert.equal(cancelled.status, 200);
