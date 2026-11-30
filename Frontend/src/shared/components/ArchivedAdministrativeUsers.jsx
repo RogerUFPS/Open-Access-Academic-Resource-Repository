@@ -99,7 +99,7 @@ export default function ArchivedAdministrativeUsers() {
   const count = !loading && !error && <span className="inline-flex h-[34px] min-w-[159px] items-center justify-center rounded-full bg-[#7f1218]/5 px-[18px] text-[13px] font-semibold text-[#7f1218]" aria-live="polite">{users.length} {users.length === 1 ? "eliminado" : "eliminados"}</span>;
 
   return (
-    <section className={`${openSans.className} text-[#1F242E]`}>
+    <section className="text-[#1F242E]">
       <Link href="/admin/usuarios" className="inline-flex h-[30px] items-center text-sm font-semibold text-[#7f1218] hover:underline">← Volver a usuarios administrativos</Link>
       <h1 className="mt-3 text-[30px] leading-[48px] font-bold">Cuentas administrativas eliminadas</h1>
       <p className="mt-[3px] text-[15px] leading-6 text-[#68707C]">Cuentas retiradas del acceso a administración. Al restaurarlas recuperan su acceso y sus permisos.</p>

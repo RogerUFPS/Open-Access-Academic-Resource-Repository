@@ -180,6 +180,25 @@ export const apiClient = {
     return handleResponse(response, endpoint);
   },
 
+  getBlob: async (endpoint, options = {}) => {
+    const url = buildUrl(endpoint);
+    const response = await fetch(url, {
+      ...options,
+      method: "GET",
+      headers: {
+        Accept: "*/*",
+        ...options.headers,
+      },
+      credentials: "include",
+      cache: "no-store",
+    });
+    if (!response.ok) return handleResponse(response, endpoint);
+    return {
+      blob: await response.blob(),
+      contentDisposition: response.headers.get("content-disposition"),
+    };
+  },
+
   post: async (endpoint, body = {}, options = {}) => {
     const url = buildUrl(endpoint);
     const csrfToken = getCsrfToken();
