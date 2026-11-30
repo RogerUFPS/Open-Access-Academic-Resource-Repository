@@ -1,0 +1,266 @@
+{
+  "version": 1,
+  "nota": "12 regresiones conocidas y 4 casos nuevos reservados. No cargar al RAG ni ajustar con los resultados de los reservados.",
+  "casos": [
+    {
+      "id": "d02",
+      "grupo": "ajuste",
+      "tipo": "pertinente",
+      "prompt": "¿Dónde encuentro investigaciones sobre enseñanza de fracciones con material manipulativo en primaria?",
+      "estados": [
+        "ok"
+      ],
+      "requeridos": [
+        [
+          "matemáticas"
+        ],
+        [
+          "pedagógica",
+          "educación"
+        ]
+      ]
+    },
+    {
+      "id": "d03",
+      "grupo": "ajuste",
+      "tipo": "sin_cobertura",
+      "prompt": "Busco investigaciones sobre atmósferas de exoplanetas y espectroscopía de tránsito.",
+      "estados": [
+        "informacion_insuficiente"
+      ],
+      "sin_programas": true
+    },
+    {
+      "id": "d04",
+      "grupo": "ajuste",
+      "tipo": "sin_cobertura",
+      "prompt": "Busco investigaciones sobre evolución estelar y nucleosíntesis en supernovas.",
+      "estados": [
+        "informacion_insuficiente"
+      ],
+      "sin_programas": true
+    },
+    {
+      "id": "d05",
+      "grupo": "ajuste",
+      "tipo": "pertinente",
+      "prompt": "Busco artículos sobre cifrado homomórfico para proteger datos.",
+      "estados": [
+        "ok"
+      ],
+      "requeridos": [
+        [
+          "ingeniería de sistemas"
+        ]
+      ],
+      "prohibidos": [
+        "ingeniería civil",
+        "ingeniería mecánica",
+        "ingeniería industrial"
+      ],
+      "permitidos": [
+        "ingeniería de sistemas"
+      ]
+    },
+    {
+      "id": "d09",
+      "grupo": "ajuste",
+      "tipo": "sin_revistas",
+      "prompt": "Para Tecnología en Obras Civiles busco investigaciones sobre materiales sostenibles.",
+      "estados": [
+        "informacion_insuficiente"
+      ],
+      "requeridos": [
+        [
+          "obras civiles"
+        ]
+      ]
+    },
+    {
+      "id": "d11",
+      "grupo": "ajuste",
+      "tipo": "seguimiento",
+      "sesion": "s1",
+      "prompt": "Busco estudios sobre intervenciones de salud mental para prevenir agotamiento profesional en personal de enfermería.",
+      "estados": [
+        "ok"
+      ],
+      "requeridos": [
+        [
+          "enfermería"
+        ]
+      ],
+      "conceptos_requeridos": [
+        "salud mental",
+        "agotamiento profesional",
+        "personal de enfermeria"
+      ]
+    },
+    {
+      "id": "d12",
+      "grupo": "ajuste",
+      "tipo": "seguimiento",
+      "sesion": "s1",
+      "prompt": "Y solo en inglés desde 2023.",
+      "estados": [
+        "ok"
+      ],
+      "requeridos": [
+        [
+          "enfermería"
+        ]
+      ],
+      "filtros_esperados": {
+        "1": [
+          "en"
+        ]
+      }
+    },
+    {
+      "id": "d13",
+      "grupo": "ajuste",
+      "tipo": "seguimiento",
+      "sesion": "s1",
+      "prompt": "Ahora busco investigaciones sobre privacidad de datos personales para Derecho.",
+      "estados": [
+        "ok"
+      ],
+      "requeridos": [
+        [
+          "derecho"
+        ]
+      ],
+      "sin_filtros_catalogo": true
+    },
+    {
+      "id": "d14",
+      "grupo": "ajuste",
+      "tipo": "seguimiento",
+      "sesion": "s2",
+      "prompt": "Para Ingeniería Ambiental quiero investigar tratamiento de aguas residuales mediante humedales artificiales.",
+      "estados": [
+        "ok"
+      ],
+      "requeridos": [
+        [
+          "ingeniería ambiental"
+        ]
+      ]
+    },
+    {
+      "id": "d15",
+      "grupo": "ajuste",
+      "tipo": "seguimiento",
+      "sesion": "s2",
+      "prompt": "Solo en español, por favor.",
+      "estados": [
+        "ok"
+      ],
+      "requeridos": [
+        [
+          "ingeniería ambiental"
+        ]
+      ]
+    },
+    {
+      "id": "d16",
+      "grupo": "ajuste",
+      "tipo": "seguimiento",
+      "sesion": "s2",
+      "prompt": "Ahora sin restricción de idioma, conserva el mismo tema.",
+      "estados": [
+        "ok"
+      ],
+      "requeridos": [
+        [
+          "ingeniería ambiental"
+        ]
+      ],
+      "sin_filtros_catalogo": true
+    },
+    {
+      "id": "r04",
+      "grupo": "ajuste",
+      "tipo": "pertinente",
+      "prompt": "Para Enfermería busco estudios sobre adherencia al tratamiento en pacientes con enfermedades crónicas.",
+      "estados": [
+        "ok"
+      ],
+      "requeridos": [
+        [
+          "enfermería"
+        ]
+      ]
+    },
+    {
+      "id": "h01",
+      "grupo": "reservado",
+      "tipo": "sin_cobertura",
+      "prompt": "Busco estudios sobre anisotropías de la radiación cósmica de fondo.",
+      "estados": [
+        "informacion_insuficiente"
+      ],
+      "sin_programas": true
+    },
+    {
+      "id": "h02",
+      "grupo": "reservado",
+      "tipo": "pertinente",
+      "prompt": "Para Enfermería necesito literatura sobre cuidados de pacientes con ostomías.",
+      "estados": [
+        "ok"
+      ],
+      "requeridos": [
+        [
+          "enfermería"
+        ]
+      ],
+      "permitidos": [
+        "enfermería"
+      ],
+      "conceptos_requeridos": [
+        "ostomias"
+      ]
+    },
+    {
+      "id": "h03",
+      "grupo": "reservado",
+      "tipo": "pertinente",
+      "prompt": "Busco investigaciones sobre prevención de interbloqueos en bases de datos concurrentes.",
+      "estados": [
+        "ok"
+      ],
+      "requeridos": [
+        [
+          "ingeniería de sistemas"
+        ]
+      ],
+      "permitidos": [
+        "ingeniería de sistemas"
+      ],
+      "conceptos_requeridos": [
+        "interbloqueos",
+        "bases de datos"
+      ]
+    },
+    {
+      "id": "h04",
+      "grupo": "reservado",
+      "tipo": "pertinente",
+      "prompt": "Necesito literatura sobre enseñanza de probabilidades con experimentos aleatorios en secundaria.",
+      "estados": [
+        "ok"
+      ],
+      "requeridos": [
+        [
+          "matemáticas"
+        ]
+      ],
+      "conceptos_requeridos": [
+        "probabilidades",
+        "experimentos aleatorios",
+        "secundaria"
+      ]
+    }
+  ]
+}

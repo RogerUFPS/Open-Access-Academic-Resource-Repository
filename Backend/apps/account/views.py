@@ -14,6 +14,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from .email import EmailDeliveryError, login_link_html, send_email
+from .internal_accounts import INTERNAL_USER_CODES
 from .models import AccessPreset, SessionTermination, User
 from .permissions import PERMISSION_MATRIX
 from .security import (
@@ -114,7 +115,7 @@ class LoginView(APIView):
             email=email,
             password=serializer.validated_data["password"],
         )
-        if user is None:
+        if user is None or user.code in INTERNAL_USER_CODES:
             record_failure(request, email, "login")
             candidate = User.objects.filter(email__iexact=email, is_superadmin=True).first()
             if candidate:
@@ -483,10 +484,12 @@ class ForgotPasswordView(APIView):
         serializer.is_valid(raise_exception=True)
         email = serializer.validated_data["email"].strip()
         # Superadmin recovery deliberately queries only current, active accounts.
-        user = User.objects.filter(email__iexact=email, is_superadmin=True, is_active=True).first()
+        users = User.objects.exclude(code__in=INTERNAL_USER_CODES)
+        user = users.filter(email__iexact=email, is_superadmin=True, is_active=True).first()
         if user is None:
-            user = User.objects.filter(email__iexact=email, is_superadmin=False,
-                                       is_active=True).first()
+            user = users.filter(
+                email__iexact=email, is_superadmin=False, is_active=True,
+            ).first()
         if user is None:
             return Response({
                 "detail": "Si el correo está registrado, recibirás una contraseña provisional."
@@ -522,7 +525,10 @@ class ForgotPasswordView(APIView):
 
 class UsersView(APIView):
     def get(self, request):
-        users = User.objects.prefetch_related("presets").order_by("id")
+        users = (
+            User.objects.exclude(code__in=INTERNAL_USER_CODES)
+            .prefetch_related("presets").order_by("id")
+        )
         return Response(UserSerializer(users, many=True).data)
 
 
@@ -530,13 +536,15 @@ class ArchivedUsersView(APIView):
     def get(self, request):
         users = User.all_objects.filter(
             deleted_at__isnull=False,
-        ).prefetch_related("presets").order_by("id")
+        ).exclude(code__in=INTERNAL_USER_CODES).prefetch_related("presets").order_by("id")
         return Response(UserSerializer(users, many=True).data)
 
 
 class UserDetailView(APIView):
     def get_object(self, pk):
-        return User.all_objects.filter(pk=pk, deleted_at__isnull=True).first()
+        return User.all_objects.exclude(code__in=INTERNAL_USER_CODES).filter(
+            pk=pk, deleted_at__isnull=True,
+        ).first()
 
     def get(self, request, pk):
         user = self.get_object(pk)
@@ -588,7 +596,10 @@ class UserDetailView(APIView):
 class UserRestoreView(APIView):
     @transaction.atomic
     def post(self, request, pk):
-        user = User.all_objects.select_for_update().filter(pk=pk).first()
+        user = (
+            User.all_objects.exclude(code__in=INTERNAL_USER_CODES)
+            .select_for_update().filter(pk=pk).first()
+        )
         if user is None:
             return Response({"detail": "Cuenta no encontrada."}, status=404)
         if user.is_superadmin:
@@ -663,7 +674,7 @@ class UserPermissionsView(APIView):
         denied = recent_authentication_required(request)
         if denied:
             return denied
-        user = User.all_objects.filter(pk=pk).first()
+        user = User.all_objects.exclude(code__in=INTERNAL_USER_CODES).filter(pk=pk).first()
         if user is None or user.deleted_at is not None:
             return Response({"detail": "Cuenta no encontrada."}, status=404)
         if user.is_superadmin:
@@ -685,7 +696,7 @@ class UserPresetsView(APIView):
         denied = recent_authentication_required(request)
         if denied:
             return denied
-        user = User.all_objects.filter(pk=pk).first()
+        user = User.all_objects.exclude(code__in=INTERNAL_USER_CODES).filter(pk=pk).first()
         if user is None or user.deleted_at is not None:
             return Response({"detail": "Cuenta no encontrada."}, status=404)
         if user.is_superadmin:

@@ -3,11 +3,15 @@ import hashlib
 from rest_framework.authentication import SessionAuthentication
 from rest_framework.exceptions import AuthenticationFailed
 
+from .internal_accounts import INTERNAL_USER_CODES
+
 
 class CookieSessionAuthentication(SessionAuthentication):
     def authenticate(self, request):
         result = super().authenticate(request)
         if result is not None:
+            if result[0].code in INTERNAL_USER_CODES:
+                raise AuthenticationFailed("Internal accounts cannot use sessions.")
             return result
         cookie = request.COOKIES.get(self._session_cookie_name(request))
         if cookie:

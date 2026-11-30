@@ -137,7 +137,11 @@ class CancelSwitchView(APIView):
             source, generation = state.active_model, state.generation
         try:
             with AgentClient(source) as client:
-                client.control("resume")
+                status = client.control()
+                if status.get("model") == source and status.get("loaded") and not status.get("switching"):
+                    client.control("resume")
+                else:
+                    client.activate()
         except AgentUnavailable:
             AgentState.objects.filter(pk=1, generation=generation).update(phase="error", last_error="No se pudo reactivar el modelo anterior.")
             return Response({"detail": "No se pudo reactivar el modelo anterior."}, status=503)

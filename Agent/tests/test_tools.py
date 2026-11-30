@@ -221,7 +221,7 @@ class ModelConfigurationTests(unittest.TestCase):
         self.assertEqual(model.public_names[0], "qwen")
 
 
-class VllmAdapterTests(unittest.IsolatedAsyncioTestCase):
+class InferenceAdapterTests(unittest.IsolatedAsyncioTestCase):
     async def test_classifier_uses_forced_structured_tool(self):
         from biblioteca_agent.contracts import QueryRequest
         from biblioteca_agent.runtime import AgentRuntime

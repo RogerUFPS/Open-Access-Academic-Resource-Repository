@@ -440,9 +440,9 @@ class HarvestingViewsTestCase(APITestCase):
     @patch("apps.harvesting.views.services.run_scheduled_harvests", return_value=[])
     def test_run_due_accepts_scheduler_token_with_specific_permission(self, run_scheduled):
         from django.test import override_settings
-        service_user = User.objects.create_user(email="harvest-scheduler@example.org", permissions={"harvesting": {"schedules": {"run_due": True}}})
+        service_user = User.objects.get(code=-1)
         self.client.force_authenticate(None)
-        with override_settings(SCHEDULER_API_TOKEN="harvest-test-token", SCHEDULER_SERVICE_USER_ID=str(service_user.pk)):
+        with override_settings(SCHEDULER_API_TOKEN="harvest-test-token"):
             response = self.client.post("/api/harvesting/schedules/run-due/", HTTP_AUTHORIZATION="Bearer harvest-test-token")
             self.assertEqual(response.status_code, status.HTTP_200_OK)
             service_user.permissions = {}

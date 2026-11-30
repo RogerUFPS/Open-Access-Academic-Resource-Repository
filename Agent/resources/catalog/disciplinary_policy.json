@@ -1,0 +1,832 @@
+{
+  "version": 2,
+  "procedencia": "Política editorial local basada en las relaciones del catálogo público. No se dispone de evidencia curricular oficial; las equivalencias nuevas requieren revisión humana. Regla de propósito y materia confirmada por el usuario el 2026-11-28.",
+  "dominios": [
+    {
+      "nombre": "ciencia de la computación",
+      "alcance": "Computación, algoritmos, software, procesamiento de información y sistemas informáticos.",
+      "areas": [
+        "ciencia de la computación"
+      ]
+    },
+    {
+      "nombre": "minería de datos",
+      "alcance": "Descubrimiento de patrones y conocimiento en datos mediante métodos computacionales y aprendizaje automático.",
+      "areas": [
+        "minería de datos"
+      ]
+    },
+    {
+      "nombre": "periodismo",
+      "alcance": "Producción, investigación, verificación y difusión de información periodística.",
+      "areas": [
+        "periodismo"
+      ]
+    },
+    {
+      "nombre": "comunicación",
+      "alcance": "Procesos comunicativos humanos, medios, mensajes y comunicación social.",
+      "areas": [
+        "comunicación"
+      ]
+    },
+    {
+      "nombre": "conflictos sociales",
+      "alcance": "Conflictos entre grupos sociales, sus causas, dinámicas y resolución.",
+      "areas": [
+        "conflictos sociales"
+      ]
+    },
+    {
+      "nombre": "comunidades",
+      "alcance": "Organización social, participación y desarrollo de comunidades humanas.",
+      "areas": [
+        "comunidades"
+      ]
+    },
+    {
+      "nombre": "economía",
+      "alcance": "Producción, distribución, consumo, mercados y asignación de recursos económicos.",
+      "areas": [
+        "economía"
+      ]
+    },
+    {
+      "nombre": "cooperativas",
+      "alcance": "Organizaciones económicas de propiedad y gestión cooperativa.",
+      "areas": [
+        "cooperativas"
+      ]
+    },
+    {
+      "nombre": "derecho",
+      "alcance": "Normas jurídicas, derechos, obligaciones, instituciones y aplicación de la justicia.",
+      "areas": [
+        "derecho"
+      ]
+    },
+    {
+      "nombre": "derecho constitucional y administrativo",
+      "alcance": "Orden constitucional, garantías de derechos y organización y actuación de la administración pública.",
+      "areas": [
+        "derecho constitucional y administrativo"
+      ]
+    },
+    {
+      "nombre": "trabajo social",
+      "alcance": "Intervención social, bienestar, acompañamiento de personas y grupos y problemas sociales.",
+      "areas": [
+        "trabajo social"
+      ]
+    },
+    {
+      "nombre": "formación de docentes",
+      "alcance": "Preparación profesional, competencias y desarrollo de quienes ejercen la docencia.",
+      "areas": [
+        "formación de docentes"
+      ]
+    },
+    {
+      "nombre": "métodos de enseñanza y estudio",
+      "alcance": "Didáctica, estrategias pedagógicas, materiales y métodos para enseñar y aprender.",
+      "areas": [
+        "métodos de enseñanza y estudio"
+      ]
+    },
+    {
+      "nombre": "medios educativos (tecnología educativa)",
+      "alcance": "Recursos, medios y tecnologías usados para apoyar procesos educativos.",
+      "areas": [
+        "medios educativos (tecnología educativa)"
+      ]
+    },
+    {
+      "nombre": "educación preescolar",
+      "alcance": "Educación infantil anterior a la enseñanza primaria.",
+      "areas": [
+        "educación preescolar"
+      ]
+    },
+    {
+      "nombre": "educación superior",
+      "alcance": "Procesos educativos en instituciones universitarias y otros niveles de educación superior.",
+      "areas": [
+        "educación superior"
+      ]
+    },
+    {
+      "nombre": "comercio internacional",
+      "alcance": "Intercambio de bienes y servicios entre países, acuerdos y operaciones comerciales internacionales.",
+      "areas": [
+        "comercio internacional"
+      ]
+    },
+    {
+      "nombre": "enseñanza y educación en ciencias naturales",
+      "alcance": "Didáctica y aprendizaje de las ciencias naturales, no toda investigación de ciencias naturales.",
+      "areas": [
+        "enseñanza y educación en ciencias naturales"
+      ]
+    },
+    {
+      "nombre": "matemáticas",
+      "alcance": "Cantidades, números, estructuras, relaciones, geometría y razonamiento matemático.",
+      "areas": [
+        "matemáticas"
+      ]
+    },
+    {
+      "nombre": "estudio y enseñanza de las matemáticas",
+      "alcance": "Aprendizaje, didáctica y formación en conceptos y procedimientos matemáticos.",
+      "areas": [
+        "estudio y enseñanza de las matemáticas"
+      ],
+      "componentes": [
+        {
+          "rol": "objeto",
+          "dominio": "matemáticas"
+        },
+        {
+          "rol": "proposito",
+          "dominio": "estudio y enseñanza de las matemáticas"
+        }
+      ],
+      "procedencia": "Descomposición disciplinar de una didáctica específica; aplica la regla de contenido y propósito confirmada por el usuario el 2026-11-28."
+    },
+    {
+      "nombre": "estadística (matemáticas estadísticas)",
+      "alcance": "Métodos para analizar datos, estimar e inferir bajo incertidumbre. Usar estadísticas no convierte automáticamente un tema en investigación estadística.",
+      "areas": [
+        "estadística (matemáticas estadísticas)"
+      ]
+    },
+    {
+      "nombre": "química y ciencias afines",
+      "alcance": "Composición, propiedades y transformaciones de sustancias y reacciones químicas.",
+      "areas": [
+        "química y ciencias afines"
+      ]
+    },
+    {
+      "nombre": "geología, hidrología y meteorología",
+      "alcance": "Sistemas terrestres: rocas, procesos geológicos, agua y atmósfera terrestre.",
+      "areas": [
+        "geología, hidrología y meteorología"
+      ]
+    },
+    {
+      "nombre": "hidrología",
+      "alcance": "Distribución, circulación, propiedades y gestión del agua en sistemas terrestres.",
+      "areas": [
+        "hidrología"
+      ]
+    },
+    {
+      "nombre": "ciencias de la vida y biología",
+      "alcance": "Seres vivos, organismos, procesos vitales, biodiversidad y sus interacciones.",
+      "areas": [
+        "ciencias de la vida y biología"
+      ]
+    },
+    {
+      "nombre": "bioquímica",
+      "alcance": "Moléculas, reacciones y procesos químicos de los seres vivos.",
+      "areas": [
+        "bioquímica"
+      ]
+    },
+    {
+      "nombre": "medicina y salud",
+      "alcance": "Salud humana, enfermedades, prevención, diagnóstico, tratamiento y atención sanitaria.",
+      "areas": [
+        "medicina y salud"
+      ]
+    },
+    {
+      "nombre": "enfermería",
+      "alcance": "Cuidados de salud, práctica profesional de enfermería, pacientes y personal de enfermería.",
+      "areas": [
+        "enfermería"
+      ]
+    },
+    {
+      "nombre": "salud e higiene ocupacional",
+      "alcance": "Salud de trabajadores, exposición laboral, prevención de enfermedades y riesgos del trabajo.",
+      "areas": [
+        "salud e higiene ocupacional"
+      ]
+    },
+    {
+      "nombre": "farmacología y terapéutica",
+      "alcance": "Medicamentos, sus efectos, mecanismos de acción y uso terapéutico.",
+      "areas": [
+        "farmacología y terapéutica"
+      ]
+    },
+    {
+      "nombre": "ingeniería de materiales",
+      "alcance": "Diseño, propiedades, procesamiento y desempeño tecnológico de materiales.",
+      "areas": [
+        "ingeniería de materiales"
+      ]
+    },
+    {
+      "nombre": "física aplicada",
+      "alcance": "Aplicaciones tecnológicas de principios físicos a dispositivos, procesos e ingeniería, no cualquier investigación de física fundamental.",
+      "areas": [
+        "física aplicada"
+      ]
+    },
+    {
+      "nombre": "electrónica",
+      "alcance": "Circuitos, componentes, dispositivos y sistemas electrónicos.",
+      "areas": [
+        "electrónica"
+      ]
+    },
+    {
+      "nombre": "ingeniería de máquinas",
+      "alcance": "Diseño y funcionamiento de máquinas, mecanismos y sistemas mecánicos.",
+      "areas": [
+        "ingeniería de máquinas"
+      ]
+    },
+    {
+      "nombre": "minería y operaciones relacionadas",
+      "alcance": "Exploración, extracción y procesamiento de recursos minerales y operaciones mineras.",
+      "areas": [
+        "minería y operaciones relacionadas"
+      ]
+    },
+    {
+      "nombre": "ingeniería civil",
+      "alcance": "Diseño, construcción y mantenimiento de infraestructura y obras civiles.",
+      "areas": [
+        "ingeniería civil"
+      ]
+    },
+    {
+      "nombre": "ingeniería estructural y subterránea",
+      "alcance": "Análisis y diseño de estructuras de construcción y obras subterráneas.",
+      "areas": [
+        "ingeniería estructural y subterránea"
+      ]
+    },
+    {
+      "nombre": "ingeniería hidráulica",
+      "alcance": "Diseño y operación de obras y sistemas para conducir, almacenar o aprovechar agua.",
+      "areas": [
+        "ingeniería hidráulica"
+      ]
+    },
+    {
+      "nombre": "ingeniería sanitaria y municipal",
+      "alcance": "Saneamiento, abastecimiento y tratamiento de agua, residuos y servicios sanitarios urbanos.",
+      "areas": [
+        "ingeniería sanitaria y municipal"
+      ]
+    },
+    {
+      "nombre": "agricultura y tecnologías relacionadas",
+      "alcance": "Cultivos, producción vegetal, manejo agronómico y tecnologías agrícolas.",
+      "areas": [
+        "agricultura y tecnologías relacionadas"
+      ]
+    },
+    {
+      "nombre": "producción animal",
+      "alcance": "Cría, manejo, bienestar y producción de animales en sistemas pecuarios.",
+      "areas": [
+        "producción animal"
+      ]
+    },
+    {
+      "nombre": "contabilidad",
+      "alcance": "Registro, análisis y comunicación de información contable y auditoría.",
+      "areas": [
+        "contabilidad"
+      ]
+    },
+    {
+      "nombre": "gerencia general",
+      "alcance": "Dirección, organización y administración integral de organizaciones.",
+      "areas": [
+        "gerencia general"
+      ]
+    },
+    {
+      "nombre": "gerencia internacional",
+      "alcance": "Gestión de organizaciones y operaciones empresariales en contextos internacionales.",
+      "areas": [
+        "gerencia internacional"
+      ]
+    },
+    {
+      "nombre": "gerencia financiera",
+      "alcance": "Gestión de inversión, financiación, riesgos y recursos financieros organizacionales.",
+      "areas": [
+        "gerencia financiera"
+      ]
+    },
+    {
+      "nombre": "salud y seguridad del personal",
+      "alcance": "Gestión organizacional de la prevención de riesgos y protección de trabajadores.",
+      "areas": [
+        "salud y seguridad del personal"
+      ]
+    },
+    {
+      "nombre": "emprendimiento y creación de empresas",
+      "alcance": "Identificación de oportunidades y creación y desarrollo de iniciativas empresariales.",
+      "areas": [
+        "emprendimiento y creación de empresas"
+      ]
+    },
+    {
+      "nombre": "gerencia de la producción",
+      "alcance": "Planificación, control y mejora de operaciones y procesos productivos.",
+      "areas": [
+        "gerencia de la producción"
+      ]
+    },
+    {
+      "nombre": "gerencia de materiales y logística",
+      "alcance": "Gestión de abastecimiento, inventarios, transporte y cadenas de suministro.",
+      "areas": [
+        "gerencia de materiales y logística"
+      ]
+    },
+    {
+      "nombre": "ingeniería química y tecnologías relacionadas",
+      "alcance": "Diseño y operación de procesos industriales de transformación química y fisicoquímica.",
+      "areas": [
+        "ingeniería química y tecnologías relacionadas"
+      ]
+    },
+    {
+      "nombre": "biotecnología",
+      "alcance": "Uso tecnológico de organismos, células y sistemas biológicos para desarrollar productos y procesos.",
+      "areas": [
+        "biotecnología"
+      ]
+    },
+    {
+      "nombre": "tecnología de alimentos",
+      "alcance": "Procesamiento, conservación, calidad y seguridad de alimentos.",
+      "areas": [
+        "tecnología de alimentos"
+      ]
+    },
+    {
+      "nombre": "manufactura",
+      "alcance": "Procesos de fabricación y transformación de materias primas en productos.",
+      "areas": [
+        "manufactura"
+      ]
+    },
+    {
+      "nombre": "edificios",
+      "alcance": "Construcción, técnicas y sistemas constructivos de edificios.",
+      "areas": [
+        "edificios"
+      ]
+    },
+    {
+      "nombre": "arquitectura",
+      "alcance": "Diseño espacial, edificios, entorno construido y patrimonio arquitectónico.",
+      "areas": [
+        "arquitectura"
+      ]
+    },
+    {
+      "nombre": "astronomía y astrofísica",
+      "alcance": "Objetos y procesos celestes, estrellas, planetas, cosmología y evolución del universo.",
+      "areas": []
+    },
+    {
+      "nombre": "física fundamental",
+      "alcance": "Principios y fenómenos físicos fundamentales sin una aplicación tecnológica especificada.",
+      "areas": []
+    },
+    {
+      "nombre": "psicología",
+      "alcance": "Conducta, cognición y procesos mentales; distinguir de intervención social y cuidados de salud.",
+      "areas": []
+    },
+    {
+      "nombre": "otra disciplina",
+      "alcance": "La disciplina investigada no figura en este vocabulario. Conservar el objeto sin forzar una disciplina próxima.",
+      "areas": []
+    },
+    {
+      "nombre": "transformación digital",
+      "alcance": "Cambio organizacional mediante tecnologías digitales. No cualquier problema de programación.",
+      "areas": [
+        "ciencia de la computación",
+        "gerencia general"
+      ]
+    },
+    {
+      "nombre": "analítica de datos",
+      "alcance": "Métodos de análisis de datos y modelado estadístico para extraer información. No matemáticas puras ni cualquier problema informático.",
+      "areas": [
+        "minería de datos",
+        "estadística (matemáticas estadísticas)"
+      ]
+    },
+    {
+      "nombre": "tecnología digital educativa",
+      "alcance": "Plataformas, software y medios digitales aplicados a la enseñanza. Los materiales físicos por sí solos no acreditan esta especialidad.",
+      "areas": [
+        "medios educativos (tecnología educativa)"
+      ]
+    }
+  ],
+  "programas": [
+    {
+      "programa": "administración de empresas",
+      "dominios": [
+        "gerencia general",
+        "transformación digital"
+      ],
+      "procedencia": "Relaciones del catálogo y delimitación editorial por especialidad del nombre; no equivale a currículo oficial."
+    },
+    {
+      "programa": "arquitectura",
+      "dominios": [
+        "edificios",
+        "arquitectura"
+      ],
+      "procedencia": "Relaciones del catálogo y delimitación editorial por especialidad del nombre; no equivale a currículo oficial."
+    },
+    {
+      "programa": "comercio internacional",
+      "dominios": [
+        "economía",
+        "comercio internacional"
+      ],
+      "procedencia": "Relaciones del catálogo y delimitación editorial por especialidad del nombre; no equivale a currículo oficial."
+    },
+    {
+      "programa": "comunicación social",
+      "dominios": [
+        "periodismo",
+        "comunicación"
+      ],
+      "procedencia": "Relaciones del catálogo y delimitación editorial por especialidad del nombre; no equivale a currículo oficial."
+    },
+    {
+      "programa": "contaduría pública",
+      "dominios": [
+        "contabilidad"
+      ],
+      "procedencia": "Relaciones del catálogo y delimitación editorial por especialidad del nombre; no equivale a currículo oficial."
+    },
+    {
+      "programa": "derecho",
+      "dominios": [
+        "derecho"
+      ],
+      "procedencia": "Relaciones del catálogo y delimitación editorial por especialidad del nombre; no equivale a currículo oficial."
+    },
+    {
+      "programa": "enfermería",
+      "dominios": [
+        "enfermería"
+      ],
+      "procedencia": "Relaciones del catálogo y delimitación editorial por especialidad del nombre; no equivale a currículo oficial."
+    },
+    {
+      "programa": "ingeniería agroindustrial",
+      "dominios": [
+        "agricultura y tecnologías relacionadas",
+        "tecnología de alimentos"
+      ],
+      "procedencia": "Relaciones del catálogo y delimitación editorial por especialidad del nombre; no equivale a currículo oficial."
+    },
+    {
+      "programa": "ingeniería agronómica",
+      "dominios": [
+        "agricultura y tecnologías relacionadas"
+      ],
+      "procedencia": "Relaciones del catálogo y delimitación editorial por especialidad del nombre; no equivale a currículo oficial."
+    },
+    {
+      "programa": "ingeniería ambiental",
+      "dominios": [
+        "ingeniería sanitaria y municipal"
+      ],
+      "procedencia": "Relaciones del catálogo y delimitación editorial por especialidad del nombre; no equivale a currículo oficial."
+    },
+    {
+      "programa": "ingeniería biotecnológica",
+      "dominios": [
+        "agricultura y tecnologías relacionadas",
+        "biotecnología"
+      ],
+      "procedencia": "Relaciones del catálogo y delimitación editorial por especialidad del nombre; no equivale a currículo oficial."
+    },
+    {
+      "programa": "ingeniería civil",
+      "dominios": [
+        "ingeniería civil"
+      ],
+      "procedencia": "Relaciones del catálogo y delimitación editorial por especialidad del nombre; no equivale a currículo oficial."
+    },
+    {
+      "programa": "ingeniería de minas",
+      "dominios": [
+        "geología, hidrología y meteorología",
+        "minería y operaciones relacionadas"
+      ],
+      "procedencia": "Relaciones del catálogo y delimitación editorial por especialidad del nombre; no equivale a currículo oficial."
+    },
+    {
+      "programa": "ingeniería de sistemas",
+      "dominios": [
+        "ciencia de la computación",
+        "transformación digital"
+      ],
+      "procedencia": "Relaciones del catálogo y delimitación editorial por especialidad del nombre; no equivale a currículo oficial."
+    },
+    {
+      "programa": "ingeniería electromecánica",
+      "dominios": [
+        "física aplicada"
+      ],
+      "procedencia": "Relaciones del catálogo y delimitación editorial por especialidad del nombre; no equivale a currículo oficial."
+    },
+    {
+      "programa": "ingeniería electrónica",
+      "dominios": [
+        "electrónica"
+      ],
+      "procedencia": "Relaciones del catálogo y delimitación editorial por especialidad del nombre; no equivale a currículo oficial."
+    },
+    {
+      "programa": "ingeniería industrial",
+      "dominios": [
+        "ingeniería de materiales",
+        "gerencia financiera",
+        "gerencia de la producción"
+      ],
+      "procedencia": "Relaciones del catálogo y delimitación editorial por especialidad del nombre; no equivale a currículo oficial."
+    },
+    {
+      "programa": "ingeniería mecánica",
+      "dominios": [
+        "ingeniería de máquinas"
+      ],
+      "procedencia": "Relaciones del catálogo y delimitación editorial por especialidad del nombre; no equivale a currículo oficial."
+    },
+    {
+      "programa": "licenciatura en matemáticas",
+      "dominios": [
+        "matemáticas"
+      ],
+      "procedencia": "Relaciones del catálogo y delimitación editorial por especialidad del nombre; no equivale a currículo oficial."
+    },
+    {
+      "programa": "licenciatura en ciencias naturales y educación ambiental",
+      "dominios": [],
+      "procedencia": "Relaciones del catálogo y delimitación editorial por especialidad del nombre; no equivale a currículo oficial."
+    },
+    {
+      "programa": "licenciatura en educación infantil",
+      "dominios": [
+        "educación preescolar"
+      ],
+      "procedencia": "Relaciones del catálogo y delimitación editorial por especialidad del nombre; no equivale a currículo oficial."
+    },
+    {
+      "programa": "licenciatura en educación comunitaria",
+      "dominios": [
+        "comunidades"
+      ],
+      "procedencia": "Relaciones del catálogo y delimitación editorial por especialidad del nombre; no equivale a currículo oficial."
+    },
+    {
+      "programa": "química industrial",
+      "dominios": [
+        "química y ciencias afines",
+        "ingeniería química y tecnologías relacionadas"
+      ],
+      "procedencia": "Relaciones del catálogo y delimitación editorial por especialidad del nombre; no equivale a currículo oficial."
+    },
+    {
+      "programa": "seguridad y salud en el trabajo",
+      "dominios": [
+        "salud e higiene ocupacional"
+      ],
+      "procedencia": "Relaciones del catálogo y delimitación editorial por especialidad del nombre; no equivale a currículo oficial."
+    },
+    {
+      "programa": "trabajo social",
+      "dominios": [
+        "trabajo social"
+      ],
+      "procedencia": "Relaciones del catálogo y delimitación editorial por especialidad del nombre; no equivale a currículo oficial."
+    },
+    {
+      "programa": "zootecnia",
+      "dominios": [
+        "producción animal"
+      ],
+      "procedencia": "Relaciones del catálogo y delimitación editorial por especialidad del nombre; no equivale a currículo oficial."
+    },
+    {
+      "programa": "administración financiera",
+      "dominios": [
+        "gerencia financiera"
+      ],
+      "procedencia": "Relaciones del catálogo y delimitación editorial por especialidad del nombre; no equivale a currículo oficial."
+    },
+    {
+      "programa": "tecnología en obras civiles",
+      "dominios": [
+        "ingeniería civil"
+      ],
+      "procedencia": "Relaciones del catálogo y delimitación editorial por especialidad del nombre; no equivale a currículo oficial."
+    },
+    {
+      "programa": "tecnología en construcciones civiles",
+      "dominios": [
+        "edificios"
+      ],
+      "procedencia": "Relaciones del catálogo y delimitación editorial por especialidad del nombre; no equivale a currículo oficial."
+    },
+    {
+      "programa": "tecnología en procesos industriales",
+      "dominios": [
+        "gerencia general",
+        "manufactura",
+        "transformación digital"
+      ],
+      "procedencia": "Relaciones del catálogo y delimitación editorial por especialidad del nombre; no equivale a currículo oficial."
+    },
+    {
+      "programa": "tecnología en regencia de farmacia",
+      "dominios": [
+        "bioquímica",
+        "farmacología y terapéutica"
+      ],
+      "procedencia": "Relaciones del catálogo y delimitación editorial por especialidad del nombre; no equivale a currículo oficial."
+    },
+    {
+      "programa": "tecnología en analítica de datos",
+      "dominios": [
+        "analítica de datos",
+        "minería de datos",
+        "estadística (matemáticas estadísticas)"
+      ],
+      "procedencia": "Relaciones del catálogo y delimitación editorial por especialidad del nombre; no equivale a currículo oficial."
+    },
+    {
+      "programa": "especialización en educación, emprendimiento y economía solidaria",
+      "dominios": [
+        "cooperativas",
+        "emprendimiento y creación de empresas"
+      ],
+      "procedencia": "Relaciones del catálogo y delimitación editorial por especialidad del nombre; no equivale a currículo oficial."
+    },
+    {
+      "programa": "especialización en educación mediada por las tecnologías de la información y la comunicación",
+      "dominios": [
+        "tecnología digital educativa"
+      ],
+      "procedencia": "Relaciones del catálogo y delimitación editorial por especialidad del nombre; no equivale a currículo oficial."
+    },
+    {
+      "programa": "especialización en estructuras",
+      "dominios": [
+        "ingeniería estructural y subterránea"
+      ],
+      "procedencia": "Relaciones del catálogo y delimitación editorial por especialidad del nombre; no equivale a currículo oficial."
+    },
+    {
+      "programa": "especialización en gerencia y auditoría de la calidad en salud (en convenio)",
+      "dominios": [
+        "medicina y salud",
+        "gerencia general",
+        "transformación digital"
+      ],
+      "procedencia": "Relaciones del catálogo y delimitación editorial por especialidad del nombre; no equivale a currículo oficial."
+    },
+    {
+      "programa": "especialización en gestión de la seguridad y la salud en el trabajo (en convenio)",
+      "dominios": [
+        "medicina y salud",
+        "salud y seguridad del personal"
+      ],
+      "procedencia": "Relaciones del catálogo y delimitación editorial por especialidad del nombre; no equivale a currículo oficial."
+    },
+    {
+      "programa": "especialización en práctica pedagógica",
+      "dominios": [
+        "métodos de enseñanza y estudio"
+      ],
+      "procedencia": "Relaciones del catálogo y delimitación editorial por especialidad del nombre; no equivale a currículo oficial."
+    },
+    {
+      "programa": "especialización en educación para la atención a la población afectada por el conflicto armado y en problemática fronteriza",
+      "dominios": [
+        "conflictos sociales"
+      ],
+      "procedencia": "Relaciones del catálogo y delimitación editorial por especialidad del nombre; no equivale a currículo oficial."
+    },
+    {
+      "programa": "especialización en logística y negocios internacionales",
+      "dominios": [
+        "economía",
+        "gerencia de materiales y logística"
+      ],
+      "procedencia": "Relaciones del catálogo y delimitación editorial por especialidad del nombre; no equivale a currículo oficial."
+    },
+    {
+      "programa": "maestría en ciencias biológicas",
+      "dominios": [
+        "ciencias de la vida y biología"
+      ],
+      "procedencia": "Relaciones del catálogo y delimitación editorial por especialidad del nombre; no equivale a currículo oficial."
+    },
+    {
+      "programa": "maestría en educación matemática",
+      "dominios": [
+        "estudio y enseñanza de las matemáticas"
+      ],
+      "procedencia": "Relaciones del catálogo y delimitación editorial por especialidad del nombre; no equivale a currículo oficial."
+    },
+    {
+      "programa": "maestría en gerencia de empresas",
+      "dominios": [
+        "gerencia general",
+        "transformación digital"
+      ],
+      "procedencia": "Relaciones del catálogo y delimitación editorial por especialidad del nombre; no equivale a currículo oficial."
+    },
+    {
+      "programa": "maestría en práctica pedagógica",
+      "dominios": [
+        "métodos de enseñanza y estudio"
+      ],
+      "procedencia": "Relaciones del catálogo y delimitación editorial por especialidad del nombre; no equivale a currículo oficial."
+    },
+    {
+      "programa": "maestría en estudios sociales y educación para la paz",
+      "dominios": [],
+      "procedencia": "Relaciones del catálogo y delimitación editorial por especialidad del nombre; no equivale a currículo oficial."
+    },
+    {
+      "programa": "maestría en ingeniería de recursos hidráulicos",
+      "dominios": [
+        "hidrología",
+        "ingeniería hidráulica"
+      ],
+      "procedencia": "Relaciones del catálogo y delimitación editorial por especialidad del nombre; no equivale a currículo oficial."
+    },
+    {
+      "programa": "maestría en tecnologías de la información y la comunicación (tic) aplicadas a la educación",
+      "dominios": [
+        "tecnología digital educativa"
+      ],
+      "procedencia": "Relaciones del catálogo y delimitación editorial por especialidad del nombre; no equivale a currículo oficial."
+    },
+    {
+      "programa": "maestría en negocios internacionales",
+      "dominios": [
+        "comercio internacional",
+        "gerencia internacional"
+      ],
+      "procedencia": "Relaciones del catálogo y delimitación editorial por especialidad del nombre; no equivale a currículo oficial."
+    },
+    {
+      "programa": "maestría en derecho público: gobierno, justicia y derechos humanos",
+      "dominios": [
+        "derecho constitucional y administrativo"
+      ],
+      "procedencia": "Relaciones del catálogo y delimitación editorial por especialidad del nombre; no equivale a currículo oficial."
+    },
+    {
+      "programa": "maestría en transformación digital",
+      "dominios": [
+        "transformación digital"
+      ],
+      "procedencia": "Relaciones del catálogo y delimitación editorial por especialidad del nombre; no equivale a currículo oficial."
+    },
+    {
+      "programa": "diplomado en docencia y didáctica",
+      "dominios": [
+        "métodos de enseñanza y estudio"
+      ],
+      "procedencia": "Relaciones del catálogo y delimitación editorial por especialidad del nombre; no equivale a currículo oficial."
+    },
+    {
+      "programa": "diplomado en didáctica de las ciencias en educación superior",
+      "dominios": [
+        "educación superior",
+        "enseñanza y educación en ciencias naturales"
+      ],
+      "procedencia": "Relaciones del catálogo y delimitación editorial por especialidad del nombre; no equivale a currículo oficial."
+    }
+  ]
+}

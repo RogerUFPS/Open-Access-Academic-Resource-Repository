@@ -1,5 +1,6 @@
 """Trabajos separados: inferencia no bloquea HTTP ni al controlador de cambios."""
 from datetime import timedelta
+import uuid
 
 from celery import shared_task
 from django.conf import settings
@@ -49,11 +50,13 @@ def process_turn(turn_id):
             sequence__lt=turn.sequence, status="completed").order_by("-sequence").first()
         previous_prompt = (previous.analysis.get("consulta_resuelta") or previous.prompt) if previous else ""
         previous_topic = previous.analysis.get("tema", "") if previous else ""
+        previous_state = previous.analysis.get('estado_consulta') if previous else None
     try:
         from .views import cached_public_snapshot
         snapshot, etag = cached_public_snapshot()
         with AgentClient(turn.model_name) as client:
-            payload = client.query(turn.prompt, snapshot, etag, previous_prompt, previous_topic)
+            payload = client.query(turn.prompt, snapshot, etag, previous_prompt, previous_topic,
+                                   **({'previous_state': previous_state} if previous_state else {}))
         response, analysis = validate_result(payload, turn.model_name, snapshot)
     except Exception:
         # La excepción de red puede contener headers. No serializarla ni registrarla.
@@ -89,8 +92,7 @@ def advance_switch(generation):
                     raise AgentUnavailable("El modelo anterior todavía tiene peticiones en curso.")
             AgentState.objects.filter(pk=1, generation=generation).update(source_drained=True)
         with AgentClient(target) as new:
-            new.verify()
-            new.control("resume")
+            new.activate()
         with transaction.atomic():
             state = locked_state()
             if str(state.generation) != generation:
@@ -132,3 +134,29 @@ def reconcile():
     state = AgentState.objects.filter(pk=1).first()
     if state and state.pending_model:
         enqueue_switch(state.generation)
+    elif state and state.phase == "ready":
+        # Un reinicio del supervisor pierde los pesos, pero no la selección
+        # guardada en Django. Restaurarla sin crear otra réplica.
+        try:
+            with AgentClient(state.active_model, timeout=15) as client:
+                status = client.control()
+                if status.get("inflight", -1) == 0 and not status.get("switching"):
+                    try:
+                        client.verify()
+                    except AgentUnavailable:
+                        # Reclamar una generación antes de cualquier efecto
+                        # remoto: un administrador puede pedir otro modelo
+                        # mientras comprobamos disponibilidad.
+                        with transaction.atomic():
+                            current = locked_state()
+                            if (current.generation == state.generation and current.phase == "ready"
+                                    and not current.pending_model and current.active_model == state.active_model):
+                                current.pending_model = current.active_model
+                                current.phase = "draining"
+                                current.generation = uuid.uuid4()
+                                current.source_drained = False
+                                current.last_error = ""
+                                current.save()
+                                transaction.on_commit(lambda: enqueue_switch(current.generation))
+        except AgentUnavailable:
+            pass

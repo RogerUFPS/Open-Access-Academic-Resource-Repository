@@ -11,11 +11,14 @@ platform check-links API action, and writes a deterministic JSON snapshot.
 import argparse
 import json
 import os
+import socket
 import sys
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 from pathlib import Path
 from unittest.mock import patch
+from urllib.parse import urlsplit
 
 
 def configure_django(database_path: str) -> None:
@@ -35,47 +38,38 @@ def configure_django(database_path: str) -> None:
 def bootstrap_database() -> None:
     from django.core.management import call_command
 
-    # Bring every model used by the runtime code to its current schema.  A
-    # targeted harvesting migration alone only follows minimum dependencies,
-    # which can leave newer account/catalog columns unapplied.
-    for app_label in (
-        "contenttypes",
-        "auth",
-        "sessions",
-        "auditlog",
-        "account",
-        "catalog",
-        "journal",
-    ):
-        call_command("migrate", app_label, interactive=False, verbosity=0)
-    call_command(
-        "migrate", "platforms", "0011", interactive=False, verbosity=0
-    )
-    # Stop immediately before the old journal seed.  Its replacement is the
-    # snapshot produced by this script.
-    call_command("migrate", "harvesting", "0009", interactive=False, verbosity=0)
+    # The endpoint and worker must run against the current schema. Existing
+    # migration-backed harvests are useful here: their provider cursor lets a
+    # new export continue without re-importing the journals already shipped.
+    call_command("migrate", interactive=False, verbosity=0)
 
 
 def create_doaj_platform(user):
     from apps.platforms.models import LinkCheckLog, Platform
 
-    platform = Platform.objects.create(
-        name="doaj",
-        status=Platform.Status.PUBLICADO,
-        base_api_url="https://doaj.org/oai",
-        is_harvestable=True,
-        start_period=date(2026, 11, 21),
-        requires_registration=False,
-        has_access_text=True,
-        created_by=user,
-    )
-    LinkCheckLog.objects.create(
+    platform = Platform.objects.filter(name__iexact="doaj").first()
+    if platform is None:
+        platform = Platform.objects.create(
+            name="doaj",
+            status=Platform.Status.BORRADOR,
+            base_api_url="https://doaj.org/oai",
+            is_harvestable=True,
+            start_period=date(2003, 1, 1),
+            requires_registration=False,
+            has_access_text=True,
+            created_by=user,
+        )
+    if not LinkCheckLog.objects.filter(
         platform=platform,
-        url="https://doaj.org",
-        is_active=False,
-        last_check=None,
-        created_by=user,
-    )
+        journal_platform__isnull=True,
+    ).exists():
+        LinkCheckLog.objects.create(
+            platform=platform,
+            url="https://doaj.org",
+            is_active=False,
+            last_check=None,
+            created_by=user,
+        )
     return platform
 
 
@@ -146,22 +140,92 @@ def run_harvest(platform, user, quantity: int, sequence: int):
         Harvest.State.CANCELLED,
     }
     last_reported = -1
-    while harvest.state not in terminal:
-        process_harvest_worker_step(harvest.pk, harvest.worker_checkpoint)
-        harvest.refresh_from_db()
-        processed = (
-            harvest.records_added
-            + harvest.records_updated
-            + harvest.records_failed
-        )
-        if processed // 25 != last_reported // 25:
-            print(
-                f"processed={processed} added={harvest.records_added} "
-                f"updated={harvest.records_updated} failed={harvest.records_failed}",
-                file=sys.stderr,
-                flush=True,
+    dns_cache = {}
+    warmed_pages = set()
+    original_getaddrinfo = socket.getaddrinfo
+
+    def dns_key(host, port, args, kwargs):
+        return (host, port, args, tuple(sorted(kwargs.items())))
+
+    def cached_getaddrinfo(host, port, *args, **kwargs):
+        key = dns_key(host, port, args, kwargs)
+        cached = dns_cache.get(key)
+        if cached is not None:
+            if isinstance(cached, Exception):
+                raise cached
+            return cached
+        try:
+            cached = original_getaddrinfo(host, port, *args, **kwargs)
+        except Exception as exc:
+            dns_cache[key] = exc
+            raise
+        dns_cache[key] = cached
+        return cached
+
+    def warm_page_dns(current):
+        if not current.api_page:
+            return
+        page_key = hash(current.api_page)
+        if page_key in warmed_pages:
+            return
+        from apps.harvesting.services import DoajHarvester
+
+        harvester = DoajHarvester(current, user=user)
+        records, _ = harvester._records_and_token(current.api_page)
+        origins = set()
+        for record in records[current.api_marker:]:
+            identifiers = harvester._dc_values(record, "identifier")
+            issn = harvester._record_issn(identifiers)
+            if not issn:
+                continue
+            url = harvester._journal_url(
+                harvester._dc_values(record, "relation"), identifiers, issn
             )
-            last_reported = processed
+            parsed = urlsplit(url)
+            if parsed.hostname:
+                origins.add((
+                    parsed.hostname,
+                    parsed.port or (443 if parsed.scheme == "https" else 80),
+                ))
+
+        def resolve(origin):
+            host, port = origin
+            kwargs = {"type": socket.SOCK_STREAM}
+            key = dns_key(host, port, (), kwargs)
+            try:
+                dns_cache[key] = original_getaddrinfo(host, port, **kwargs)
+            except Exception as exc:
+                dns_cache[key] = exc
+
+        with ThreadPoolExecutor(max_workers=24) as executor:
+            list(executor.map(resolve, origins))
+        warmed_pages.add(page_key)
+
+    # Draft journals cannot contribute derived classifications to a platform.
+    # Avoid recalculating that provably unchanged aggregate after every import
+    # in the disposable export database; the endpoint, worker, validation and
+    # all journal writes remain the production implementations.
+    with (
+        patch("apps.journal.services.recalculate_platforms", return_value=set()),
+        patch("apps.platforms.services.socket.getaddrinfo", side_effect=cached_getaddrinfo),
+    ):
+        while harvest.state not in terminal:
+            process_harvest_worker_step(harvest.pk, harvest.worker_checkpoint)
+            harvest.refresh_from_db()
+            warm_page_dns(harvest)
+            processed = (
+                harvest.records_added
+                + harvest.records_updated
+                + harvest.records_failed
+            )
+            if processed // 25 != last_reported // 25:
+                print(
+                    f"processed={processed} added={harvest.records_added} "
+                    f"updated={harvest.records_updated} failed={harvest.records_failed}",
+                    file=sys.stderr,
+                    flush=True,
+                )
+                last_reported = processed
 
     if harvest.state != Harvest.State.COMPLETED:
         raise RuntimeError(
