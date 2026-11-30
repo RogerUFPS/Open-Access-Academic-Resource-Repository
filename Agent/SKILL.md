@@ -16,10 +16,10 @@ cobertura de revistas y plataformas → términos → cadenas.
 ## Ejecución del servicio
 
 El runtime ejecuta obligatoriamente las herramientas, valida sus contratos y
-construye la respuesta final. El modelo recibe la sección de intención de esta
-skill y el prompt de clasificación; devuelve una intención estructurada mediante
+construye la respuesta final. El modelo recibe únicamente el prompt de clasificación (esta skill documenta
+el contrato del servidor, no se concatena al prompt); devuelve una intención estructurada mediante
 `classify_intent`, no decide qué scripts omitir ni redacta el JSON público.
-`AGENT_CLASSIFICATION_MODE=stable` conserva el verificador anterior. El modo
+`AGENT_CLASSIFICATION_MODE=stable` interpreta objeto, propósito, método, herramientas, población y contexto sin mostrar al modelo la oferta del catálogo. El servidor aplica la [política disciplinar versionada](./resources/catalog/disciplinary_policy.json) para justificar individualmente los programas. El modo
 `facets` es experimental y no superó la evaluación con los modelos actuales;
 no debe activarse por defecto. En ese modo la pertinencia sin programa explícito
 se revisa por facetas, sin recibir programas ni conteos de revistas.
@@ -54,9 +54,13 @@ El resto de selección y construcción se valida y ejecuta en el servidor.
 1. Conserva el prompt original y detecta su idioma ISO 639-1.
 2. Conserva el idioma original del tema, nombres, siglas, cifras y fechas;
    traduce únicamente cuando el usuario lo solicite.
-3. Normaliza el prompt y consulta `rag_search` una sola vez.
+3. Usa normalización de comparación para el catálogo y conserva símbolos técnicos
+   y ñ en el texto de búsqueda. Consulta RAG una sola vez, sin copiar ids ni filtros.
 4. Obtén en paralelo programas, áreas y filtros.
 5. Clasifica como `buscar_literatura`, `consultar_catalogo` o `fuera_de_tema`.
+   Los turnos inequívocos que solo modifican filtros conservan el tema sin llamar
+   al clasificador. El estado estructurado `previous_state` evita reinterpretar
+   restricciones y destinatarios; los clientes anteriores siguen admitidos.
    Una consulta de cantidades o cobertura usa los nombres y conteos de
    herramientas y devuelve `informacion_catalogo`, sin una cadena artificial.
 6. Identifica programas y áreas explícitas, implícitas o ambiguas solo con ids
@@ -65,7 +69,9 @@ El resto de selección y construcción se valida y ejecuta en el servidor.
    listas usan valores permitidos y los años `AAAA-AAAA` o límites explícitos
    `>=AAAA`, `<=AAAA`, `>AAAA`, `<AAAA`, `=AAAA`. El idioma detectado
    sirve para interpretar el texto, pero no se convierte en filtro por defecto.
-8. Conserva poblaciones y disciplinas investigadas en el tema y en hasta cuatro
+8. Una mención de carrera solo es destinataria si su construcción lo indica;
+   las menciones negadas se excluyen y las poblaciones no fuerzan esa carrera.
+   Conserva poblaciones y disciplinas investigadas en el tema y en hasta cuatro
    conceptos. «Personal de enfermería» no es un programa destinatario.
    Los códigos ISO ambiguos solo indican idioma con una etiqueta explícita.
 9. Los años y tipos de artículos se representan solo si la sintaxis lo permite;
@@ -90,7 +96,15 @@ El resto de selección y construcción se valida y ejecuta en el servidor.
     No mantengas excepciones por términos. Una evidencia literal no basta para
     validar semánticamente un área: la revisión usa una salida estructurada
     separada, no una autocertificación de confianza. No supone un juez externo.
-15. Solo en el modo experimental `facets`, cada faceta conserva un fragmento literal del tema e identifica áreas
+15. En stable, cada aspecto conserva evidencia literal y un dominio del vocabulario
+    independiente, que incluye disciplinas sin oferta. Poblaciones y herramientas
+    utilizadas no acreditan programas por sí solas. En enseñanza se exige separar
+    materia y propósito; si falta esa distinción, se pide contenido, estrategia y
+    nivel educativo. Un destinatario sin relación respaldada se conserva en el
+    estado y en la aclaración, solicitando problema, aplicación y contexto.
+    Las reglas locales son editoriales, no currículos oficiales. Programas nuevos
+    o renombrados necesitan una regla revisada; no se aprueban solo por área compartida.
+    En el modo experimental facets, cada faceta conserva un fragmento literal del tema e identifica áreas
     existentes y relación directa, parcial o sin correspondencia. No ocultes
     aspectos sin correspondencia ni fuerces una disciplina para llenar opciones.
     Las glosas de [alcance académico](./resources/catalog/academic_scopes.json)
@@ -106,7 +120,12 @@ Si la consulta está fuera de tema, responde `fuera_de_tema` y termina.
 
 ## 2. Selección de programas
 
-1. Con programa explícito, une áreas del tema con las de los programas indicados.
+1. Decide pertinencia antes de consultar disponibilidad de revistas, en ambos
+   modos. En stable también se interpretan temas idénticos a una etiqueta: esa
+   coincidencia no acredita por sí sola programas secundarios. Los cambios
+   exclusivos de filtros reutilizan el dictamen si su contexto y política coinciden.
+   Con programa destinatario explícito conserva sus relaciones, pero una revisión
+   semántica realizada solo permite áreas aceptadas. No reintroduzcas evidencia rechazada.
    En modo `facets`, sin programa explícito utiliza solo áreas aceptadas en la revisión por
    facetas. Las coincidencias léxicas rechazadas no vuelven a introducirse.
    Deriva los programas de las relaciones existentes del catálogo; el modelo
@@ -164,7 +183,9 @@ relaciones ni ids de programas y por tanto no prueban esa relación.
 
 ## 4. Términos y cadenas
 
-1. Obtén títulos unificados y ejecuta YAKE una vez por plataforma.
+1. Ejecuta YAKE una vez sobre el tema, con su idioma, y reutiliza los términos
+   entre plataformas. Los títulos no intervienen en la cadena actual; no los
+   recuperes ni proceses para esta etapa.
 2. Conserva todos los términos temáticos. Los conceptos deben proceder del tema;
    si omiten modificadores, recupéralos de los fragmentos adyacentes del tema.
    Si no pueden localizarse sin perder palabras o añaden otras, usa el tema completo.
@@ -172,7 +193,10 @@ relaciones ni ids de programas y por tanto no prueban esa relación.
    con evidencia del prompt, nunca introduce términos de títulos ajenos.
    Retira destinatarios que no pertenecen al tema y conceptos ya contenidos en
    otros antes de validar los grupos; no descartes grupos útiles por ese ruido.
-4. Usa `AND` entre conceptos solo si está soportado. Las alternativas de filtros
+4. No conviertas alternativas temáticas en AND. Una disyunción simple usa OR y
+   paréntesis si están disponibles; una combinación ambigua conserva el texto
+   y advierte la limitación. Las negaciones temáticas no se convierten
+   automáticamente en NOT. Usa `AND` entre conceptos solo si está soportado. Las alternativas de filtros
    requieren `OR` y paréntesis explícitamente disponibles.
 5. Usa comillas solo si `frase_exacta` es `true`.
 6. Aplica campos y filtros únicamente mediante una plantilla no nula,
@@ -180,6 +204,11 @@ relaciones ni ids de programas y por tanto no prueban esa relación.
    define por sí sola operadores temporales: hasta modelarlos explícitamente,
    registra fechas como no aplicadas y no fabriques rangos dentro del campo.
 7. Registra filtros imposibles de representar en `filtros_no_aplicados`.
+   Las restricciones incluyen operador incluir/excluir. Las exclusiones no se
+   convierten en inclusiones: se informan como no aplicadas. Un conteo solicitado
+   con exclusiones no implementadas no devuelve un total que las ignore.
+   Los candidatos que describen el objeto investigado (`restricciones_tematicas`)
+   permanecen en el tema y no restringen publicaciones.
 8. Valida operadores, paréntesis, plantillas, términos vacíos y ausencia de
    capacidades supuestas.
 9. No concatenes parámetros HTTP (`filter=`, `search=`) como expresiones booleanas
@@ -189,8 +218,8 @@ relaciones ni ids de programas y por tanto no prueban esa relación.
 
 # Información insuficiente
 
-Si faltan áreas o plataformas, ejecuta YAKE solo con el prompt y genera una
-cadena genérica conservadora, sin campos ni filtros. Devuelve
+Si faltan áreas o plataformas, conserva el tema en una cadena genérica
+conservadora, sin campos ni filtros. No ejecutes YAKE si no utilizarás su resultado. Devuelve
 `informacion_insuficiente` y explica qué dato del catálogo faltó.
 Conserva los programas identificados aunque no tengan revistas. Distingue falta
 de cobertura, restricciones sin resultados y ambigüedad que requiere aclaración.

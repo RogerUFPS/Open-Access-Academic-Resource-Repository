@@ -64,9 +64,9 @@ const PHASE_META = {
 
 function formatModelTitle(name) {
   const labels = {
-    qwen: "Qwen",
-    glm: "GLM",
-    llama: "Llama",
+    qwen: "Qwen3 4B Instruct 2507",
+    qwen3: "Qwen3 4B",
+    qwen35: "Qwen3.5-4B",
   };
   const key = String(name ?? "").toLowerCase();
   return labels[key] || String(name ?? "—");

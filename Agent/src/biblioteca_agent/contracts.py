@@ -6,6 +6,18 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 
 from .config import settings
 from .model import model
+from .filters import FilterClaim
+
+
+class QueryState(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    version: Literal[1] = 1
+    tema: str = Field(min_length=1, max_length=4000)
+    idioma: Literal['es', 'en', 'pt'] = 'es'
+    programas: list[int] = Field(default_factory=list, max_length=100)
+    programas_excluidos: list[int] = Field(default_factory=list, max_length=100)
+    filtros: list[FilterClaim] = Field(default_factory=list, max_length=100)
+    catalog_digest: str | None = Field(default=None, pattern=r'^[a-f0-9]{64}$')
 
 
 class QueryRequest(BaseModel):
@@ -13,9 +25,10 @@ class QueryRequest(BaseModel):
     prompt: str = Field(min_length=3, max_length=4000)
     previous_prompt: str = Field(default="", max_length=4000)
     previous_topic: str = Field(default="", max_length=4000)
+    previous_state: QueryState | None = None
     catalog_digest: str | None = Field(default=None, pattern=r"^[a-f0-9]{64}$")
     return_analysis: bool = False
-    model_name: str = Field(default=model.name, min_length=1, max_length=120)
+    model_name: str = Field(default_factory=lambda: model.name, min_length=1, max_length=120)
 
     @field_validator("model_name")
     @classmethod

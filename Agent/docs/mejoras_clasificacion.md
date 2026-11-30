@@ -1,5 +1,284 @@
 # Correcciones del flujo bibliográfico
 
+## Octava implementación: propósito, objeto y respaldo individual
+
+Se aplican las reglas confirmadas por el usuario el 28 de noviembre de 2026:
+la enseñanza de una materia requiere relacionar propósito y contenido, y un
+programa explícito débilmente relacionado exige una pregunta concreta de contexto.
+
+- [disciplinary.py](../src/biblioteca_agent/disciplinary.py) separa la lectura
+  extractiva del tema de su correspondencia local. El modelo recibe un vocabulario
+  independiente (incluye dominios sin oferta), el tema y el enfoque solicitado
+  por el usuario; no recibe programas disponibles, áreas del catálogo ni revistas.
+- El clasificador inicial tampoco recibe áreas ni programas disponibles ni los
+  genera: solo determina intención, tema y continuidad. Esto evita duplicar la
+  asignación disciplinar y reduce contexto innecesario.
+- La [política versionada](../resources/catalog/disciplinary_policy.json) exige
+  dominio admitido por la especialidad del programa **y** una relación vigente
+  con un área concreta. No usa ids fijos. Un programa desconocido se abstiene;
+  compartir un área con otro no permite heredar su respaldo.
+- Esta política es editorial, basada en etiquetas y relaciones públicas del
+  catálogo. **No contiene ni pretende sustituir currículos oficiales**. Cada
+  programa registra procedencia. Ampliaciones o equivalencias requieren revisión
+  académica; la política conservadora puede reducir cobertura.
+- Objeto y propósito pedagógico se conservan por separado. La selección busca
+  cubrir aspectos diferentes; las explicaciones y la cobertura parcial usan
+  respaldo individual de programas, no la unión de todas sus áreas.
+- Poblaciones, contextos y herramientas usadas no acreditan por sí solos una
+  carrera. Si falta objeto o no se separan materia y didáctica, se pregunta por
+  contenido, estrategia/dificultad y nivel. Cuando la búsqueda ya es viable,
+  la sugerencia para concretarla aparece en las justificaciones.
+- Si falta respaldo para un destinatario, se lo nombra y se solicita problema,
+  aplicación y población/contexto. Se conserva en el estado de conversación.
+  La falta de oferta con un tema claro no se atribuye a falta de contexto.
+- El análisis registra interpretación, reglas por programa y huella de política.
+  La caché incluye esa huella. Una búsqueda nueva usa normalmente dos inferencias;
+  también se revisan coincidencias exactas con etiquetas. Los cambios exclusivos
+  de filtros reutilizan decisiones. La lectura tiene límite de 1024 tokens y no
+  se reintenta automáticamente. No se promete ahorro neto sin medición.
+
+### Validación y consumo
+
+La suite CPU pasó 165 pruebas en Docker sin red. Tras el último ajuste del
+contexto del clasificador y las aclaraciones, pasaron otras 58 pruebas focalizadas
+(con solapamiento con la suite; no son 223 casos distintos). No se modificó
+el servicio habitual ni se requirió infraestructura cloud para estas pruebas.
+
+Las [pruebas disciplinares](../tests/test_disciplinary.py) usan interpretaciones
+controladas y un catálogo con revistas sintéticas; verifican reglas y flujo,
+no la precisión del modelo. El [lote nuevo](../tests/evaluation/disciplinary_cases.json)
+fija cuatro regresiones y cuatro casos reservados antes de inferencia.
+Las referencias también comprueban el contenido de las aclaraciones.
+
+La primera consulta real de esta revisión falló en la validación de evidencia
+estructurada (dos inferencias completas, sin truncamiento). El evaluador detuvo
+los otros siete casos y el proceso apagó la aplicación. El diagnóstico original
+no permite distinguir retrospectivamente entre dominio y fragmento inválidos.
+Se restringieron los textos a un máximo de 128 opciones extraídas del tema,
+incluyendo palabras y secuencias cortas para separar materia y propósito, y se
+registra la lectura antes de validar correspondencias. Pasaron 28 pruebas
+focalizadas de esta corrección. Se conserva el resultado fallido por separado;
+no se sustituye por el de una versión posterior.
+
+El [ejecutor acotado](../tests/evaluation/bounded.py) ejecuta un comando con plazo
+global y limpieza idempotente en el mismo proceso, incluso ante timeout, SIGINT,
+SIGTERM o error. Los comandos son argumentos JSON, sin interpolación de shell.
+El cierre fallido se informa y devuelve un código de error. No garantiza cierre
+ante SIGKILL, caída del equipo o pérdida de red; hay que verificar el estado
+externo. Su funcionamiento no depende de Modal y tiene pruebas locales.
+
+### Cierre de esta revisión
+
+El lote real de ocho consultas cumplió **5/8** referencias, sin errores de sistema
+ni programas improcedentes según las referencias fijadas. Fallaron dos consultas
+de enseñanza matemática por pedir contexto ya presente, y una aclaración con
+Enfermería que ofrecía alternativas redundantes en lugar de concretar el vínculo.
+
+La política final descompone el dominio compuesto de enseñanza matemática en
+objeto matemático y propósito didáctico. La composición tiene un solo nivel,
+con procedencia explícita; no depende de palabras como «fracciones» ni se aplica
+a poblaciones o herramientas. Se distingue además tecnología digital educativa
+de materiales educativos generales. Puntuación, razones y cobertura utilizan
+las áreas respaldadas **para cada programa**, evitando heredar todas sus áreas.
+Las aclaraciones iniciales con destinatario usan la misma pregunta concreta
+sobre problema, aplicación y población/contexto que los rechazos posteriores.
+
+La suite final pasó **172 pruebas en Docker sin red**. El replay de las ocho
+interpretaciones, con intención reconstruida y el mismo catálogo, cumple **8/8**.
+Esto comprueba el procesamiento local; **no es una nueva evaluación del modelo
+con la versión final**, cuyo vocabulario también cambió. Los casos reservados
+observados ya no son una reserva válida para otra iteración. Antes de promocionar
+la versión final falta una prueba de inferencia con nuevos casos y revisión
+académica de las equivalencias editoriales.
+
+Se ejecutaron nueve consultas reales en total (el primer fallo técnico más las
+ocho del segundo lote), con 17 inferencias, 47.370 tokens de entrada y 3.390 de
+salida. No se consultó el importe facturado. Ambas aplicaciones temporales se
+confirmaron detenidas con cero tareas; no se hicieron inferencias adicionales
+para el replay ni se actualizó el servicio habitual.
+
+El [informe de esta revisión](../data/validacion-disciplinar-2026-11-28/informe.html)
+conserva respuestas reales, respuestas del replay, consumo, estado de cierre y
+huellas separadas de cada versión. Los datos de evaluación permanecen locales,
+excluidos del control de versiones.
+
+## Séptima implementación: pertinencia con destinatario y contrato compacto
+
+La prueba real anterior obtuvo 14/20 referencias automáticas y mostró falsos
+positivos disciplinares, pérdida de programas explícitos y truncamiento del
+verificador. Esta revisión cambia el contrato de `stable`; `facets` continúa
+como alternativa experimental, no se promueve automáticamente.
+
+- El verificador recibe tema, fragmentos extractivos, destinatarios y alcances
+  académicos. Selecciona nombres exactos, sin explicación libre ni ids generados.
+- Se validan nombres, relaciones de catálogo y cobertura de fragmentos localmente.
+  Las áreas generales no acreditan programas específicos por sí solas. La falta
+  de una faceta se comunica como cobertura parcial.
+- Los programas solicitados no se sustituyen silenciosamente: si no se confirma
+  su relación, se pide aclaración nombrándolos. Un programa confirmado sin revistas
+  conserva su selección y comunica la ausencia de cobertura.
+- La caché local mantiene hasta 128 dictámenes. Solo se reutiliza en cambios
+  inequívocos de filtros con idénticos tema, destinatarios, exclusiones, catálogo
+  y modo. No acepta dictámenes enviados por el cliente. Al reiniciar o cambiar
+  de réplica se pierde la caché y se vuelve a verificar de forma segura.
+- La telemetría registra `finish_reason` y distingue límite de tokens, llamada
+  incorrecta y contrato/evidencia inválidos. No se reintenta el verificador
+  automáticamente; su salida se limita a 768 tokens.
+- Las referencias de desarrollo penalizan secundarios injustificados. El ejecutor
+  acepta `--cases-file` para lotes nuevos y permite reproducir JSONL sin inferencia.
+
+Las reglas viven en [verification.py](../src/biblioteca_agent/verification.py)
+y [runtime.py](../src/biblioteca_agent/runtime.py), sin dependencia de Modal.
+Las pruebas deterministas no demuestran por sí solas precisión semántica.
+
+### Reproducción y límites operativos
+
+La suite CPU final pasó 146 pruebas; las 22 pruebas focalizadas del flujo y las seis
+pruebas del evaluador también pasaron. El ejecutor acepta `--snapshot-file`
+para emplear un catálogo público grabado sin PostgreSQL. Calcula su huella con
+la misma serialización canónica del Backend. `--replay` no requiere Backend,
+red ni modelo; `--live` conserva la autorización explícita para inferencia.
+
+El lote de revisión contiene 12 regresiones conocidas y cuatro casos nuevos
+reservados en [revision_cases.json](../tests/evaluation/revision_cases.json).
+El código del agente se mantiene congelado durante ese lote. Los casos
+reservados no se usan como ejemplos del prompt ni se ajustan tras observarlos.
+
+Una réplica temporal con mínimo uno debe quedar protegida por un límite total
+de ejecución y un cierre automático desde el mismo proceso que lanza las
+pruebas. La interrupción del asistente puede impedir una llamada posterior de
+apagado. Esto es una precaución del entorno de evaluación, no una dependencia
+del dominio ni un cambio en el servicio habitual.
+
+
+### Resultado de la validación real de esta revisión
+
+Se ejecutaron 16 consultas con Qwen3-8B-AWQ sobre el mismo catálogo público:
+11 cumplen la referencia, sin errores de sistema. Las 12 regresiones conocidas
+pasan de 5 a 10 aprobadas usando las mismas referencias reforzadas. Solo pasa
+1 de 4 casos nuevos reservados: no se considera demostrada la generalización
+ni se actualizó el servicio habitual. Persisten asociaciones incorrectas de
+astronomía, secundarios débiles y cobertura matemática incompleta.
+
+Los tres seguimientos exclusivos de filtros usaron cero inferencias y tardaron
+1,84, 2,63 y 1,86 segundos. El lote completo consumió 26 inferencias, 137.959
+tokens de entrada y 4.767 de salida. Estas cifras no equivalen al costo facturado.
+Durante una interrupción quedó activa la configuración de mínimo uno unas seis
+horas; el importe no se consultó. Después se protegió la continuación con límite
+total y apagado automático. Se confirmaron ambos despliegues temporales detenidos.
+
+Tras congelar los resultados se corrigieron localmente dos reglas basadas en
+fallos conocidos: una faceta general no puede añadir áreas ausentes de todas
+sus partes si estas cubren el tema; y cubrir una disciplina de una faceta no
+acredita las demás. El replay del postprocesador elimina Biología del dictamen
+de supernovas y detecta la cobertura incompleta en fracciones. No es una nueva
+inferencia ni una repetición integral del lote. Los reservados no se ajustaron.
+
+El [informe de validación](../data/validacion-mejoras-2026-11-28/informe.html)
+incluye prompts, respuestas, métricas y separación entre la versión evaluada
+y las correcciones locales posteriores. La evidencia está en el directorio
+de datos local, excluido del control de versiones.
+
+## Sexta implementación: flujo portable y regresiones CPU
+
+El dominio y la orquestación viven en `src/biblioteca_agent`, sin importar Modal.
+El adaptador cloud y los checkpoints no se modifican. `stable` sigue siendo el
+modo predeterminado; las pruebas CPU no certifican la precisión de los modelos.
+
+### Orden aplicado
+
+1. Separar menciones de programa (destinatario, población, tema o exclusión),
+   restricciones con polaridad y conservación extractiva del tema. El tema no
+   puede perder objeto, población o restricciones solo por ser un subconjunto
+   literal de la consulta. Se preservan ñ y símbolos como C++, C# y COVID-19.
+2. Decidir pertinencia antes de disponibilidad. La revisión no recibe una lista
+   previamente filtrada por revistas o idioma. Las coincidencias léxicas que
+   rechaza la revisión no vuelven a entrar. Los temas exactamente iguales a una
+   etiqueta pueden resolverse sin segunda inferencia en stable; el resto requiere
+   verificación, incluso con destinatario. Esto puede aumentar llamadas en algunos
+   casos explícitos: es un cambio de calidad, no una promesa de ahorro global.
+3. Conservar `estado_consulta` estructurado en el análisis y transmitirlo como
+   `previous_state` desde Backend. Incluye tema, idioma, programas destinatarios,
+   programas excluidos, restricciones y digest. Un cambio inequívoco de filtros
+   evita clasificar de nuevo; la pertinencia puede requerir otra inferencia.
+   Sin este campo continúa la compatibilidad con previous_prompt/previous_topic.
+4. Consolidar instrucciones en un único prompt; retirar filtros con ids del RAG
+   y corregir ejemplos que traducían involuntariamente. La recuperación recorre
+   términos significativos de toda la consulta. El RAG sigue siendo orientación
+   léxica de intención, no evidencia de artículos ni un juez académico.
+5. Construir alternativas simples con OR si la plataforma lo permite; conservar
+   negaciones y relaciones ambiguas como texto y advertir que no se garantiza su
+   aplicación booleana. Las exclusiones de filtros no soportadas se declaran
+   como no aplicadas; nunca se convierten en inclusión.
+6. Ejecutar YAKE una vez por tema y en su idioma. No procesar títulos descartados
+   ni ejecutar YAKE para devolver un tema genérico. Reutilizar salidas de herramientas
+   dentro de la misma petición (ContextVar y copias), sin compartir datos entre
+   usuarios ni mantener una caché semántica global. Registrar tiempos de herramientas,
+   intentos, inferencias, tokens reportados y duración total; no equivalen a factura.
+7. Evaluar programas improcedentes y conceptos perdidos, además de los mínimos
+   requeridos. Se ampliaron únicamente referencias de desarrollo; no se retocaron
+   los casos reservados. Se añadió reproducción JSONL sin Backend ni proveedor.
+
+### Validación y evaluación sin infraestructura cloud
+
+Desde la raíz, la batería CPU usa el perfil público del modelo y catálogo sintético:
+
+```bash
+docker compose --profile test run --build --rm --no-deps agent-tests
+```
+
+Desde la raíz, para reevaluar respuestas JSONL guardadas (solo biblioteca estándar):
+
+```bash
+python3 Agent/tests/evaluation/run.py --replay respuestas.jsonl --group ajuste --max-cases 8
+```
+
+Para una futura evaluación real, desde el entorno del Backend, el evaluador exige
+`--live`. Usa el endpoint configurado, tanto local como remoto, sin llamar al SDK
+Modal ni desplegar servicios. El valor predeterminado es un trabajador y ocho casos:
+
+```bash
+python /evaluation/run.py --live --model qwen --ids d01,d02,d05,d11 --max-cases 4 --workers 1
+```
+
+Guardar stdout como JSONL permite reevaluar métricas con `--replay` sin inferencias
+adicionales. Un timeout o error de sistema detiene nuevos envíos. El límite de casos
+no es un límite monetario: el tiempo facturable depende de la infraestructura.
+
+La consolidación redujo las instrucciones estáticas de sistema de 8664 a 4782
+caracteres (44,8 %). Es una comparación de texto contra la revisión anterior,
+no de tokens, latencia ni créditos. Catálogo y datos de cada petición se añaden
+por separado.
+
+### Comprobación de entrega
+
+- 135 pruebas del agente aprobadas en Docker (159,14 s), con el código actual
+  montado en solo lectura, perfil público de Qwen y red deshabilitada.
+- 18 pruebas de integración del Backend aprobadas con SQLite de pruebas y red
+  deshabilitada, incluida la transmisión del estado estructurado entre turnos.
+- Se prueban los handlers reales de herramientas con clasificación controlada;
+  además se conserva la batería de contratos subprocess y transporte HTTP local.
+- Sin errores del editor ni whitespace en `git diff --check`.
+- Cero llamadas de inferencia real y cero despliegues. No se midió precisión del
+  nuevo prompt en Qwen/GLM/Llama ni coste facturable.
+
+### Límites de esta entrega
+
+Las reglas de menciones cubren construcciones explícitas, no toda la gramática.
+El clasificador todavía interpreta ambigüedad, refinamientos temáticos y si una
+restricción candidata pertenece al objeto investigado (`restricciones_tematicas`).
+Por ejemplo, el idioma de enseñanza no debe convertirse en idioma de publicación;
+la prueba controla esa interpretación, no demuestra que cualquier modelo la emita.
+
+La recuperación extractiva favorece conservar información; peticiones complejas
+pueden conservar texto de solicitud. Las negaciones temáticas y combinaciones
+booleanas ambiguas requieren revisión humana del buscador. Las fechas de artículos
+siguen sin confundirse con el origen de una revista.
+
+No se realizó inferencia real ni despliegue para estos cambios. La evaluación del
+nuevo prompt con el modelo real queda separada y debe hacerse con un conjunto
+pequeño y revisión académica antes de afirmar una mejora semántica global.
+
 ## Quinta implementación: pertinencia por facetas sin cambiar modelos
 
 **Decisión de entrega:** `AGENT_CLASSIFICATION_MODE=stable` es el valor
@@ -2652,14 +2931,14 @@ los scripts, YAKE, RAG y la separación por capas.
 Comando de validación del código de trabajo, sin iniciar vLLM:
 
 ```bash
-docker compose -f Agent/docker-compose.yml --profile test run --rm --no-deps \
+docker compose --profile test run --rm --no-deps \
   -v "$PWD/Agent/src:/app/src:ro" \
   -v "$PWD/Agent/SKILL.md:/app/SKILL.md:ro" \
-  tests python -m unittest discover -s tests -q
+  agent-tests python -m unittest discover -s tests -q
 ```
 
 Si todavía no existe la imagen de pruebas, construir primero el servicio
-`tests` con `docker compose -f Agent/docker-compose.yml build tests`.
+`agent-tests` con `docker compose --profile test build agent-tests`.
 
 ### Validación de la tercera implementación
 
@@ -3062,7 +3341,7 @@ por ahora se rechazan las combinaciones que no pueden garantizarse.
 Pruebas automáticas del agente, sin GPU:
 
 ```bash
-docker compose -f Agent/docker-compose.yml --profile test run --build --rm --no-deps tests
+docker compose --profile test run --build --rm --no-deps agent-tests
 ```
 
 Las regresiones incluyen artículos españoles confundidos con códigos ISO,

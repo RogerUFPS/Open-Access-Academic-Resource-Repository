@@ -51,14 +51,14 @@ class Settings:
     model_aliases: tuple[str, ...]
     model_checkpoint: str
     served_model: str
-    vllm_base_url: str
-    vllm_api_key: str
-    vllm_request_options: dict[str, Any]
+    inference_base_url: str
+    inference_api_key: str
+    inference_request_options: dict[str, Any]
     max_concurrency: int
     concurrency_wait_seconds: float
     script_timeout_seconds: int
-    vllm_max_tokens: int
-    vllm_request_timeout_seconds: int
+    inference_max_tokens: int
+    inference_request_timeout_seconds: int
     auto_index_rag: bool
     rag_path: Path
 
@@ -69,19 +69,19 @@ class Settings:
             api_key=os.getenv("AGENT_API_KEY", ""),
             model_name=os.getenv("AGENT_MODEL_NAME", "qwen").strip(),
             model_aliases=_csv("AGENT_MODEL_ALIASES"),
-            model_checkpoint=os.getenv("MODEL_CHECKPOINT", "Qwen/Qwen3-8B-AWQ").strip(),
-            served_model=os.getenv("VLLM_SERVED_MODEL", "biblioteca-qwen3-8b").strip(),
-            vllm_base_url=os.getenv("AGENT_VLLM_BASE_URL", "").strip().rstrip("/"),
-            vllm_api_key=os.getenv("AGENT_VLLM_API_KEY", "").strip(),
-            vllm_request_options=_json_object("VLLM_REQUEST_OPTIONS_JSON"),
+            model_checkpoint=os.getenv("MODEL_CHECKPOINT", "bartowski/Qwen_Qwen3-4B-Instruct-2507-GGUF").strip(),
+            served_model=os.getenv("AGENT_SERVED_MODEL", "biblioteca-qwen3-4b-instruct-2507").strip(),
+            inference_base_url=os.getenv("AGENT_INFERENCE_BASE_URL", "").strip().rstrip("/"),
+            inference_api_key=os.getenv("AGENT_INFERENCE_API_KEY", "").strip(),
+            inference_request_options=_json_object("AGENT_INFERENCE_OPTIONS_JSON"),
             max_concurrency=max(1, int(os.getenv("AGENT_MAX_CONCURRENCY", "8"))),
             concurrency_wait_seconds=max(
                 0.05, float(os.getenv("AGENT_CONCURRENCY_WAIT_SECONDS", "1.0"))
             ),
             script_timeout_seconds=max(1, int(os.getenv("SCRIPT_TIMEOUT_SECONDS", "20"))),
-            vllm_max_tokens=max(128, int(os.getenv("VLLM_MAX_TOKENS", "384"))),
-            vllm_request_timeout_seconds=max(
-                30, int(os.getenv("VLLM_REQUEST_TIMEOUT_SECONDS", "300"))
+            inference_max_tokens=max(128, int(os.getenv("AGENT_MAX_TOKENS", "384"))),
+            inference_request_timeout_seconds=max(
+                30, int(os.getenv("AGENT_INFERENCE_TIMEOUT_SECONDS", "1800"))
             ),
             auto_index_rag=_boolean("AUTO_INDEX_RAG", True),
             rag_path=Path(

@@ -15,6 +15,8 @@ from .catalog import clear_backend_snapshot_cache, load_snapshot
 from .config import settings
 from .contracts import QueryRequest
 from .model import ModelConfigurationError, model
+from .model import models
+from .inference import controller
 from .runtime import AgentRuntime
 from .request_context import catalog_path, analysis
 from . import snapshots
@@ -23,8 +25,14 @@ from pydantic import BaseModel, Field
 
 runtime = AgentRuntime()
 gate_lock = asyncio.Lock()
-accepting_requests = True
+accepting_requests = not controller.enabled
 inflight = 0
+switching = False
+
+
+class ModelChange(BaseModel):
+    model_config = {"extra": "forbid"}
+    model_name: str = Field(min_length=1, max_length=120)
 
 
 class CatalogUpload(BaseModel):
@@ -35,8 +43,22 @@ class CatalogUpload(BaseModel):
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     await runtime.start()
-    yield
-    await runtime.stop()
+    async def restore():
+        while True:
+            try:
+                await switch_model(ModelChange(model_name=controller.saved_model()))
+                await resume()
+                return
+            except HTTPException:
+                await asyncio.sleep(15)
+    initialization = asyncio.create_task(restore()) if controller.enabled else None
+    try:
+        yield
+    finally:
+        if initialization:
+            initialization.cancel()
+            await asyncio.gather(initialization, return_exceptions=True)
+        await runtime.stop()
 
 
 app = FastAPI(
@@ -63,7 +85,7 @@ async def health():
 async def health_details():
     return {
         "status": "ok",
-        "provider": "vllm",
+        "provider": "llama.cpp",
         "model": model.name,
         "max_concurrency": settings.max_concurrency,
         "active_requests": runtime.active_requests,
@@ -79,11 +101,11 @@ async def ping():
 @app.get("/ready")
 async def ready():
     model_status = model.status()
-    if not model_status["configured"]:
+    if not model_status["configured"] or switching or not controller.loaded or not await controller.is_loaded():
         raise HTTPException(
             status_code=503,
             detail={
-                "message": "La réplica no tiene un endpoint vLLM configurado.",
+                "message": "La réplica no tiene un endpoint llama.cpp configurado.",
                 "model": model.name,
             },
         )
@@ -137,6 +159,8 @@ async def run_query(request: QueryRequest):
     async with gate_lock:
         if not accepting_requests:
             raise HTTPException(status_code=503, detail="La réplica está drenando peticiones.", headers={"Retry-After": "10"})
+        if not model.accepts(request.model_name):
+            raise HTTPException(status_code=409, detail="El modelo activo ha cambiado.")
         inflight += 1
     acquired = False
     path_token = analysis_token = None
@@ -193,7 +217,33 @@ async def upload_snapshot(upload: CatalogUpload):
 @app.get("/v1/control/status", dependencies=[Depends(authenticate)])
 async def control_status():
     async with gate_lock:
-        return {"model": model.name, "accepting_requests": accepting_requests, "inflight": inflight}
+        return {"model": model.name, "accepting_requests": accepting_requests, "inflight": inflight,
+                "switching": switching, "target_model": controller.target,
+                "loaded": controller.loaded, "error": controller.error}
+
+
+@app.post("/v1/control/switch", dependencies=[Depends(authenticate)])
+async def switch_model(change: ModelChange):
+    global accepting_requests, switching
+    if not controller.enabled:
+        raise HTTPException(status_code=409, detail="El supervisor de modelos no está habilitado.")
+    if change.model_name not in models:
+        raise HTTPException(status_code=422, detail="Modelo no configurado.")
+    async with gate_lock:
+        if inflight or switching:
+            raise HTTPException(status_code=409, detail="Hay consultas o un cambio en curso.")
+        accepting_requests, switching = False, True
+    try:
+        await controller.replace(change.model_name)
+        await runtime.stop()
+        runtime.verdict_cache.clear()
+        # Reanudar es una operación explícita del Backend después de verificar.
+        return {"model": model.name, "loaded": True, "accepting_requests": False}
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=controller.error or "No fue posible cargar el modelo.") from exc
+    finally:
+        async with gate_lock:
+            switching = False
 
 
 @app.post("/v1/control/drain", dependencies=[Depends(authenticate)])
@@ -207,7 +257,11 @@ async def drain():
 @app.post("/v1/control/resume", dependencies=[Depends(authenticate)])
 async def resume():
     global accepting_requests
+    if controller.enabled and (switching or not controller.loaded or not await controller.is_loaded()):
+        raise HTTPException(status_code=503, detail="El modelo todavía no está listo.")
     async with gate_lock:
+        if switching:
+            raise HTTPException(status_code=409, detail="Cambio en curso.")
         accepting_requests = True
         return {"model": model.name, "accepting_requests": True, "inflight": inflight}
 
@@ -215,7 +269,8 @@ async def resume():
 @app.get("/v1/models", dependencies=[Depends(authenticate)])
 async def list_models():
     return {
-        "provider": "vllm",
+        "provider": "llama.cpp",
         "modelo_predeterminado": model.name,
-        "modelos": [model.status()],
+        "loaded": controller.loaded and not switching,
+        "modelos": [definition.status() for definition in models.values()],
     }

@@ -299,11 +299,11 @@ class ClassificationFlowTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_stable_verifier_preserves_catalog_validation(self):
         self.runtime.classification_mode = 'stable'
-        create = AsyncMock(return_value=SimpleNamespace(choices=[SimpleNamespace(finish_reason='tool_calls', message=SimpleNamespace(tool_calls=[SimpleNamespace(function=SimpleNamespace(name='verify_relevance', arguments=json.dumps({'areas': [7], 'programas': [12], 'razon': 'Conexión disciplinar'})))]))]))
+        create = AsyncMock(return_value=SimpleNamespace(choices=[SimpleNamespace(finish_reason='tool_calls', message=SimpleNamespace(tool_calls=[SimpleNamespace(function=SimpleNamespace(name='verify_relevance', arguments=json.dumps({'aspectos': [{'texto': 'tema', 'rol':'objeto', 'dominio':'matemáticas'}]})))]))]))
         self.runtime.client_for = lambda _: SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=create)))
-        args = ('tema', [{'id': 7, 'nombre': 'Área'}], [{'id': 12, 'nombre': 'Programa', 'areas': [7]}])
+        args = ('tema', [{'id': 7, 'nombre': '510 Matemáticas'}], [{'id': 12, 'nombre': 'Licenciatura en Matemáticas', 'areas': [7]}])
         self.assertEqual(await AgentRuntime.verify_relevance(self.runtime, *args), ({7}, {12}))
-        create.return_value.choices[0].message.tool_calls[0].function.arguments = json.dumps({'areas': [999], 'programas': [12], 'razon': 'Ajena'})
+        create.return_value.choices[0].message.tool_calls[0].function.arguments = json.dumps({'aspectos': [{'texto': 'tema', 'rol':'objeto', 'dominio':'Ajena'}]})
         with self.assertRaises(ValueError):
             await AgentRuntime.verify_relevance(self.runtime, *args)
 

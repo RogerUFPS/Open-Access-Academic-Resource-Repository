@@ -126,15 +126,19 @@ def resolve_facets(topic, verdict, areas, programs):
     return accepted, matching, rows
 
 
-def facet_support(program_areas, facets):
-    return [f['texto'] for f in facets if set(f['areas']) & set(program_areas)]
+def facet_support(program_areas, facets, program_id=None):
+    return [f['texto'] for f in facets if
+            (program_id in f['programas'] if 'programas' in f else set(f['areas']) & set(program_areas))]
 
 
 def select_diverse(candidates, programs, facets, limit=3):
     """Cubrir facetas distintas antes que llenar puestos con la misma evidencia."""
     by_id = {p['id']: p.get('areas', []) for p in programs}
     def evidence(program):
-        return {(i, a) for i, facet in enumerate(facets) for a in facet['areas'] if a in by_id[program['id']]}
+        return {(i, 0) for i, facet in enumerate(facets)
+                if program['id'] in facet.get('programas', [])
+                } | {(i, a) for i, facet in enumerate(facets) if 'programas' not in facet
+                     for a in facet['areas'] if a in by_id[program['id']]}
     remaining, chosen, covered = list(candidates), [], set()
     while remaining and len(chosen) < limit:
         best = max(remaining, key=lambda p: (

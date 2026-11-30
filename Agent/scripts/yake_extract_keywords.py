@@ -40,7 +40,7 @@ def handler(args):
         raise ValueError("'umbral_relevancia' debe estar entre 0 y 1.")
     if language not in {"es", "en", "pt"}:
         language = "es"
-    keywords = _extract(prompt, "es", "prompt") + _extract(platform_text, language, "plataforma")
+    keywords = _extract(prompt, language, "prompt") + _extract(platform_text, language, "plataforma")
     generic = set()
     if args.get("excluir_genericas", True):
         with GENERIC_PATH.open(encoding="utf-8") as source:

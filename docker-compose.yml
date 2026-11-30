@@ -3,6 +3,10 @@ x-backend-env: &backend-env
   - path: ./Backend/.agent.env
     required: false
 
+x-agent-env: &agent-env
+  - ${MODEL_ENV_FILE:-./Agent/deploy/models/qwen.env}
+  - ./Agent/.env
+
 x-service: &service
   restart: unless-stopped
   init: true
@@ -20,22 +24,86 @@ x-service: &service
     - services
 
 services:
-  # Solo con --profile local-agent: GPU y pesos locales. Nunca en up normal.
+  # Solo con --profile local-agent: CPU y pesos locales. Nunca en up normal.
   agent-api:
+    <<: *service
     profiles: [local-agent]
-    extends:
-      file: ./Agent/docker-compose.yml
-      service: api
+    build:
+      context: ./Agent
+      target: api
+    image: biblioteca-agent-api:latest
+    env_file: *agent-env
+    depends_on:
+      llama:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${AGENT_PORT:-8001}:8000"
+    volumes:
+      - agent-data:/app/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/ready', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 480
+      start_period: 60s
     networks:
       services:
-        aliases: ["biblioteca-agent-${AGENT_INSTANCE:-qwen}"]
+        aliases: ["biblioteca-agent"]
       agent-inference:
 
-  vllm:
+  llama:
+    <<: *service
     profiles: [local-agent]
-    extends:
-      file: ./Agent/docker-compose.yml
-      service: vllm
+    build:
+      context: ./Agent
+      target: inference
+    image: biblioteca-llama-cpu:918fe468d
+    env_file: *agent-env
+    command: ["--no-webui", "--no-context-shift"]
+    volumes:
+      - llama-cache:/models
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8000/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 120
+      start_period: 60s
+    networks: [agent-inference]
+
+  agent-tests:
+    profiles: [test]
+    build:
+      context: ./Agent
+      target: api
+    image: biblioteca-agent-api:latest
+    env_file:
+      - ${MODEL_ENV_FILE:-./Agent/deploy/models/qwen.env}
+      - path: ./Agent/tests/.env
+        required: false
+    healthcheck:
+      disable: true
+    command: ["python", "-m", "unittest", "discover", "-s", "tests", "-v"]
+    volumes:
+      - ./Agent/tests:/app/tests:ro
+      - ./Agent/deploy/models:/app/deploy/models:ro
+    networks: [agent-inference]
+
+  agent-smoke:
+    profiles: [agent-smoke]
+    build:
+      context: ./Agent
+      target: api
+    image: biblioteca-agent-api:latest
+    env_file: *agent-env
+    depends_on:
+      agent-api:
+        condition: service_healthy
+    healthcheck:
+      disable: true
+    command: ["python", "/app/tests/smoke_cpu.py", "--base-url", "http://agent-api:8000"]
+    volumes:
+      - ./Agent/tests:/app/tests:ro
+    restart: "no"
     networks: [agent-inference]
 
   backend-tests:
@@ -116,7 +184,7 @@ services:
               "--schedule=/tmp/celerybeat-schedule"]
 
   agent-worker:
-    # Consultas al agente por HTTP, tanto en Modal como en despliegue local.
+    # Consultas al agente por HTTP, en el servidor privado del agente.
     <<: *service
     image: harvest-backend
     pull_policy: never
@@ -130,7 +198,7 @@ services:
               "--queues=agent", "--concurrency=4", "--hostname=agent@%h"]
 
   agent-control:
-    # Cambio seguro entre endpoints del agente, locales o de Modal.
+    # Sustitución secuencial de pesos dentro del servicio único del agente.
     <<: *service
     image: harvest-backend
     pull_policy: never
@@ -218,7 +286,11 @@ networks:
     driver: bridge
 
 volumes:
-  huggingface-cache:
+  llama-cache:
+    # Reutilizar los pesos y el estado del antiguo Compose independiente.
+    name: ${AGENT_MODELS_VOLUME:-biblioteca-agent_llama-cache}
+  agent-data:
+    name: ${AGENT_DATA_VOLUME:-biblioteca-agent_agent-data}
   rabbitmq_data:
   postgres-data:
   rustfs-data:

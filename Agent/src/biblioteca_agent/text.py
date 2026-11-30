@@ -23,3 +23,14 @@ def normalize_text(value: str) -> str:
     without_marks = "".join(char for char in decomposed if not unicodedata.combining(char))
     cleaned = "".join(char if char.isalnum() else " " for char in without_marks)
     return " ".join(cleaned.split())
+
+
+def folded_text(value: str) -> str:
+    """Texto para reglas: conserva puntuación, ñ y símbolos científicos."""
+    return ''.join(c for c in unicodedata.normalize('NFKD', value.casefold().replace('ñ', '\ue000'))
+                   if not unicodedata.combining(c)).replace('\ue000', 'ñ')
+
+
+def query_text(value: str) -> str:
+    """Normalización de salida; C++, C#, COVID-19 y decimales no se destruyen."""
+    return ' '.join(re.findall(r'\w+(?:(?:[./-]\w+)|[+#]+)*', folded_text(value)))

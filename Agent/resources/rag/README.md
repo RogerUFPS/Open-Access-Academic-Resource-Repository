@@ -9,10 +9,15 @@ Copiar un objeto existente, asignar un id nuevo y escribir una pregunta realista
 En respuesta, tipo admite buscar_literatura o fuera_de_tema; tema contiene el
 tema esperado sin filtros. Los arrays de programas/áreas deben quedar vacíos:
 sus IDs se resuelven contra el catálogo activo, nunca se memorizan aquí.
-Los filtros solo describen lo explícito en ese prompt y no se heredan durante
-una consulta; el servidor los extrae y valida nuevamente con el catálogo real.
-Las claves de filtros del contrato son "1" (idioma), "2" (tipo de documento)
-y "3" (rango de años); no confundirlas con IDs de programas o áreas.
+Los filtros quedan vacíos: el servidor los extrae del prompt actual contra el
+catálogo activo. No almacenar ids de filtros. El tema conserva el idioma y
+los términos originales. La evidencia enviada al clasificador solo contiene
+tipo y tema de la respuesta, sin los campos de relaciones del formato legado.
+
+La recuperación utiliza palabras significativas de la consulta completa y
+descarta ejemplos sin al menos dos coincidencias temáticas (una si la consulta
+solo tiene un término significativo). Es una regla léxica conservadora, no
+una medida calibrada de similitud ni evidencia de cobertura académica.
 
 Plantilla mínima de un nuevo objeto dentro del array (añadir la coma entre
 objetos y no usar comentarios ni comas finales, porque es JSON estricto):
@@ -41,11 +46,11 @@ se rechaza antes de reemplazar los datos. No se entrenan pesos ni se incorporan
 automáticamente conversaciones.
 
 Después de revisar cambios: ejecutar las pruebas Docker, reconstruir la imagen
-y recrear la API local, o volver a desplegar el adaptador Modal. No hay endpoint
+y recrear `agent-api` con el Compose raíz. No hay endpoint
 administrativo de edición/indexación implementado. No incluir datos personales.
 
-Comprobación desde Agent:
+Comprobación desde la raíz del repositorio:
 
 ```bash
-docker compose --profile test run --build --rm --no-deps tests
+docker compose --env-file Agent/.env --profile test run --build --rm --no-deps agent-tests
 ```

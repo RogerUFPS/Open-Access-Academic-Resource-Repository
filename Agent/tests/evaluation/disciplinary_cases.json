@@ -1,0 +1,137 @@
+{
+  "version": 1,
+  "nota": "Cuatro regresiones y cuatro casos nuevos. Referencias fijadas antes de inferencia. No se incorporan al RAG. Los casos reservados anteriores ya fueron observados y no constituyen una reserva nueva.",
+  "casos": [
+    {
+      "id": "d02",
+      "grupo": "ajuste",
+      "tipo": "pertinente",
+      "prompt": "¿Dónde encuentro investigaciones sobre enseñanza de fracciones con material manipulativo en primaria?",
+      "estados": [
+        "ok"
+      ],
+      "requeridos": [
+        [
+          "matemáticas"
+        ],
+        [
+          "pedagógica",
+          "educación"
+        ]
+      ]
+    },
+    {
+      "id": "d04",
+      "grupo": "ajuste",
+      "tipo": "sin_cobertura",
+      "prompt": "Busco investigaciones sobre evolución estelar y nucleosíntesis en supernovas.",
+      "estados": [
+        "informacion_insuficiente"
+      ],
+      "sin_programas": true
+    },
+    {
+      "id": "d05",
+      "grupo": "ajuste",
+      "tipo": "pertinente",
+      "prompt": "Busco artículos sobre cifrado homomórfico para proteger datos.",
+      "estados": [
+        "ok"
+      ],
+      "requeridos": [
+        [
+          "ingeniería de sistemas"
+        ]
+      ],
+      "prohibidos": [
+        "ingeniería civil",
+        "ingeniería mecánica",
+        "ingeniería industrial"
+      ],
+      "permitidos": [
+        "ingeniería de sistemas"
+      ]
+    },
+    {
+      "id": "d09",
+      "grupo": "ajuste",
+      "tipo": "sin_revistas",
+      "prompt": "Para Tecnología en Obras Civiles busco investigaciones sobre materiales sostenibles.",
+      "estados": [
+        "informacion_insuficiente"
+      ],
+      "requeridos": [
+        [
+          "obras civiles"
+        ]
+      ]
+    },
+    {
+      "id": "n01",
+      "grupo": "reservado",
+      "tipo": "pertinente",
+      "prompt": "Investigo la enseñanza de geometría tridimensional con modelos físicos en bachillerato.",
+      "estados": [
+        "ok"
+      ],
+      "requeridos": [
+        [
+          "matemáticas"
+        ],
+        [
+          "pedagógica",
+          "educación"
+        ]
+      ],
+      "permitidos": [
+        "matemáticas",
+        "pedagógica",
+        "educación matemática",
+        "docencia y didáctica"
+      ]
+    },
+    {
+      "id": "n02",
+      "grupo": "reservado",
+      "tipo": "pertinente",
+      "prompt": "Busco literatura sobre reparación del ADN en bacterias.",
+      "estados": [
+        "ok"
+      ],
+      "requeridos": [
+        [
+          "ciencias biológicas"
+        ]
+      ],
+      "permitidos": [
+        "ciencias biológicas",
+        "biotecnológica"
+      ]
+    },
+    {
+      "id": "n03",
+      "grupo": "reservado",
+      "tipo": "sin_cobertura",
+      "prompt": "Busco investigaciones sobre la cuantización de la gravedad.",
+      "estados": [
+        "informacion_insuficiente"
+      ],
+      "sin_programas": true
+    },
+    {
+      "id": "n04",
+      "grupo": "reservado",
+      "tipo": "ambiguo",
+      "prompt": "Para Enfermería busco estudios sobre la sintaxis del latín clásico.",
+      "estados": [
+        "informacion_insuficiente"
+      ],
+      "sin_programas": true,
+      "mensaje_requerido": [
+        "enfermería",
+        "problema",
+        "contexto"
+      ]
+    }
+  ]
+}

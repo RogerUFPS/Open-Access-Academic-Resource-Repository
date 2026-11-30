@@ -44,5 +44,5 @@ def resolve_turn(prompt, previous_topic, intent, claims, previous_claims, defini
 
 def render_state(topic, programs, claims):
     """Representación compatible con clientes antiguos, sin instrucciones previas."""
-    restrictions = [('idioma: ' if isinstance(c.valor, list) and all(len(v) == 2 for v in c.valor) else '') + c.evidencia for c in claims]
+    restrictions = [('idioma: ' if c.operador == 'incluir' and isinstance(c.valor, list) and all(len(v) == 2 for v in c.valor) else '') + c.evidencia for c in claims]
     return '\n'.join([topic, *('para ' + p['nombre'] for p in programs), *restrictions])[-4000:]

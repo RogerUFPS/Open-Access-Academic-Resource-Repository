@@ -1,0 +1,193 @@
+"""Reglas y flujo con interpretaciones controladas: no miden acierto del LLM."""
+import json
+import os
+import unittest
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, patch
+
+from biblioteca_agent.academic import select_diverse
+from biblioteca_agent.config import PROJECT_ROOT
+from biblioteca_agent.contracts import QueryRequest
+from biblioteca_agent.disciplinary import ResearchReading, policy, resolve_reading, source_spans
+from biblioteca_agent.text import normalize_text
+from biblioteca_agent.request_context import analysis
+from biblioteca_agent.runtime import AgentRuntime, Intent
+from biblioteca_agent.verification import uncovered_facets
+
+PATH = PROJECT_ROOT / 'tests/fixtures/disciplinary_catalog.json'
+CATALOG = json.loads(PATH.read_text())
+
+
+def reading(*rows):
+    return ResearchReading(aspectos=[dict(zip(('texto', 'rol', 'dominio'), row)) for row in rows])
+
+
+def resolve(topic, value, catalog=CATALOG):
+    return resolve_reading(value, topic, catalog['areas'], catalog['programas'])
+
+
+class PolicyTests(unittest.TestCase):
+    def test_literal_options_include_subject_purpose_and_material_separately(self):
+        topic = 'enseñanza de fracciones con material manipulativo en primaria'
+        spans = source_spans(topic)
+        self.assertIn('fracciones', spans)
+        self.assertIn('enseñanza', spans)
+        self.assertIn('material manipulativo', spans)
+        self.assertTrue(all(normalize_text(s) in normalize_text(topic) for s in spans))
+
+    def test_literal_options_are_bounded_even_for_long_topics(self):
+        spans = source_spans(' '.join('palabra' + str(i) for i in range(400)))
+        self.assertLessEqual(len(spans), 128)
+        self.assertTrue(all(len(s) <= 220 for s in spans))
+
+    def test_policy_has_version_provenance_and_no_unknown_domains(self):
+        self.assertEqual(policy()['version'], 2)
+        self.assertEqual(len(policy()['digest']), 64)
+        self.assertTrue(all(p['procedencia'] for p in policy()['programas']))
+
+    def test_math_teaching_requires_subject_and_purpose(self):
+        value = reading(('fracciones', 'objeto', 'matemáticas'),
+                        ('enseñanza de fracciones', 'proposito', 'métodos de enseñanza y estudio'))
+        _, selected, facets, question = resolve('enseñanza de fracciones', value)
+        self.assertIn(19, selected)
+        self.assertTrue({38, 44} & selected)
+        self.assertNotIn(32, selected)
+        self.assertFalse(question)
+        candidates = [{'id': p, 'puntuacion': 1} for p in sorted(selected)]
+        chosen = select_diverse(candidates, CATALOG['programas'], facets)
+        self.assertEqual(len(chosen), 2)
+        self.assertIn(19, [p['id'] for p in chosen])
+
+    def test_incomplete_teaching_interpretation_requests_specific_context(self):
+        _, _, _, question = resolve('enseñanza de fracciones', reading(
+            ('enseñanza de fracciones', 'objeto', 'métodos de enseñanza y estudio')))
+        self.assertIn('contenido', question)
+        self.assertIn('nivel educativo', question)
+
+    def test_compound_didactic_domain_preserves_its_subject_without_word_rules(self):
+        for topic in ['enseñanza de fracciones', 'didáctica de estructuras algebraicas']:
+            _, selected, facets, question = resolve(topic, reading(
+                (topic, 'objeto', 'estudio y enseñanza de las matemáticas')))
+            self.assertIn(19, selected)
+            self.assertIn(42, selected)
+            self.assertFalse(question)
+            self.assertTrue(all(f['derivada_de'] == 'estudio y enseñanza de las matemáticas' for f in facets))
+
+    def test_compound_domain_in_population_does_not_invent_subject(self):
+        _, selected, _, _ = resolve('enfermería en estudiantes de educación matemática', reading(
+            ('enfermería', 'objeto', 'enfermería'),
+            ('educación matemática', 'poblacion', 'estudio y enseñanza de las matemáticas')))
+        self.assertEqual(selected, {7})
+
+    def test_physical_educational_resources_do_not_accredit_digital_specialty(self):
+        _, selected, _, _ = resolve('materiales didácticos', reading(
+            ('materiales didácticos', 'objeto', 'medios educativos (tecnología educativa)')))
+        self.assertFalse(selected & {34, 47})
+        _, selected, _, _ = resolve('plataformas digitales educativas', reading(
+            ('plataformas digitales educativas', 'objeto', 'tecnología digital educativa')))
+        self.assertEqual(selected, {34, 47})
+
+    def test_astronomy_has_no_biology_fallback(self):
+        _, selected, facets, question = resolve('evolución estelar', reading(
+            ('evolución estelar', 'objeto', 'astronomía y astrofísica')))
+        self.assertEqual(selected, set())
+        self.assertFalse(question)
+        self.assertEqual(facets[0]['relacion'], 'sin_correspondencia')
+
+    def test_computing_does_not_accredit_analytics_or_education(self):
+        _, selected, _, _ = resolve('interbloqueos en bases de datos', reading(
+            ('interbloqueos en bases de datos', 'objeto', 'ciencia de la computación')))
+        self.assertEqual(selected, {14})
+
+    def test_analytics_still_has_its_own_positive_support(self):
+        self.assertIn(32, resolve('modelado de datos', reading(
+            ('modelado de datos', 'objeto', 'analítica de datos')))[1])
+
+    def test_population_and_tools_do_not_add_programs(self):
+        _, selected, _, _ = resolve('fracciones en enfermería con estadística', reading(
+            ('fracciones', 'objeto', 'matemáticas'),
+            ('enfermería', 'poblacion', 'enfermería'),
+            ('estadística', 'herramienta', 'estadística (matemáticas estadísticas)')))
+        self.assertEqual(selected, {19})
+
+    def test_catalog_changes_do_not_manufacture_evidence(self):
+        value = reading(('fracciones', 'objeto', 'matemáticas'))
+        self.assertEqual(resolve('fracciones', value, {'areas': CATALOG['areas'], 'programas': [
+            {'id': 999, 'nombre': 'Programa nuevo', 'areas': [21]}]})[1], set())
+        self.assertEqual(resolve('fracciones', value, {'areas': CATALOG['areas'], 'programas': [
+            {'id': 19, 'nombre': 'licenciatura en matemáticas', 'areas': []}]})[1], set())
+
+    def test_ids_can_change_without_changing_support(self):
+        catalog = {'areas': [{'id': 900, 'nombre': '510 matemáticas'}], 'programas': [
+            {'id': 800, 'nombre': 'LICENCIATURA EN MATEMÁTICAS', 'areas': [900]}]}
+        self.assertEqual(resolve('fracciones', reading(('fracciones', 'objeto', 'matemáticas')), catalog)[:2], ({900}, {800}))
+
+    def test_missing_content_is_retained_and_uncovered(self):
+        _, _, facets, _ = resolve('fracciones y otro objeto', reading(('fracciones', 'objeto', 'matemáticas')))
+        self.assertEqual(uncovered_facets(facets, {21}, {19})[-1]['texto'], 'fracciones y otro objeto')
+
+    def test_shared_area_does_not_hide_missing_program_support(self):
+        _, _, facets, _ = resolve('fracciones', reading(('fracciones', 'objeto', 'matemáticas')))
+        self.assertTrue(uncovered_facets(facets, {21}, {32}))
+
+    def test_invented_evidence_and_unknown_domain_are_rejected(self):
+        for value in [reading(('otra frase', 'objeto', 'matemáticas')),
+                      reading(('fracciones', 'objeto', 'dominio inventado'))]:
+            with self.assertRaises(ValueError):
+                resolve('fracciones', value)
+
+
+class DisciplinaryFlowTests(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        self.env = patch.dict(os.environ, {'AGENT_CATALOG_SNAPSHOT': str(PATH)})
+        self.env.start()
+        self.runtime = AgentRuntime()
+        self.runtime.classification_mode = 'stable'
+        self.runtime.classify = AsyncMock()
+        self.runtime.completion = AsyncMock()
+        self.details = {}
+        self.token = analysis.set(self.details)
+
+    async def asyncTearDown(self):
+        analysis.reset(self.token)
+        self.env.stop()
+
+    async def query(self, topic, value, prompt=None):
+        self.runtime.classify.return_value = Intent(tipo='buscar_literatura', tema=topic, idioma='es')
+        self.runtime.completion.return_value = SimpleNamespace(choices=[SimpleNamespace(
+            finish_reason='tool_calls', message=SimpleNamespace(tool_calls=[SimpleNamespace(
+                function=SimpleNamespace(name='verify_relevance', arguments=value.model_dump_json()))]))])
+        return await self.runtime.run(QueryRequest(prompt=prompt or topic))
+
+    async def test_teaching_full_flow_preserves_both_programs(self):
+        result = await self.query('enseñanza de fracciones', reading(
+            ('fracciones', 'objeto', 'matemáticas'),
+            ('enseñanza de fracciones', 'proposito', 'métodos de enseñanza y estudio')))
+        self.assertEqual(result['estado'], 'ok', result)
+        ids = {p['id'] for p in result['programas_seleccionados']}
+        self.assertIn(19, ids)
+        self.assertTrue(ids & {38, 44})
+        self.assertIn('nivel educativo', result['busquedas'][0]['justificacion'])
+
+    async def test_weak_explicit_destination_asks_for_actionable_context(self):
+        result = await self.query('fracciones', reading(('fracciones', 'objeto', 'matemáticas')),
+                                  'Fracciones para Enfermería')
+        self.assertEqual(result['estado'], 'informacion_insuficiente', result)
+        self.assertIn('enfermería', result['mensaje'])
+        self.assertIn('aplicación', result['mensaje'])
+        self.assertEqual(self.details['estado_consulta']['programas'], [7])
+        self.assertEqual(result['programas_seleccionados'], [])
+
+    async def test_no_catalog_support_does_not_blame_user_context(self):
+        result = await self.query('evolución estelar', reading(
+            ('evolución estelar', 'objeto', 'astronomía y astrofísica')))
+        self.assertEqual(result['estado'], 'informacion_insuficiente', result)
+        self.assertIn('no significa que falte contexto', result['mensaje'])
+        self.assertEqual(result['programas_seleccionados'], [])
+
+    async def test_explicit_program_without_journals_is_retained(self):
+        result = await self.query('diseño de puentes', reading(
+            ('diseño de puentes', 'objeto', 'ingeniería civil')),
+            'Diseño de puentes para Tecnología en Obras Civiles')
+        self.assertEqual(result['estado'], 'informacion_insuficiente', result)
+        self.assertEqual([p['id'] for p in result['programas_seleccionados']], [28])

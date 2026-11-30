@@ -154,10 +154,14 @@ class RagStore:
             return int(connection.execute("SELECT COUNT(*) FROM rag_documents").fetchone()[0])
 
     def search(self, query: str, limit: int = 3) -> list[dict[str, Any]]:
-        tokens = [token for token in normalize_text(query).split() if len(token) > 1]
+        # Usar el tema completo, sin que las primeras palabras de petición
+        # oculten el objeto de estudio situado al final.
+        noise = set('necesito busco quiero articulos articulo estudios estudio literatura sobre para como una unos las los del con por que the and for about need papers articles research from between english spanish ingles espanol portugues idioma idiomas publicados entre desde hasta'.split())
+        tokens = list(dict.fromkeys(token for token in normalize_text(query).split()
+                                   if len(token) > 2 and token not in noise and not token.isdigit()))
         if not tokens:
             return []
-        expression = " OR ".join(f'"{token}"' for token in tokens[:16])
+        expression = " OR ".join(f'"{token}"' for token in tokens[:128])
         with self._connect() as connection:
             rows = connection.execute(
                 """SELECT d.id, d.prompt, d.response_json, d.notes,
@@ -177,4 +181,5 @@ class RagStore:
                 "relevancia_fts": round(-float(row["rank"]), 6),
             }
             for row in rows
+            if len(set(tokens) & set(normalize_text(json.loads(row['response_json'])['tema']).split())) >= min(2, len(tokens))
         ]

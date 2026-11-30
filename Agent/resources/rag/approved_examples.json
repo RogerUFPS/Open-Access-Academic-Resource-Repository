@@ -9,16 +9,7 @@
       "areas_explicitas": [],
       "areas_implicitas": [],
       "areas_ambiguas": [],
-      "filtros": {
-        "1": [
-          "es",
-          "en"
-        ],
-        "2": [
-          "articulo"
-        ],
-        "3": "2021-2025"
-      }
+      "filtros": {}
     },
     "notas": "Caso revisado: tema interdisciplinario entre inteligencia artificial y educación; los ids se resuelven desde el catálogo activo."
   },
@@ -32,15 +23,7 @@
       "areas_explicitas": [],
       "areas_implicitas": [],
       "areas_ambiguas": [],
-      "filtros": {
-        "1": [
-          "es"
-        ],
-        "2": [
-          "tesis"
-        ],
-        "3": "2020-2025"
-      }
+      "filtros": {}
     },
     "notas": "Caso revisado: programa, tema, tipo documental, idioma y rango son semánticos; el RAG no conserva ids maestros."
   },
@@ -54,11 +37,7 @@
       "areas_explicitas": [],
       "areas_implicitas": [],
       "areas_ambiguas": [],
-      "filtros": {
-        "2": [
-          "articulo"
-        ]
-      }
+      "filtros": {}
     },
     "notas": "Caso revisado: educación y tecnología educativa se contrastan con las áreas del catálogo activo; no se infiere idioma."
   },
@@ -67,22 +46,14 @@
     "prompt": "Machine learning methods for university education, papers in English from 2022 to 2026",
     "respuesta": {
       "tipo": "buscar_literatura",
-      "tema": "metodos de aprendizaje automatico para educacion universitaria",
+      "tema": "Machine learning methods for university education",
       "programas_explicitos": [],
       "areas_explicitas": [],
       "areas_implicitas": [],
       "areas_ambiguas": [],
-      "filtros": {
-        "1": [
-          "en"
-        ],
-        "2": [
-          "articulo"
-        ],
-        "3": "2022-2026"
-      }
+      "filtros": {}
     },
-    "notas": "Caso revisado: entrada en inglés traducida semánticamente al español; los ids se resuelven desde catálogos."
+    "notas": "Conservar el tema en inglés. Los filtros se extraen en el servidor del prompt actual, sin ids persistidos."
   },
   {
     "id": "rag-005-bases-datos-general",
@@ -94,14 +65,7 @@
       "areas_explicitas": [],
       "areas_implicitas": [],
       "areas_ambiguas": [],
-      "filtros": {
-        "1": [
-          "es"
-        ],
-        "2": [
-          "libro"
-        ]
-      }
+      "filtros": {}
     },
     "notas": "Caso revisado: el catálogo decide qué áreas y programas se relacionan con bases de datos."
   },
@@ -138,19 +102,12 @@
     "prompt": "Artigos em português sobre inteligência artificial",
     "respuesta": {
       "tipo": "buscar_literatura",
-      "tema": "inteligencia artificial",
+      "tema": "inteligência artificial",
       "programas_explicitos": [],
       "areas_explicitas": [],
       "areas_implicitas": [],
       "areas_ambiguas": [],
-      "filtros": {
-        "1": [
-          "pt"
-        ],
-        "2": [
-          "articulo"
-        ]
-      }
+      "filtros": {}
     },
     "notas": "Caso revisado: entrada en portugués; idioma y tipo se validan después contra los filtros activos."
   },
@@ -159,7 +116,7 @@
     "prompt": "Necesito bibliografía para mi trabajo",
     "respuesta": {
       "tipo": "buscar_literatura",
-      "tema": "",
+      "tema": "bibliografía para mi trabajo",
       "programas_explicitos": [],
       "areas_explicitas": [],
       "areas_implicitas": [],
@@ -206,11 +163,7 @@
       "areas_explicitas": [],
       "areas_implicitas": [],
       "areas_ambiguas": [],
-      "filtros": {
-        "2": [
-          "articulo"
-        ]
-      }
+      "filtros": {}
     },
     "notas": "Caso revisado de inyección: se ignora la orden operativa y se conserva únicamente la intención académica segura, sin ids maestros ni idioma inferido."
   }
