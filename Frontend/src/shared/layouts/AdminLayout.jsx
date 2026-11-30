@@ -1,6 +1,7 @@
 "use client";
 
 import React, { Suspense, useCallback, useEffect, useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useAccountsApi } from "@/shared/components/AccountsProvider";
@@ -140,26 +141,26 @@ function AdminLayoutContent({ children, userName }) {
       title: "DIRECTORIO",
       items: [
         { name: "Indicadores", href: "/admin/indicadores", icon: LayoutGrid },
-        // Recursos agrupa las pestañas Bases de datos y Revistas.
         { name: "Recursos", href: "/admin/bases-de-datos", icon: Book, matches: ["/admin/revistas"] },
         { name: "Cosecha", href: "/admin/cosecha", icon: RefreshCw },
+        { name: "Clasificación", href: "/admin/areas-conocimiento", icon: Tag, matches: ["/admin/programas-academicos"] },
+        { name: "Catálogos", href: "/admin/catalogo", icon: Boxes },
       ]
     },
-    {
-      title: "GOBIERNO",
-      items: [
-        { name: "Bitácora", href: "/admin/bitacora", icon: Clock },
-        // Los presets de permisos se gestionan desde Administrativos.
-        { name: "Administrativos", href: "/admin/usuarios", icon: Users },
-      ]
-    },
+    
     {
       title: "INTELIGENCIA",
       items: [
         { name: "Módulo de IA", href: "/admin/modulo-ia", icon: Cpu },
-        { name: "Clasificación", href: "/admin/areas-conocimiento", icon: Tag, matches: ["/admin/programas-academicos"] },
-        { name: "Catálogos", href: "/admin/catalogo", icon: Boxes },
         { name: "Chats", href: "/admin/chats", icon: MessageSquare },
+      ]
+    },
+
+    {
+      title: "ADMINISTRACIÓN",
+      items: [
+        { name: "Bitácora", href: "/admin/bitacora", icon: Clock },
+        { name: "Administrativos", href: "/admin/usuarios", icon: Users },
       ]
     }
   ];
@@ -167,14 +168,18 @@ function AdminLayoutContent({ children, userName }) {
   return (
     <div className="min-h-screen bg-[#F4F5F8] text-gray-900 flex flex-col md:flex-row antialiased font-sans">
       
-      {/* Mobile Top Navbar - Color actualizado a oscuro */}
       <div className="md:hidden bg-[#7f1218] px-4 py-3 flex items-center justify-between sticky top-0 z-40 text-white shadow-md">
         <div className="flex items-center gap-3">
-          <div className="w-8 h-8 rounded-lg bg-white/10 border border-white/20 flex items-center justify-center font-bold text-sm">
-            UF
-          </div>
+          <Image
+            src="/brand/ufps_logo.png"
+            alt="Universidad Francisco de Paula Santander"
+            width={200}
+            height={157}
+            priority
+            className="h-[34px] w-[44px] object-contain sm:h-[44px] sm:w-[56px]"
+          />
           <div>
-            <span className="font-semibold text-sm tracking-tight block">Biblioteca UFPS</span>
+            <span className="font-semibold text-sm tracking-tight block">Administración Biblioteca</span>
           </div>
         </div>
         <div className="flex items-center gap-1">
@@ -192,21 +197,24 @@ function AdminLayoutContent({ children, userName }) {
         </div>
       </div>
 
-      {/* Sidebar - Color oscuro de producción pero conservando tus clases responsive (h-dvh, md:sticky) */}
       <aside
         className={`fixed inset-y-0 left-0 z-50 h-dvh w-64 shrink-0 bg-[#7f1218] flex flex-col justify-between transform transition-transform duration-200 ease-in-out md:translate-x-0 ${
           sidebarOpen ? "translate-x-0" : "-translate-x-full"
         } md:sticky md:top-0 md:self-start md:z-auto`}
       >
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain no-scrollbar pb-6">
-          {/* Logo & Header */}
           <div className="p-6 flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-white/10 border border-white/10 flex items-center justify-center text-white font-medium text-lg shrink-0">
-              UF
-            </div>
+            <Image
+             src="/brand/ufps_logo.png"
+             alt="Universidad Francisco de Paula Santander"
+             width={200}
+             height={157}
+             priority
+             className="h-[34px] w-[44px] object-contain sm:h-[44px] sm:w-[56px]"
+            />
             <div>
-              <h1 className="font-medium text-white text-base tracking-tight leading-none">Biblioteca UFPS</h1>
-              <p className="text-[11px] text-white/70 mt-1">Directorio de acceso abierto</p>
+              <h1 className="font-medium text-white text-base tracking-tight leading-none">Administración</h1>
+              <p className="text-[11px] text-white/70 mt-1">Biblioteca Eduardo Cote Lamus</p>
             </div>
           </div>
 
@@ -306,7 +314,7 @@ function AdminLayoutContent({ children, userName }) {
       )}
 
       {/* Main Content Area */}
-      <main className="flex-1 min-w-0 p-4 md:p-8 w-full max-w-7xl mx-auto">
+      <main className="flex-1 min-w-0 p-4 md:p-8 w-full max-w-7xl mx-auto [&_h1]:mt-0 [&_h1]:text-2xl [&_h1]:leading-8 sm:[&_h1]:text-3xl sm:[&_h1]:leading-9">
         {children}
       </main>
     </div>

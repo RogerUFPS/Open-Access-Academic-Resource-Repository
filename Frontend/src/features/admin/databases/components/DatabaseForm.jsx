@@ -477,7 +477,7 @@ export default function DatabaseForm({ initialData = null, isEdit = false, publi
           event.preventDefault();
           handleSubmit("save");
         }}
-        className="max-w-6xl mx-auto"
+        className="w-full"
         noValidate
       >
         {/* Header */}

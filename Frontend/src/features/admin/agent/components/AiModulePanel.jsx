@@ -184,7 +184,7 @@ function ModelControlSection({ canUpdateModels }) {
       </div>
 
       {/* Tarjetas de estado del controlador */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-4 grid-cols-3">
         <MetricCard
           value={data?.active_model ? formatModelTitle(data.active_model) : "Sin selección"}
           label={phase === "ready" ? "Modelo activo actual" : "Modelo de origen"}
@@ -203,11 +203,6 @@ function ModelControlSection({ canUpdateModels }) {
           value={String(data?.inflight ?? 0)}
           label="Turnos en curso (inflight)"
           delta="Turnos aceptados o en cola"
-        />
-        <MetricCard
-          value={String(data?.generation ?? 0)}
-          label="Generación"
-          delta={transitioning ? "Actualizando cada 4 s" : "Controlador estable"}
         />
       </div>
 
