@@ -57,7 +57,8 @@ from .serializers import (
         summary="Consultar detalle de un registro de auditoría",
         description=(
             "Obtiene el detalle completo de un registro de auditoría, incluyendo el diccionario JSON de cambios "
-            "(`changes`) que refleja los valores anteriores y nuevos para cada campo modificado."
+            "(`changes`) con los valores de referencia resueltos a sus nombres y el JSON original "
+            "(`changes_raw`) con los valores almacenados."
         ),
     ),
 )
