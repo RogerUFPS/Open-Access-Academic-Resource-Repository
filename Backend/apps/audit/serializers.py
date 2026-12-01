@@ -1,7 +1,42 @@
+from django.core.exceptions import FieldDoesNotExist, ValidationError
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 from apps.account.models import SuperadminAuditEvent, User
 from .models import AuditLog
+
+
+def _display_relation_value(model, field_name, value, cache):
+    if value in (None, ""):
+        return value
+
+    try:
+        field = model._meta.get_field(field_name)
+    except FieldDoesNotExist:
+        if field_name.endswith("_id"):
+            try:
+                field = model._meta.get_field(field_name[:-3])
+            except FieldDoesNotExist:
+                return value
+            if field.attname != field_name:
+                return value
+        else:
+            return value
+
+    if not (field.many_to_one or field.one_to_one):
+        return value
+
+    related_model = field.remote_field.model
+    target_field = field.target_field
+    cache_key = (related_model, target_field.name, str(value))
+    if cache_key not in cache:
+        try:
+            related_object = related_model._base_manager.filter(
+                **{target_field.name: value}
+            ).first()
+        except (TypeError, ValueError, ValidationError):
+            related_object = None
+        cache[cache_key] = str(related_object) if related_object is not None else value
+    return cache[cache_key]
 
 
 class AuditActorSerializer(serializers.ModelSerializer):
@@ -19,7 +54,7 @@ class AuditActorSerializer(serializers.ModelSerializer):
 
 
 class AuditLogListSerializer(serializers.ModelSerializer):
-    """Serializador para listados paginados de registros de auditoría."""
+    """Serializa cambios con relaciones legibles y conserva su JSON original."""
 
     action_name = serializers.CharField(read_only=True)
     action_display = serializers.CharField(read_only=True)
@@ -27,6 +62,8 @@ class AuditLogListSerializer(serializers.ModelSerializer):
     resource_display = serializers.CharField(read_only=True)
     object_id = serializers.CharField(source="object_pk", read_only=True)
     actor_name = serializers.SerializerMethodField()
+    changes = serializers.SerializerMethodField()
+    changes_raw = serializers.JSONField(source="changes", read_only=True)
     is_soft_delete = serializers.BooleanField(read_only=True)
     is_restore = serializers.BooleanField(read_only=True)
 
@@ -49,8 +86,27 @@ class AuditLogListSerializer(serializers.ModelSerializer):
             "is_soft_delete",
             "is_restore",
             "changes",
+            "changes_raw",
         ]
         read_only_fields = fields
+
+    @extend_schema_field(serializers.JSONField())
+    def get_changes(self, obj):
+        if not isinstance(obj.changes, dict):
+            return obj.changes
+
+        model = obj.content_type.model_class() if obj.content_type else None
+        if model is None:
+            return obj.changes
+
+        cache = self.context.setdefault("_audit_relation_display_cache", {})
+        return {
+            field_name: [
+                _display_relation_value(model, field_name, value, cache)
+                for value in values
+            ] if isinstance(values, list) else values
+            for field_name, values in obj.changes.items()
+        }
 
     @extend_schema_field(serializers.CharField(allow_null=True))
     def get_actor_name(self, obj):
