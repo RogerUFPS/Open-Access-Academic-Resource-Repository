@@ -2,6 +2,7 @@ from django.contrib.contenttypes.models import ContentType
 from rest_framework import status
 from rest_framework.test import APITestCase
 from auditlog.models import LogEntry
+from apps.account.models import User
 from apps.core.testing import satisfy_superadmin_mfa, system_user
 from apps.audit.models import AuditLog
 from apps.catalog.models import Institution, Language
@@ -65,6 +66,7 @@ class AuditAPITests(APITestCase):
         self.assertIn("resource", first_item)
         self.assertIn("object_id", first_item)
         self.assertIn("changes", first_item)
+        self.assertIn("changes_raw", first_item)
 
     def test_retrieve_audit_log_detail(self):
         response = self.client.get(f"/api/audit/logs/{self.log_create.id}/")
@@ -89,6 +91,46 @@ class AuditAPITests(APITestCase):
         self.assertIsNone(data["actor"])
         self.assertIsNone(data["actor_name"])
         self.assertIsNone(data["actor_detail"])
+
+    def test_changes_resolve_foreign_key_ids_and_preserve_original_values(self):
+        previous_user = User.objects.create_user(
+            email="previous@example.com",
+            password="test-password",
+            full_name="Usuario anterior",
+        )
+        current_user = User.objects.create_user(
+            email="current@example.com",
+            password="test-password",
+            full_name="Usuario actual",
+        )
+        user_log = AuditLog.objects.create(
+            action=LogEntry.Action.UPDATE,
+            content_type=ContentType.objects.get_for_model(User),
+            object_pk=str(current_user.pk),
+            object_repr=current_user.full_name,
+            actor=self.user,
+            changes={
+                "updated_by": [
+                    str(previous_user.pk),
+                    str(current_user.pk),
+                ],
+                "code": ["", "14"],
+            },
+        )
+
+        response = self.client.get(f"/api/audit/logs/{user_log.id}/")
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        data = response.json()
+        self.assertEqual(
+            data["changes"]["updated_by"],
+            ["Usuario anterior", "Usuario actual"],
+        )
+        self.assertEqual(
+            data["changes_raw"]["updated_by"],
+            [str(previous_user.pk), str(current_user.pk)],
+        )
+        self.assertEqual(data["changes"]["code"], ["", "14"])
 
     def test_immutability_endpoints_rejected(self):
         """Verifica que POST, PUT, PATCH y DELETE respondan 405 Method Not Allowed."""
