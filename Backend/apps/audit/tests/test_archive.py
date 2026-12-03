@@ -234,3 +234,83 @@ class ArchivedAuditViewTests(TestCase):
                 self.assertEqual(response.status_code, expected)
                 self.assertNotIn(API_KEY, response.content.decode())
                 self.assertEqual(self.access_logs().last().additional_data["outcome"], outcome)
+
+
+# Snapshots tal como los devuelve AuditCompressor (UTC; Colombia = UTC-5).
+SNAPSHOTS = [
+    {"snapshot_id": "20250701T050000Z_20260101T050000Z", "start": "2025-07-01T05:00:00+00:00",
+     "end": "2026-01-01T05:00:00+00:00", "row_count": 0},
+    {"snapshot_id": "20250101T050000Z_20250701T050000Z", "start": "2025-01-01T05:00:00+00:00",
+     "end": "2025-07-01T05:00:00+00:00", "row_count": 12},
+    {"snapshot_id": "20260101T050000Z_20260701T050000Z", "start": "2026-01-01T05:00:00+00:00",
+     "end": "2026-07-01T05:00:00+00:00", "row_count": 3},
+]
+
+
+@override_settings(**ARCHIVE_SETTINGS, AUDIT_ARCHIVE_TIMEZONE="America/Bogota")
+class ArchivedSemestersViewTests(TestCase):
+    """GET .../semesters/: solo los semestres con registros archivados."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.auditor = User.objects.create_user(
+            email="semesters-auditor@example.org",
+            password="Semesters-auditor-password-571",
+            permissions={"audit": {"archived-logs": {"view": True}}},
+        )
+
+    def setUp(self):
+        patcher = mock.patch("apps.audit.views.AuditArchiveClient")
+        self.addCleanup(patcher.stop)
+        self.archive = patcher.start().return_value.__enter__.return_value
+        self.archive.snapshots.return_value = SNAPSHOTS
+        self.client = APIClient()
+        self.client.force_authenticate(self.auditor)
+        session = self.client.session
+        session["_session_renewed_at"] = int(time.time())
+        session.save()
+
+    def test_lists_only_semesters_with_records_newest_first_in_local_dates(self):
+        response = self.client.get(f"{LOGS_URL}semesters/")
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.json(), [
+            {"label": "2026-I", "snapshot_id": SNAPSHOTS[2]["snapshot_id"],
+             "start_date": "2026-01-01", "end_date": "2026-07-01", "row_count": 3},
+            {"label": "2025-I", "snapshot_id": SNAPSHOTS[1]["snapshot_id"],
+             "start_date": "2025-01-01", "end_date": "2025-07-01", "row_count": 12},
+        ])
+        self.archive.snapshots.assert_called_once_with("auditlog")
+        self.archive.history.assert_not_called()  # no descarga registros
+
+    def test_listing_is_not_recorded_as_an_access(self):
+        self.client.get(f"{LOGS_URL}semesters/")
+        self.assertFalse(AuditLog.objects.filter(action=LogEntry.Action.ACCESS).exists())
+
+    def test_uses_the_permission_of_its_source(self):
+        self.assertEqual(
+            self.client.get(f"{EVENTS_URL}semesters/").status_code, status.HTTP_403_FORBIDDEN,
+        )
+        self.archive.snapshots.assert_not_called()
+
+    def test_archive_errors_map_to_503_and_502(self):
+        for error, expected in (
+            (ArchiveUnavailable("caído"), status.HTTP_503_SERVICE_UNAVAILABLE),
+            (ArchiveIntegrityError("hash"), status.HTTP_502_BAD_GATEWAY),
+        ):
+            with self.subTest(error=type(error).__name__):
+                self.archive.snapshots.side_effect = error
+                self.assertEqual(self.client.get(f"{LOGS_URL}semesters/").status_code, expected)
+
+
+@override_settings(**ARCHIVE_SETTINGS)
+class AuditArchiveClientSnapshotsTests(SimpleTestCase):
+    def test_lists_the_source_snapshots(self):
+        seen = {}
+
+        def handler(request):
+            seen["path"] = request.url.path
+            return httpx.Response(200, json={"snapshots": SNAPSHOTS})
+
+        with AuditArchiveClient(transport=httpx.MockTransport(handler)) as client:
+            self.assertEqual(client.snapshots("auditlog"), SNAPSHOTS)
+        self.assertEqual(seen["path"], "/sources/auditlog/snapshots")

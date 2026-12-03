@@ -1,9 +1,8 @@
-"""Tasks del monitor sobre la app Celery y la cola predeterminada existentes."""
+"""Tasks del monitor de enlaces sobre la cola compartida `harvesting` (con prioridad)."""
 
 import logging
 
 from celery import shared_task
-from django.conf import settings
 from django.db import transaction
 from django.db.utils import (
     InterfaceError,
@@ -15,7 +14,7 @@ from rest_framework.exceptions import ValidationError
 
 from apps.account.email import EmailDeliveryError
 
-from . import models, services
+from . import link_queue, models, services
 from .notifications import notify_confirmed_failures
 
 logger = logging.getLogger(__name__)
@@ -28,95 +27,78 @@ TASK_RETRIES = 5
     name="apps.platforms.dispatch_link_checks",
 )
 def dispatch_link_checks(self, run_id):
-    # La planificación es corta y solo usa DB; nunca realiza HTTP.
+    """Planifica la ronda: anota sus enlaces en la cola con su prioridad.
+
+    Solo usa la base y RabbitMQ; nunca hace HTTP. Repetirla es seguro: la cola
+    deduplica por enlace y solo sube prioridades.
+    """
     with transaction.atomic():
         run = models.LinkCheckRun.objects.select_for_update().get(pk=run_id)
-        logger.info("Inicio de ronda de enlaces: run=%s mode=%s", run.pk, run.mode)
-        if not run.planned:
-            queryset = (
-                services.pending_link_retries() if run.mode == "failed"
-                else services.current_link_logs()
-            )
-            batch_size = settings.LINK_CHECK_BATCH_SIZE
-            ids = []
-            total = 0
-            for log_id in queryset.order_by("pk").values_list("pk", flat=True).iterator(
-                chunk_size=batch_size,
-            ):
-                ids.append(log_id)
-                total += 1
-                if len(ids) == batch_size:
-                    models.LinkCheckBatch.objects.create(run=run, link_ids=ids)
-                    ids = []
-            if ids:
-                models.LinkCheckBatch.objects.create(run=run, link_ids=ids)
-            run.planned = True
-            run.save(update_fields=["planned"])
-            logger.info(
-                "Ronda de enlaces planificada: run=%s mode=%s links=%s batches=%s",
-                run.pk, run.mode, total, run.batches.count(),
-            )
-    # Republicar tras un fallo del broker es seguro: IDs de eventos y lotes
-    # completados impiden repetir la misma comprobación automática.
-    for batch_id in run.batches.filter(completed_at__isnull=True).values_list(
-        "pk", flat=True,
-    ).iterator():
-        check_link_batch.delay(batch_id)
-    complete_link_run(run_id)
+        if run.finished_at is not None:
+            return
+        logger.info(
+            "Planificando ronda de enlaces: run=%s mode=%s priority=%s",
+            run.pk, run.mode, run.priority,
+        )
+        result = link_queue.enqueue(run, link_queue.run_contexts(run).iterator())
+        run.planned = True
+        run.save(update_fields=["planned"])
+        logger.info(
+            "Ronda de enlaces planificada: run=%s mensajes=%s", run.pk, result.published,
+        )
+    # Las rondas que cedieron su último enlace a esta se cierran aquí.
+    for displaced_run_id in sorted(result.displaced_run_ids | {run_id}):
+        complete_link_run(displaced_run_id)
 
 
 def complete_link_run(run_id):
+    """Cierra la ronda cuando no le quedan enlaces y pide UN resumen de caídas."""
     with transaction.atomic():
         run = models.LinkCheckRun.objects.select_for_update().get(pk=run_id)
-        if not run.planned or run.batches.filter(completed_at__isnull=True).exists():
+        if not run.planned or link_queue.pending_count(run.pk):
             return
         if run.finished_at is None:
             run.finished_at = timezone.now()
             run.save(update_fields=["finished_at"])
-        # También se reencola al redeliver el último lote. El envío es idempotente
-        # frente a workers simultáneos y consulta estado persistente vigente.
-        transaction.on_commit(notify_link_failures.delay)
+        # El envío es idempotente frente a workers simultáneos y consulta el
+        # estado persistente vigente (failure_notified_at deduplica). Un fallo
+        # del broker aquí solo se registra: la verificación ya quedó guardada y
+        # la próxima ronda que termine volverá a pedir el resumen.
+        transaction.on_commit(notify_link_failures.delay, robust=True)
 
 
 @shared_task(
     bind=True, autoretry_for=(Exception,), retry_backoff=True,
     retry_jitter=True, max_retries=TASK_RETRIES,
-    name="apps.platforms.check_link_batch",
+    name="apps.platforms.check_queued_link",
 )
-def check_link_batch(self, batch_id):
-    batch = models.LinkCheckBatch.objects.select_related("run__requested_by").get(pk=batch_id)
-    if batch.completed_at is None:
-        logs = models.LinkCheckLog.objects.filter(pk__in=batch.link_ids).select_related(
-            "platform", "journal_platform__journal",
-        ).order_by("pk")
-        unexpected = False
-        for log in logs:
-            try:
-                # Revalidar justo antes del request: URLs y contextos pueden
-                # haber cambiado desde que el coordinador creó el lote.
-                eligible = (
-                    services.pending_link_retries() if batch.run.mode == "failed"
-                    else services.current_link_logs()
-                )
-                if not eligible.filter(pk=log.pk).exists():
-                    continue
-                services.check_link_context(
-                    platform=log.platform, journal_platform=log.journal_platform,
-                    user=batch.run.requested_by, expected_log_id=log.pk,
-                    check_batch_id=batch.pk,
-                )
-            except (ValidationError, models.Platform.DoesNotExist):
-                logger.info("Contexto de enlace ya no elegible: log=%s", log.pk)
-            except Exception:
-                unexpected = True
-                logger.exception("Error comprobando enlace: batch=%s log=%s", batch_id, log.pk)
-        if unexpected:
-            # Los ya comprobados tienen otro ID vigente y se omiten al repetir.
-            raise RuntimeError("El lote contiene comprobaciones pendientes por errores inesperados.")
-        models.LinkCheckBatch.objects.filter(pk=batch_id, completed_at__isnull=True).update(
-            completed_at=timezone.now(),
+def check_queued_link(self, item_id, priority):
+    """Verifica un enlace de la cola, si el mensaje sigue vigente.
+
+    Descarta el mensaje si el enlace ya se verificó o si su prioridad no
+    coincide con la de la fila (es un mensaje anterior a una subida de
+    prioridad). La verificación es la lógica central de siempre.
+    """
+    item = link_queue.claim(item_id, priority)
+    if item is None:
+        return
+    try:
+        services.check_link_context(
+            platform=item.platform,
+            journal_platform=item.journal_platform,
+            user=item.run.requested_by,
+            check_run_id=item.run_id,
         )
-    complete_link_run(batch.run_id)
+    except (ValidationError, models.Platform.DoesNotExist):
+        # El contexto dejó de ser verificable (URL retirada, relación archivada).
+        logger.info("Contexto de enlace ya no elegible: item=%s", item_id)
+    except Exception:
+        link_queue.release(item)
+        logger.exception("Error comprobando enlace en cola: item=%s", item_id)
+        raise
+    run_id = link_queue.finish(item)
+    if run_id is not None:
+        complete_link_run(run_id)
 
 
 @shared_task(

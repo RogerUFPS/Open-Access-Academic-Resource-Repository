@@ -393,15 +393,19 @@ export default function DatabaseForm({ initialData = null, isEdit = false, publi
         toast({
           title: newStatus === "available"
             ? "URL verificada con éxito"
+            : link?.pending
+            ? "Verificación en cola"
             : newStatus === "unavailable"
             ? "La URL no está disponible"
             : "Verificación de URL ejecutada",
           description: newStatus === "available"
             ? "El enlace público está disponible."
+            : link?.pending
+            ? "El resultado aparecerá en unos segundos."
             : newStatus === "unavailable"
             ? "Corrige la URL pública antes de publicar."
             : undefined,
-          variant: newStatus === "unavailable" ? "destructive" : undefined,
+          variant: newStatus === "unavailable" && !link?.pending ? "destructive" : undefined,
         });
       } catch (err) {
         showErrors("Los cambios se guardaron, pero no se pudo verificar la URL pública.", {
@@ -430,7 +434,9 @@ export default function DatabaseForm({ initialData = null, isEdit = false, publi
         }
         if (link?.verification_status !== "available") {
           showErrors("Los cambios se guardaron, pero la plataforma no se publicó.", {
-            public_url: "La URL pública no está disponible. Corrígela o vuelve a verificarla antes de publicar.",
+            public_url: link?.pending
+              ? "La verificación de la URL sigue en cola. Vuelve a publicar en unos segundos."
+              : "La URL pública no está disponible. Corrígela o vuelve a verificarla antes de publicar.",
           });
           setSubmitting(null);
           return;

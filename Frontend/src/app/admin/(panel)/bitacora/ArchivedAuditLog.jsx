@@ -9,8 +9,8 @@ import {
   ARCHIVE_SOURCES,
   archiveErrorMessage,
   getArchivedPage,
+  getArchivedSemesters,
   nextDay,
-  pastSemesters,
 } from "./auditArchiveApi";
 import HelpTip from "@/shared/components/HelpTip";
 
@@ -112,10 +112,9 @@ export default function ArchivedAuditLog({ viewer }) {
         .map(([key, config]) => ({ key, ...config })),
     [viewer]
   );
-  const semesters = useMemo(() => pastSemesters(8), []);
-
   const [source, setSource] = useState(sources[0]?.key ?? "auditlog");
-  const [period, setPeriod] = useState(semesters[0]?.label ?? "custom");
+  // "" = automático: el semestre archivado más reciente de la fuente.
+  const [period, setPeriod] = useState("");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [query, setQuery] = useState(null); // consulta enviada: {source, startDate, endDate}
@@ -128,6 +127,28 @@ export default function ArchivedAuditLog({ viewer }) {
 
   // Fuente efectiva: la elegida si sigue permitida, o la primera permitida.
   const activeSource = sources.some((item) => item.key === source) ? source : sources[0]?.key ?? "auditlog";
+  const canQuery = sources.length > 0;
+
+  // Solo se ofrecen los semestres que realmente tienen registros archivados.
+  // Leer este listado no descarga registros ni se anota en la bitácora.
+  const [catalog, setCatalog] = useState({ source: null, items: [], error: "" });
+  useEffect(() => {
+    if (!canQuery) return undefined;
+    const ctl = new AbortController();
+    getArchivedSemesters(activeSource, { signal: ctl.signal })
+      .then((items) => setCatalog({ source: activeSource, items: items || [], error: "" }))
+      .catch((err) => {
+        if (err.name === "AbortError") return;
+        setCatalog({ source: activeSource, items: [], error: archiveErrorMessage(err) });
+      });
+    return () => ctl.abort();
+  }, [activeSource, canQuery]);
+  const catalogReady = catalog.source === activeSource;
+  const semesters = catalogReady ? catalog.items : [];
+  const selectedPeriod =
+    period === "custom" || semesters.some((item) => item.label === period)
+      ? period
+      : semesters[0]?.label ?? (catalogReady ? "custom" : "");
 
   // Nombres de las entidades auditadas (content_type_id → etiqueta). Ese
   // catálogo requiere audit.logs.view; sin él se muestra el id del tipo.
@@ -174,15 +195,16 @@ export default function ArchivedAuditLog({ viewer }) {
   const submit = (event) => {
     event.preventDefault();
     let range;
-    if (period === "custom") {
+    if (!selectedPeriod) return; // los semestres todavía se están cargando
+    if (selectedPeriod === "custom") {
       if (!from || !to || to < from) {
         setError("Indica un rango válido: la fecha final no puede ser anterior a la inicial.");
         return;
       }
       range = { startDate: from, endDate: nextDay(to) };
     } else {
-      const semester = semesters.find((item) => item.label === period);
-      range = { startDate: semester.startDate, endDate: semester.endDate };
+      const semester = semesters.find((item) => item.label === selectedPeriod);
+      range = { startDate: semester.start_date, endDate: semester.end_date };
     }
     fetchPage({ source: activeSource, ...range }, 1);
   };
@@ -207,7 +229,14 @@ export default function ArchivedAuditLog({ viewer }) {
       <form onSubmit={submit} className="mt-7 grid gap-4 rounded-lg border border-slate-200 bg-white p-4 sm:grid-cols-2 lg:grid-cols-5 sm:p-5">
         <label className="text-sm font-medium">
           Fuente <HelpTip text="Tipo de registros archivados: bitácora general o eventos de superadministrador." className="ml-1" />
-          <select className={`${control} mt-2`} value={activeSource} onChange={(e) => setSource(e.target.value)}>
+          <select
+            className={`${control} mt-2`}
+            value={activeSource}
+            onChange={(e) => {
+              setSource(e.target.value);
+              setPeriod("");
+            }}
+          >
             {sources.map((item) => (
               <option key={item.key} value={item.key}>{item.label}</option>
             ))}
@@ -215,14 +244,28 @@ export default function ArchivedAuditLog({ viewer }) {
         </label>
         <label className="text-sm font-medium">
           Período <HelpTip text="Semestre archivado a consultar, o un rango personalizado." className="ml-1" />
-          <select className={`${control} mt-2`} value={period} onChange={(e) => setPeriod(e.target.value)}>
+          <select
+            className={`${control} mt-2`}
+            value={selectedPeriod}
+            disabled={!catalogReady}
+            onChange={(e) => setPeriod(e.target.value)}
+          >
+            {!catalogReady && <option value="">Cargando semestres…</option>}
             {semesters.map((item) => (
-              <option key={item.label} value={item.label}>Semestre {item.label}</option>
+              <option key={item.label} value={item.label}>
+                Semestre {item.label} · {item.row_count} {item.row_count === 1 ? "registro" : "registros"}
+              </option>
             ))}
             <option value="custom">Personalizado</option>
           </select>
+          {catalogReady && catalog.error && (
+            <span className="mt-1 block text-xs font-normal text-red-700">{catalog.error}</span>
+          )}
+          {catalogReady && !catalog.error && semesters.length === 0 && (
+            <span className="mt-1 block text-xs font-normal text-slate-500">Todavía no hay semestres archivados.</span>
+          )}
         </label>
-        {period === "custom" && (
+        {selectedPeriod === "custom" && (
           <>
             <label className="text-sm font-medium">
               Desde
@@ -235,7 +278,7 @@ export default function ArchivedAuditLog({ viewer }) {
           </>
         )}
         <div className="flex items-end">
-          <button type="submit" className={primary} disabled={loading}>
+          <button type="submit" className={primary} disabled={loading || !selectedPeriod}>
             {loading ? "Consultando…" : "Consultar"}
           </button>
           <HelpTip text="Carga los registros archivados del periodo. La consulta queda registrada." className="mb-2.5 ml-2" />

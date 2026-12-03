@@ -17,7 +17,6 @@ import {
   buildQueryString,
   canCheckLinks,
   emptySelection,
-  explicitPlatformIds,
   httpStatusLabel,
   isEverythingSelected,
   isRowSelected,
@@ -25,7 +24,6 @@ import {
   linkStatus,
   matchView,
   pickParams,
-  platformIdOf,
   relationIdOf,
   resolveLinkResources,
   selectAllFiltered,
@@ -40,6 +38,8 @@ import HelpTip from "@/shared/components/HelpTip";
 const PAGE_SIZE = LINK_ALERTS_PAGE_SIZE;
 const POLL_INTERVAL_MS = 2 * 60 * 1000;
 const ASYNC_REFRESH_DELAY_MS = 30 * 1000;
+// Máximo de IDs por solicitud de POST /api/platforms/link-check-logs/check/.
+const SELECTION_CHUNK = 500;
 
 const SCOPE_OPTIONS = [
   { value: "", label: "Todos los enlaces" },
@@ -60,7 +60,7 @@ function loadErrorMessage(error) {
   return error?.message || "No se pudieron cargar las verificaciones de enlaces.";
 }
 
-function AlertRow({ item, index, resource, confirmed, isHistory, selected, onToggle, busy, canCheck, onVerifyUrl, onVerifyPlatform, onEdit }) {
+function AlertRow({ item, index, resource, confirmed, isHistory, selected, onToggle, busy, canCheck, onVerifyUrl }) {
   const status = linkStatus(item, confirmed);
   const isPlatformLink = relationIdOf(item) === null;
   const name = resource?.name || "Resolviendo recurso…";
@@ -95,45 +95,31 @@ function AlertRow({ item, index, resource, confirmed, isHistory, selected, onTog
           {item.verification_status === "unverified" ? "Nunca comprobada" : httpStatusLabel(item)}
           {item.verification_status === "unavailable" && ` · ${item.fail_count} ${item.fail_count === 1 ? "fallo consecutivo" : "fallos consecutivos"}`}
         </p>
+        {item.check_reason_display && (
+          <p className="mt-1 text-xs font-medium text-[#3E4651]">Motivo: {item.check_reason_display}</p>
+        )}
         {isHistory && <p className="mt-1 text-xs text-[#68707C]">URL sustituida (no vigente)</p>}
         {item.failure_notified_at && (
           <p className="mt-1 text-xs text-[#68707C]">Aviso por correo enviado el {formatDate(item.failure_notified_at)}</p>
         )}
       </td>
       <td className="px-3 py-[11px] align-middle text-[#68707C]">{item.last_check ? formatDate(item.last_check) : "Sin verificar"}</td>
-      <td className="px-3 py-[11px] align-middle">
-        {canCheck && !isHistory && (
-          <div className="flex flex-wrap gap-2">
-            {isPlatformLink ? (
-              <>
-                <Button variant="secondary" size="small" disabled={busy} aria-label={`Verificar URL general de ${name}`} onClick={() => onVerifyUrl(item)}>
-                  Verificar URL
-                </Button>
-                <Button variant="secondary" size="small" disabled={busy} aria-label={`Corregir URL de ${name}`} onClick={() => onEdit(item)}>
-                  Corregir URL
-                </Button>
-              </>
-            ) : (
-              <Button
-                variant="secondary"
-                size="small"
-                disabled={busy}
-                title="No existe verificación individual de enlaces de revista: se comprueba la plataforma completa."
-                aria-label={`Verificar todos los enlaces de ${resource?.platformName || "la plataforma"}`}
-                onClick={() => onVerifyPlatform(item)}
-              >
-                Verificar plataforma
-              </Button>
-            )}
-          </div>
-        )}
-      </td>
+      {canCheck && !isHistory && (
+        <td className="px-3 py-[11px] align-middle">
+          <Button variant="secondary" size="small" disabled={busy} aria-label={`Verificar este enlace de ${name}`} onClick={() => onVerifyUrl(item)}>
+            Verificar
+          </Button>
+        </td>
+      )}
     </tr>
   );
 }
 
 export default function LinkAlerts() {
-  const { checkPlatformLink, checkPlatformLinks, checkAllLinksAsync, checkFailedLinksAsync } = useHarvestingApi();
+  const {
+    checkAllLinksAsync, checkFailedLinksAsync,
+    checkConfirmedLinksAsync, checkSelectedLinks,
+  } = useHarvestingApi();
   const accountsApi = useAccountsApi();
   const router = useRouter();
   const pathname = usePathname();
@@ -155,10 +141,8 @@ export default function LinkAlerts() {
   const resourceCache = useRef({ platforms: null, journals: new Map() });
 
   const [selection, setSelection] = useState(emptySelection);
-  const [summary, setSummary] = useState({ key: null, count: 0, platformIds: [], error: null });
+  const [summary, setSummary] = useState({ key: null, count: 0, platformIds: [], linkIds: [], error: null });
   const [feedback, setFeedback] = useState(null);
-  const [editing, setEditing] = useState(null);
-  const [url, setUrl] = useState("");
   const [busy, setBusy] = useState(false);
   const [canCheck, setCanCheck] = useState(null); // null mientras se consultan los permisos
   const requestPending = useRef(false);
@@ -252,10 +236,10 @@ export default function LinkAlerts() {
     const excluded = excludedKey ? excludedKey.split(",") : [];
     getFilteredPlatformIds(JSON.parse(filterKey), excluded, controller.signal)
       .then((result) => {
-        if (!controller.signal.aborted) setSummary({ key: summaryKey, count: result.count, platformIds: result.platformIds, error: null });
+        if (!controller.signal.aborted) setSummary({ key: summaryKey, ...result, error: null });
       })
       .catch((error) => {
-        if (!controller.signal.aborted) setSummary({ key: summaryKey, count: 0, platformIds: [], error });
+        if (!controller.signal.aborted) setSummary({ key: summaryKey, count: 0, platformIds: [], linkIds: [], error });
       });
     return () => controller.abort();
   }, [summaryKey, needsSummary]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -302,17 +286,16 @@ export default function LinkAlerts() {
   const selectedCount = selection.mode === "all" && summaryCurrent && !summary.error
     ? summary.count
     : selectionCount(selection, total);
-  // Selección explícita: plataformas conocidas al instante; "todos": del servidor.
-  const selectedPlatformIds = selection.mode === "all"
-    ? (summaryCurrent && !summary.error ? summary.platformIds : [])
-    : explicitPlatformIds(selection);
+  // Enlaces exactos seleccionados (IDs de LinkCheckLog vigentes).
+  const selectedLinkIds = selection.mode === "all"
+    ? (summaryCurrent && !summary.error ? summary.linkIds : [])
+    : [...selection.items.keys()].map(Number);
   const selectionPending = selection.mode === "all" && needsSummary && !summaryCurrent;
 
   const navigate = (nextParams) => {
     setPage(1);
     setSelection(emptySelection());
     setFeedback(null);
-    setEditing(null);
     router.replace(`${pathname}?${buildQueryString(nextParams)}`);
   };
 
@@ -337,89 +320,63 @@ export default function LinkAlerts() {
     }
   }
 
-  const resourceName = (row) => resources.get(row.id)?.name || `Plataforma #${platformIdOf(row)}`;
+  // Toda verificación es asíncrona (202): se informa el encolado y el listado
+  // se refresca después; el resultado lo muestra el propio listado.
+  const queued = (what, response) => {
+    setFeedback({
+      variant: "neutral",
+      text: `Verificación iniciada: ${what}${response?.run_id ? ` (ronda #${response.run_id})` : ""}. Los resultados aparecerán en el listado en unos momentos.`,
+    });
+    setTimeout(refresh, ASYNC_REFRESH_DELAY_MS);
+  };
 
-  const verifyUrl = (row) =>
+  const verifyLinks = (ids) =>
     runAction(async () => {
       try {
-        const result = await checkPlatformLink(platformIdOf(row));
-        const status = linkStatus(result, false);
-        setFeedback({ variant: result.verification_status === "available" ? "success" : "neutral", text: `${resourceName(row)}: ${status.label} · ${httpStatusLabel(result)}.` });
-        refresh();
+        let last = null;
+        for (let start = 0; start < ids.length; start += SELECTION_CHUNK) {
+          last = await checkSelectedLinks(ids.slice(start, start + SELECTION_CHUNK));
+        }
+        queued(`${ids.length} ${ids.length === 1 ? "enlace" : "enlaces"}`, ids.length <= SELECTION_CHUNK ? last : null);
+        setSelection(emptySelection());
       } catch (err) {
         setFeedback({ variant: "error", text: linkActionError(err) });
       }
     });
 
-  const verifyPlatforms = (platformIds) =>
-    runAction(async () => {
-      const results = await Promise.allSettled(platformIds.map((id) => checkPlatformLinks(id)));
-      const lines = results.map((result, index) => {
-        const id = platformIds[index];
-        const label = rows.find((row) => String(platformIdOf(row)) === id);
-        const name = label ? resources.get(label.id)?.platformName || `Plataforma #${id}` : `Plataforma #${id}`;
-        if (result.status === "rejected") return `${name}: ${linkActionError(result.reason)}`;
-        const { checked, available, failed } = result.value || {};
-        return `${name}: ${checked ?? 0} comprobados, ${available ?? 0} disponibles, ${failed ?? 0} con fallo`;
-      });
-      const anyFailed = results.some((result) => result.status === "rejected");
-      setFeedback({ variant: anyFailed ? "error" : "success", text: lines.join(" · ") });
-      setSelection(emptySelection());
-      refresh();
-    });
+  const verifyUrl = (row) => verifyLinks([row.id]);
+
+  const enqueueOptions = {
+    all: {
+      scope: "Se encolará la verificación de TODOS los enlaces vigentes del sistema.",
+      call: () => checkAllLinksAsync(),
+      what: "todos los enlaces vigentes",
+    },
+    failed: {
+      scope: "Se encolarán reintentos de los enlaces vigentes con 1 a 4 fallos consecutivos (no confirmados).",
+      call: () => checkFailedLinksAsync(),
+      what: "enlaces con 1 a 4 fallos",
+    },
+    confirmed: {
+      scope: "Se volverán a verificar los enlaces vigentes con caída confirmada (5 o más fallos) para comprobar si se recuperaron.",
+      call: () => checkConfirmedLinksAsync(),
+      what: "caídas confirmadas",
+    },
+  };
 
   const enqueue = (kind) => {
-    const scope =
-      kind === "all"
-        ? "Se encolará la verificación de TODOS los enlaces vigentes del sistema."
-        : "Se encolarán reintentos de los enlaces vigentes con 1 a 4 fallos consecutivos (no confirmados).";
-    if (!window.confirm(`${scope}\n\nLos resultados aparecerán en el listado a medida que se procesen. ¿Continuar?`)) return;
+    const option = enqueueOptions[kind];
+    if (!window.confirm(`${option.scope}\n\nLos resultados aparecerán en el listado a medida que se procesen. ¿Continuar?`)) return;
     runAction(async () => {
       try {
-        const response = kind === "all" ? await checkAllLinksAsync() : await checkFailedLinksAsync();
-        setFeedback({
-          variant: "neutral",
-          text: `Verificación iniciada${response?.run_id ? ` (ronda #${response.run_id})` : ""}. Todavía no hay resultados: el listado se actualizará automáticamente.`,
-        });
-        setTimeout(refresh, ASYNC_REFRESH_DELAY_MS);
+        queued(option.what, await option.call());
       } catch (err) {
         setFeedback({ variant: "error", text: linkActionError(err) });
       }
     });
   };
 
-  function editUrl(row) {
-    setEditing(row);
-    setUrl(row.url || "");
-    setFeedback(null);
-  }
-
-  async function saveUrl(event) {
-    event.preventDefault();
-    let parsed;
-    try {
-      parsed = new URL(url);
-      if (!["http:", "https:"].includes(parsed.protocol)) throw new Error();
-    } catch {
-      setFeedback({ variant: "error", text: "Introduce una URL válida que comience por http:// o https://." });
-      return;
-    }
-    const row = editing;
-    await runAction(async () => {
-      try {
-        const result = await checkPlatformLink(platformIdOf(row), parsed.href);
-        setFeedback({
-          variant: result.verification_status === "available" ? "success" : "neutral",
-          text: `URL registrada y verificada para ${resourceName(row)}: ${linkStatus(result, false).label} · ${httpStatusLabel(result)}.`,
-        });
-        setEditing(null);
-        refresh();
-      } catch (err) {
-        setFeedback({ variant: "error", text: linkActionError(err) });
-      }
-    });
-  }
-
+  const showActions = Boolean(canCheck) && !isHistory;
   const columns = [
     {
       key: "selection",
@@ -437,10 +394,19 @@ export default function LinkAlerts() {
       ),
       width: "8%",
     },
-    { key: "resource", label: "RECURSO / CONTEXTO", width: "36%" },
-    { key: "status", label: "ESTADO", help: "Resultado de la última verificación del enlace.", width: "22%" },
-    { key: "last_check", label: "ÚLTIMO CHEQUEO", help: "Fecha de la última verificación (hora de Bogotá).", width: "14%" },
-    { key: "action", label: "ACCIÓN", help: "Verificar comprueba el enlace ahora. Corregir permite cambiar la URL.", width: "20%" },
+    // El historial (URL sustituidas) no admite acciones: sin columna vacía.
+    ...(showActions
+      ? [
+          { key: "resource", label: "RECURSO / CONTEXTO", width: "42%" },
+          { key: "status", label: "ESTADO", help: "Resultado de la última verificación del enlace.", width: "26%" },
+          { key: "last_check", label: "ÚLTIMO CHEQUEO", help: "Fecha de la última verificación (hora de Bogotá).", width: "14%" },
+          { key: "action", label: "ACCIÓN", help: "Verificar encola la comprobación de ese enlace.", width: "10%" },
+        ]
+      : [
+          { key: "resource", label: "RECURSO / CONTEXTO", width: "48%" },
+          { key: "status", label: "ESTADO", help: "Resultado de la última verificación del enlace.", width: "28%" },
+          { key: "last_check", label: "ÚLTIMO CHEQUEO", help: "Fecha de la última verificación (hora de Bogotá).", width: "16%" },
+        ]),
   ];
 
   let overview = null;
@@ -562,8 +528,6 @@ export default function LinkAlerts() {
                   busy={busy}
                   canCheck={Boolean(canCheck)}
                   onVerifyUrl={verifyUrl}
-                  onVerifyPlatform={(row) => verifyPlatforms([String(platformIdOf(row))])}
-                  onEdit={editUrl}
                 />
               )}
             />
@@ -606,17 +570,21 @@ export default function LinkAlerts() {
         {canCheck ? (
           <section aria-labelledby="link-actions-title" className="flex flex-col gap-4 rounded-xl border border-[#DCE0E5] bg-white p-5">
             <h2 id="link-actions-title" className="text-base font-semibold">Acciones de verificación <HelpTip text="Lanza comprobaciones de enlaces de forma manual." className="ml-1" /></h2>
-            <div className="grid gap-4 md:grid-cols-3">
+            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
               <div className="flex flex-col gap-2">
                 <Button
-                  disabled={busy || selectionPending || !selectedPlatformIds.length}
-                  onClick={() => verifyPlatforms(selectedPlatformIds)}
+                  disabled={busy || selectionPending || isHistory || !selectedLinkIds.length}
+                  onClick={() => verifyLinks(selectedLinkIds)}
                 >
-                  {busy ? "Verificando…" : selectionPending ? "Calculando selección…" : `Verificar plataformas seleccionadas (${selectedPlatformIds.length})`}
+                  {selectionPending ? "Calculando selección…" : `Verificar enlaces seleccionados (${selectedLinkIds.length})`}
                 </Button>
                 <p className="text-xs text-[#68707C]">
-                  Comprueba ahora la URL general y todos los enlaces de revistas de cada plataforma de las filas seleccionadas. No existe verificación de un conjunto arbitrario de enlaces.
+                  Verifica exactamente los enlaces marcados, antes que las rondas automáticas y la cosecha.
                 </p>
+              </div>
+              <div className="flex flex-col gap-2">
+                <Button variant="outline" disabled={busy} onClick={() => enqueue("confirmed")}>Reverificar caídas</Button>
+                <p className="text-xs text-[#68707C]">Vuelve a verificar las caídas confirmadas (5 o más fallos) para ver si se recuperaron.</p>
               </div>
               <div className="flex flex-col gap-2">
                 <Button variant="outline" disabled={busy} onClick={() => enqueue("failed")}>Reintentar enlaces fallidos</Button>
@@ -631,19 +599,6 @@ export default function LinkAlerts() {
         ) : canCheck === false ? (
           <p className="text-xs text-[#68707C]">Las acciones de verificación requieren el permiso platforms.platforms.check_link.</p>
         ) : null}
-
-        {editing && (
-          <form className="flex flex-col gap-5 rounded-xl border border-[#DCE0E5] bg-white p-5" onSubmit={saveUrl} aria-labelledby="correct-url-title" aria-busy={busy}>
-            <h2 id="correct-url-title" className="text-[21px] leading-7 font-semibold min-[541px]:text-2xl min-[541px]:leading-8">
-              Corregir URL · {resourceName(editing)}
-            </h2>
-            <FormField id="resource-url" label="URL pública del recurso" help="Nueva URL. Se guarda y se verifica de inmediato." type="url" placeholder="https://…" required disabled={busy} value={url} onChange={(event) => setUrl(event.target.value)} />
-            <div className="flex flex-wrap items-center gap-3">
-              <Button variant="quiet" disabled={busy} className="w-full min-w-[140px] min-[541px]:w-auto" onClick={() => setEditing(null)}>Cancelar</Button>
-              <Button type="submit" disabled={busy} className="w-full min-w-[210px] min-[541px]:w-auto">{busy ? "Guardando…" : "Guardar y verificar URL"}</Button>
-            </div>
-          </form>
-        )}
 
         {feedback && <Notice variant={feedback.variant} live>{feedback.text}</Notice>}
         <p className="text-xs leading-[18px] text-[#68707C]">

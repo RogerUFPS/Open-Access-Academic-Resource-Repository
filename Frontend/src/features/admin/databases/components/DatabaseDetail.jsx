@@ -60,7 +60,9 @@ export default function DatabaseDetail({ platformId }) {
 
   // Verification status state: 'unverified' | 'available' | 'unavailable'
   const [verificationStatus, setVerificationStatus] = useState("unverified");
+  const [currentLinkReason, setCurrentLinkReason] = useState("");
   const [isRechecking, setIsRechecking] = useState(false);
+  const [isQueueingAll, setIsQueueingAll] = useState(false);
 
   // Modals
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
@@ -91,9 +93,11 @@ export default function DatabaseDetail({ platformId }) {
       const current = currentResult.value;
       setCurrentLinkLogId(current?.id ?? null);
       setVerificationStatus(current?.verification_status || "unverified");
+      setCurrentLinkReason(current?.check_reason_display || "");
     } else {
       setCurrentLinkLogId(null);
       setVerificationStatus("unverified");
+      setCurrentLinkReason("");
     }
     if (historyResult.status === "fulfilled") {
       setLinkLogs(historyResult.value);
@@ -183,17 +187,19 @@ export default function DatabaseDetail({ platformId }) {
     return typeof value === "object" ? getUserDisplayName(value) : userNames[String(value)] || "—";
   };
 
-  // Re-check handler calling POST /api/platforms/{id}/check-link/
+  // Encola POST /api/platforms/{id}/check-link/ y espera el resultado de esa ronda.
   const handleCheckLink = async () => {
     if (!canCheck) return;
     setIsRechecking(true);
     try {
-      // Responde con el LinkCheckLog vigente del enlace general.
+      // LinkCheckLog vigente del enlace general producido por la ronda encolada.
       const res = await platformService.checkLink(platformId, null);
       const newStatus = res?.verification_status || "unverified";
       setVerificationStatus(newStatus);
       showToast(
-        newStatus === "available"
+        res?.pending
+          ? "Verificación en cola: el resultado aparecerá en unos segundos."
+          : newStatus === "available"
           ? "URL verificada con éxito: enlace Disponible."
           : newStatus === "unavailable"
           ? "Verificación completada: enlace No disponible."
@@ -210,6 +216,24 @@ export default function DatabaseDetail({ platformId }) {
       });
     } finally {
       setIsRechecking(false);
+    }
+  };
+
+  // Encola POST /api/platforms/{id}/check-links/: URL pública + URL de cada revista.
+  const handleCheckAllLinks = async () => {
+    if (!canCheck) return;
+    setIsQueueingAll(true);
+    try {
+      await platformService.checkAllLinks(platformId);
+      showToast("Verificación de todos los enlaces en cola: los resultados aparecerán en Alertas en unos minutos.");
+    } catch (err) {
+      toast({
+        title: "No se pudo encolar la verificación",
+        description: linkActionError(err),
+        variant: "destructive",
+      });
+    } finally {
+      setIsQueueingAll(false);
     }
   };
 
@@ -552,6 +576,9 @@ export default function DatabaseDetail({ platformId }) {
                     <span className="text-xs uppercase tracking-wide text-gray-500 font-semibold block">URL Pública de Acceso <HelpTip text="Dirección web por la que los usuarios acceden a la plataforma." className="ml-1" /></span>
                     <span className="text-xs text-gray-500">Estado: {renderVerificationBadge(verificationStatus)}</span>
                   </div>
+                  {currentLinkReason && (
+                    <p className="mt-1 text-[11px] font-medium text-gray-600">Motivo: {currentLinkReason}</p>
+                  )}
                   <div className="mt-1.5 p-3 bg-slate-50 border border-slate-200 rounded-xl flex items-center justify-between gap-3">
                     <div className="flex items-center gap-2 min-w-0">
                       <Link2 className="w-4 h-4 text-blue-500 shrink-0" />
@@ -569,6 +596,7 @@ export default function DatabaseDetail({ platformId }) {
                         <span className="text-slate-400 italic text-sm">Sin URL pública registrada</span>
                       )}
                     </div>
+                    <div className="flex flex-wrap justify-end gap-2 shrink-0">
                     {platform.public_url && canCheck && (
                       <><Button
                         size="sm"
@@ -580,7 +608,36 @@ export default function DatabaseDetail({ platformId }) {
                         <span>{isRechecking ? "Verificando..." : "Verificar URL"}</span>
                       </Button><HelpTip text={"Comprueba ahora si la URL pública responde."} className="self-center" /></>
                     )}
+                    {canCheck && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={isQueueingAll || verificationStatus !== "available"}
+                        onClick={handleCheckAllLinks}
+                        title={
+                          verificationStatus === "available"
+                            ? "Verifica la URL pública y la URL de cada revista asociada a esta plataforma"
+                            : "Primero verifica la URL pública: debe estar disponible"
+                        }
+                        className="rounded-lg text-xs font-medium gap-1.5 shrink-0 cursor-pointer"
+                      >
+                        <RefreshCw className={`w-3.5 h-3.5 ${isQueueingAll ? "animate-spin" : ""}`} />
+                        <span>{isQueueingAll ? "Encolando..." : "Verificar todos los enlaces"}</span>
+                      </Button>
+                    )}
+                    </div>
                   </div>
+                  {canCheck === false && (
+                    <p className="mt-1 text-[11px] text-gray-500">
+                      Verificar enlaces requiere el permiso platforms.platforms.check_link.
+                    </p>
+                  )}
+                  {canCheck && verificationStatus !== "available" && (
+                    <p className="mt-1 text-[11px] text-gray-500">
+                      &quot;Verificar todos los enlaces&quot; se habilita cuando la URL pública está disponible:
+                      si la plataforma no responde, ninguna de sus revistas sirve.
+                    </p>
+                  )}
                 </div>
 
                 {/* Nombre */}
@@ -691,34 +748,16 @@ export default function DatabaseDetail({ platformId }) {
 
           {/* Historial de Verificaciones de URL (LinkCheckLog) Card */}
           <Card className="rounded-2xl border-gray-200/80 shadow-xs bg-white">
-            <CardHeader className="border-b border-gray-100 pb-4 flex flex-row items-center justify-between">
-              <div>
-                <CardTitle className="text-base font-bold text-gray-900 flex items-center gap-2">
-                  <History className="w-4 h-4 text-blue-600" />
-                  Historial de Verificaciones de Enlace
-                  <HelpTip text="Resultados de las últimas comprobaciones de la URL pública." />
-                </CardTitle>
-                <CardDescription className="text-xs text-gray-500">
-                  URL general de la plataforma (vigente e historial)
-                </CardDescription>
-                {canCheck === false && (
-                  <p className="mt-1 text-[11px] text-gray-500">
-                    Verificar el enlace requiere el permiso platforms.platforms.check_link.
-                  </p>
-                )}
-              </div>
-
-              {canCheck && (
-                <><Button
-                  size="sm"
-                  disabled={isRechecking}
-                  onClick={handleCheckLink}
-                  className="rounded-xl text-xs bg-[#7f1218] hover:bg-[#6a0f14] text-white font-medium gap-1.5 cursor-pointer shadow-2xs"
-                >
-                  <RefreshCw className={`w-3.5 h-3.5 ${isRechecking ? "animate-spin" : ""}`} />
-                  <span>{isRechecking ? "Verificando..." : "Comprobar enlace"}</span>
-                </Button><HelpTip text={"Comprueba ahora si la URL pública responde y lo registra en el historial."} className="ml-1" /></>
-              )}
+            {/* Las acciones de verificación están junto a la URL pública (arriba). */}
+            <CardHeader className="border-b border-gray-100 pb-4">
+              <CardTitle className="text-base font-bold text-gray-900 flex items-center gap-2">
+                <History className="w-4 h-4 text-blue-600" />
+                Historial de Verificaciones de Enlace
+                <HelpTip text="Resultados de las últimas comprobaciones de la URL pública." />
+              </CardTitle>
+              <CardDescription className="text-xs text-gray-500">
+                URL general de la plataforma (vigente e historial)
+              </CardDescription>
             </CardHeader>
 
             <CardContent className="pt-4">
@@ -744,6 +783,9 @@ export default function DatabaseDetail({ platformId }) {
                             {log.last_check ? formatDate(log.last_check) : "Nunca comprobada"}
                             {isCurrent ? " · Vigente" : log.id != null && currentLinkLogId != null ? " · Sustituida" : ""}
                           </span>
+                          {log.check_reason_display && (
+                            <span className="block text-[10px] text-gray-500">Motivo: {log.check_reason_display}</span>
+                          )}
                         </div>
                         <span
                           className={`px-2.5 py-1 rounded-full text-[10px] font-bold shrink-0 ${

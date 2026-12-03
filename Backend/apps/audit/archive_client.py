@@ -76,6 +76,11 @@ class AuditArchiveClient:
         except (ValueError, KeyError, TypeError) as exc:
             raise ArchiveUnavailable("AuditCompressor devolvió una respuesta inválida.") from exc
 
+    def snapshots(self, source: str) -> list[dict]:
+        """Semestres archivados de ``source`` (más reciente primero), con su cantidad de filas."""
+        data = self._json(self._send("GET", f"/sources/{source}/snapshots"))
+        return list(data["snapshots"])
+
     def closed_snapshots(self, source: str) -> list[dict]:
         """Semestres ya comprimidos y borrados de PostgreSQL (no descarga archivos)."""
         data = self._json(self._send("GET", f"/sources/{source}/closed-snapshots"))

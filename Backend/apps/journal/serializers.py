@@ -114,6 +114,9 @@ def _represent_journal_platform(link, *, include_relation_key=False):
         data["journal_url_status"] = (
             platform_services.link_verification_status(journal_log) if journal_log else None
         )
+        # Motivo legible de la última comprobación de cada URL ("" sin observaciones).
+        data["public_url_reason"] = public_log.get_check_reason_display() if public_log else ""
+        data["journal_url_reason"] = journal_log.get_check_reason_display() if journal_log else ""
         data["is_serving"] = (
             data["is_public"]
             and platform_services.link_is_serving(public_log)
@@ -234,6 +237,14 @@ class JournalPlatformRelationSerializer(
         read_only=True,
         allow_null=True,
         help_text="Verificación de la URL de la revista en la plataforma (null: sin URL).",
+    )
+    public_url_reason = serializers.CharField(
+        read_only=True,
+        help_text="Motivo de la última comprobación de la URL pública (vacío si no hay observaciones).",
+    )
+    journal_url_reason = serializers.CharField(
+        read_only=True,
+        help_text="Motivo de la última comprobación de la URL de la revista.",
     )
     is_serving = serializers.BooleanField(
         read_only=True,

@@ -15,6 +15,17 @@ urlpatterns = [
         views.ArchivedSuperadminEventView.as_view(),
         name="audit-archived-superadmin-events",
     ),
+    # Semestres disponibles: mismo recurso y permiso (view) que su consulta.
+    path(
+        "archived-logs/semesters/",
+        views.ArchivedAuditLogSemestersView.as_view(),
+        name="audit-archived-logs-semesters",
+    ),
+    path(
+        "archived-superadmin-events/semesters/",
+        views.ArchivedSuperadminEventSemestersView.as_view(),
+        name="audit-archived-superadmin-events-semesters",
+    ),
     # Recurso de permiso: audit.archive-anomalies (view / resolve).
     path(
         "archive-anomalies/",

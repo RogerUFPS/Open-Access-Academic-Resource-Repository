@@ -1,9 +1,11 @@
 from concurrent.futures import ThreadPoolExecutor
+from datetime import timedelta
 from threading import Barrier, Lock
 from unittest.mock import patch
 from urllib.parse import parse_qs, urlsplit
 
 from celery.exceptions import Retry
+from django.conf import settings
 from django.db import close_old_connections, connection
 from django.db import IntegrityError, transaction
 from django.db.utils import (
@@ -15,13 +17,15 @@ from django.test import TestCase, TransactionTestCase, override_settings, skipUn
 from django.utils import timezone
 from kombu.exceptions import OperationalError
 from psycopg.errors import InvalidCursorName
+from rest_framework.exceptions import ValidationError
 from rest_framework.test import APIClient, APITestCase
 
 from apps.account.email import EmailDeliveryError
 from apps.account.models import AccessPreset, User
 from apps.core.testing import SuperadminEventsFlushMixin, satisfy_superadmin_mfa
 from apps.journal.models import Journal, SharedJournalPlatform
-from apps.platforms import filters, models, notifications, services, tasks
+from apps.platforms import filters, link_queue, link_runs, models, notifications, services, tasks
+from apps.platforms.testing import DISPATCH
 
 
 CHECK_PERMISSION = {"platforms": {"platforms": {"check_link": True}}}
@@ -49,6 +53,36 @@ class MonitorFixtures:
 
     def another_platform(self, number):
         return models.Platform.objects.create(name=f"Monitor {number}", created_by=self.user)
+
+    def new_run(self, mode="all", priority=link_queue.PRIORITY_AUTOMATIC, **scope):
+        return models.LinkCheckRun.objects.create(
+            mode=mode, priority=priority, requested_by=self.user, **scope,
+        )
+
+    def plan(self, run):
+        """Ejecuta la planificación; devuelve los mensajes (prioridad, item) publicados."""
+        published = []
+        with patch(
+            "apps.platforms.link_queue._publish",
+            side_effect=lambda item_id, priority: published.append((priority, item_id)),
+        ):
+            with self.captureOnCommitCallbacks(execute=True):
+                tasks.dispatch_link_checks.run(run.pk)
+        return published
+
+    def deliver(self, messages, *, skip_platforms=()):
+        """Simula al worker: RabbitMQ entrega primero la prioridad más alta (FIFO en empate)."""
+        for priority, item_id in sorted(messages, key=lambda message: -message[0]):
+            item = models.LinkCheckQueueItem.objects.filter(pk=item_id).first()
+            if item is not None and item.platform_id in skip_platforms:
+                continue
+            with self.captureOnCommitCallbacks(execute=True):
+                tasks.check_queued_link.run(item_id, priority)
+
+    def process(self, run, *, skip_platforms=()):
+        self.deliver(self.plan(run), skip_platforms=skip_platforms)
+        run.refresh_from_db()
+        return run
 
 
 class CurrentLinksTests(MonitorFixtures, TestCase):
@@ -173,7 +207,10 @@ class CheckStateTests(MonitorFixtures, TestCase):
         )
 
 
+
 class MonitorAPITests(MonitorFixtures, APITestCase):
+    """Los endpoints solo encolan (202): ninguna petición hace HTTP ni envía correo."""
+
     def setUp(self):
         super().setUp()
         # API tests use token/permission authentication, not the superadmin MFA
@@ -187,26 +224,91 @@ class MonitorAPITests(MonitorFixtures, APITestCase):
         }
         self.user.save(update_fields=["is_superadmin", "permissions"])
 
-    @patch("apps.platforms.views.dispatch_link_checks.delay")
+    @patch(DISPATCH)
     @patch("apps.platforms.services._perform_link_check")
-    def test_triggers_accept_without_http(self, check, enqueue):
+    def test_global_triggers_from_the_panel_use_bulk_priority(self, check, enqueue):
         enqueue.return_value.id = "task-123"
-        self.user.is_superadmin = False
-        self.user.permissions = CHECK_PERMISSION
-        self.user.save()
         self.client.force_authenticate(self.user)
-        for endpoint, mode in (("check-links-async", "all"), ("check-failed-links", "failed")):
-            response = self.client.post(f"/api/platforms/{endpoint}/", {}, format="json")
-            self.assertEqual(response.status_code, 202)
-            self.assertEqual(response.data["mode"], mode)
-            self.assertEqual(response.data["task_id"], "task-123")
-            enqueue.assert_called_with(response.data["run_id"])
-            self.assertEqual(models.LinkCheckRun.objects.get(pk=response.data["run_id"]).requested_by, self.user)
+        for endpoint, mode in (
+            ("check-links-async", "all"),
+            ("check-failed-links", "failed"),
+            ("check-confirmed-links", "confirmed"),
+        ):
+            with self.subTest(endpoint=endpoint):
+                response = self.client.post(f"/api/platforms/{endpoint}/", {}, format="json")
+                self.assertEqual(response.status_code, 202)
+                self.assertEqual(response.data["mode"], mode)
+                self.assertEqual(response.data["priority"], link_queue.PRIORITY_BULK)
+                self.assertEqual(response.data["task_id"], "task-123")
+                enqueue.assert_called_with(
+                    args=(response.data["run_id"],), priority=link_queue.PRIORITY_BULK,
+                )
+                run = models.LinkCheckRun.objects.get(pk=response.data["run_id"])
+                self.assertEqual(run.requested_by, self.user)
+                self.assertEqual(run.priority, link_queue.PRIORITY_BULK)
         check.assert_not_called()
 
-    @patch("apps.platforms.views.dispatch_link_checks.delay")
+    @patch(DISPATCH)
+    @patch("apps.platforms.services._perform_link_check")
+    def test_scoped_triggers_store_scope_and_priority(self, check, enqueue):
+        enqueue.return_value.id = "scoped-task"
+        current = self.log(checked=True, is_active=True)
+        self.client.force_authenticate(self.user)
+        cases = (
+            (f"/api/platforms/{self.platform.pk}/check-links/", {}, "platform", link_queue.PRIORITY_BULK),
+            ("/api/platforms/link-check-logs/check/", {"ids": [current.pk]}, "links", link_queue.PRIORITY_SPECIFIC),
+        )
+        for path, body, mode, priority in cases:
+            with self.subTest(path=path):
+                response = self.client.post(path, body, format="json")
+                self.assertEqual(response.status_code, 202)
+                self.assertEqual(response.data["mode"], mode)
+                self.assertEqual(response.data["priority"], priority)
+                enqueue.assert_called_with(args=(response.data["run_id"],), priority=priority)
+        platform_run, links_run = models.LinkCheckRun.objects.order_by("pk")
+        self.assertEqual(platform_run.platform, self.platform)
+        self.assertEqual(links_run.link_ids, [current.pk])
+        check.assert_not_called()
+
+    @patch(DISPATCH)
+    @patch("apps.platforms.services._perform_link_check")
+    def test_platform_bulk_requires_the_last_general_check_to_be_available(self, check, enqueue):
+        enqueue.return_value.id = "platform-task"
+        self.client.force_authenticate(self.user)
+        path = f"/api/platforms/{self.platform.pk}/check-links/"
+        cases = (
+            ("sin URL", None),
+            ("sin verificar", {}),
+            ("no disponible", {"checked": True, "is_active": False, "count": 2}),
+        )
+        for label, state in cases:
+            with self.subTest(state=label):
+                if state is not None:
+                    self.log(**state)
+                response = self.client.post(path, {}, format="json")
+                self.assertEqual(response.status_code, 409)
+                self.assertEqual(response.data["code"], "platform_link_not_available")
+        # Bloquear no encola ni vuelve a verificar: decide el último chequeo.
+        self.assertFalse(models.LinkCheckRun.objects.exists())
+        enqueue.assert_not_called()
+        check.assert_not_called()
+
+        self.log(checked=True, is_active=True)
+        self.assertEqual(self.client.post(path, {}, format="json").status_code, 202)
+        check.assert_not_called()
+
+    @patch(DISPATCH)
+    def test_selection_validates_ids(self, enqueue):
+        self.client.force_authenticate(self.user)
+        for body in ({}, {"ids": []}, {"ids": ["x"]}, {"ids": [0]}, {"ids": list(range(1, 502))}):
+            with self.subTest(body=body):
+                response = self.client.post("/api/platforms/link-check-logs/check/", body, format="json")
+                self.assertEqual(response.status_code, 400)
+        enqueue.assert_not_called()
+
+    @patch(DISPATCH)
     def test_anonymous_and_missing_permission_cannot_enqueue(self, enqueue):
-        for endpoint in ("check-links-async", "check-failed-links"):
+        for endpoint in ("check-links-async", "check-failed-links", "check-confirmed-links"):
             self.client.force_authenticate(None)
             response = self.client.post(f"/api/platforms/{endpoint}/")
             self.assertIn(response.status_code, (401, 403))
@@ -215,7 +317,32 @@ class MonitorAPITests(MonitorFixtures, APITestCase):
             self.assertEqual(self.client.post(f"/api/platforms/{endpoint}/").status_code, 403)
         enqueue.assert_not_called()
 
-    @patch("apps.platforms.views.dispatch_link_checks.delay")
+    @patch(DISPATCH)
+    def test_manual_actions_require_check_link_not_other_permissions(self, enqueue):
+        enqueue.return_value.id = "permitted"
+        current = self.log(checked=True, is_active=True)
+        self.user.permissions = {
+            "platforms": {
+                "platforms": {"create": True, "view": True},
+                "link-check-logs": {"view": True},
+            },
+        }
+        self.user.save()
+        self.client.force_authenticate(self.user)
+        requests = (
+            (f"/api/platforms/{self.platform.pk}/check-links/", {}),
+            ("/api/platforms/check-confirmed-links/", {}),
+            ("/api/platforms/link-check-logs/check/", {"ids": [current.pk]}),
+        )
+        for path, body in requests:
+            self.assertEqual(self.client.post(path, body, format="json").status_code, 403)
+        enqueue.assert_not_called()
+        self.user.permissions["platforms"]["platforms"]["check_link"] = True
+        self.user.save()
+        for path, body in requests:
+            self.assertEqual(self.client.post(path, body, format="json").status_code, 202)
+
+    @patch(DISPATCH)
     def test_scheduler_token_authenticates_only_with_check_link_permission(self, enqueue):
         service_user = User.objects.get(code=-1)
         enqueue.return_value.id = "scheduler-task"
@@ -235,14 +362,17 @@ class MonitorAPITests(MonitorFixtures, APITestCase):
                 )
                 self.assertEqual(response.status_code, 202)
                 self.assertEqual(response.data["mode"], mode)
+                # Beat comparte la prioridad automática con la cosecha.
+                self.assertEqual(response.data["priority"], link_queue.PRIORITY_AUTOMATIC)
                 self.assertEqual(
                     models.LinkCheckRun.objects.get(pk=response.data["run_id"]).requested_by,
                     service_user,
                 )
 
         self.assertEqual(enqueue.call_count, 2)
+        enqueue.assert_called_with(args=(response.data["run_id"],), priority=link_queue.PRIORITY_AUTOMATIC)
 
-    @patch("apps.platforms.views.dispatch_link_checks.delay")
+    @patch(DISPATCH)
     def test_scheduler_token_does_not_bypass_missing_permission_or_bad_credentials(self, enqueue):
         service_user = User.objects.get(code=-1)
         service_user.permissions = {}
@@ -265,7 +395,26 @@ class MonitorAPITests(MonitorFixtures, APITestCase):
         self.assertEqual(invalid_token.status_code, 401)
         enqueue.assert_not_called()
 
-    @patch("apps.platforms.views.dispatch_link_checks.delay")
+    @patch(DISPATCH)
+    def test_manual_request_raises_the_priority_of_the_active_scheduler_run(self, enqueue):
+        run = self.new_run("all", planned=True, dispatch_task_id="beat-task")
+        enqueue.return_value.id = "replanned-task"
+        self.client.force_authenticate(self.user)
+        response = self.client.post("/api/platforms/check-links-async/")
+        self.assertEqual(response.status_code, 202)
+        self.assertEqual(response.data["run_id"], run.pk)
+        self.assertEqual(response.data["priority"], link_queue.PRIORITY_BULK)
+        self.assertEqual(response.data["task_id"], "replanned-task")
+        run.refresh_from_db()
+        self.assertEqual(run.priority, link_queue.PRIORITY_BULK)
+        self.assertFalse(run.planned)  # el worker la vuelve a planificar
+        enqueue.assert_called_once_with(args=(run.pk,), priority=link_queue.PRIORITY_BULK)
+        # Pedirla de nuevo con igual prioridad no la republica.
+        again = self.client.post("/api/platforms/check-links-async/")
+        self.assertEqual(again.data["task_id"], "replanned-task")
+        enqueue.assert_called_once()
+
+    @patch(DISPATCH)
     def test_idempotent_retry_reuses_run_without_dispatching_twice(self, enqueue):
         enqueue.return_value.id = "same-task"
         self.client.force_authenticate(self.user)
@@ -283,9 +432,25 @@ class MonitorAPITests(MonitorFixtures, APITestCase):
             ).count(),
             1,
         )
-        enqueue.assert_called_once_with(first.data["run_id"])
+        enqueue.assert_called_once_with(args=(first.data["run_id"],), priority=link_queue.PRIORITY_BULK)
 
-    @patch("apps.platforms.views.dispatch_link_checks.delay")
+    @patch(DISPATCH)
+    def test_idempotency_key_replays_a_scoped_request(self, enqueue):
+        enqueue.return_value.id = "selection-task"
+        current = self.log()
+        self.client.force_authenticate(self.user)
+        headers = {"HTTP_IDEMPOTENCY_KEY": "selection-key"}
+        path = "/api/platforms/link-check-logs/check/"
+        first = self.client.post(path, {"ids": [current.pk]}, format="json", **headers)
+        second = self.client.post(path, {"ids": [current.pk]}, format="json", **headers)
+        self.assertEqual(first.data["run_id"], second.data["run_id"])
+        self.assertEqual(models.LinkCheckRun.objects.filter(mode="links").count(), 1)
+        enqueue.assert_called_once()
+        # Sin key, cada selección es una ronda propia (no son globales).
+        self.client.post(path, {"ids": [current.pk]}, format="json")
+        self.assertEqual(models.LinkCheckRun.objects.filter(mode="links").count(), 2)
+
+    @patch(DISPATCH)
     def test_every_key_coalesced_into_an_active_run_remains_replayable(self, enqueue):
         enqueue.return_value.id = "shared-task"
         self.client.force_authenticate(self.user)
@@ -312,22 +477,17 @@ class MonitorAPITests(MonitorFixtures, APITestCase):
         self.assertEqual(models.LinkCheckRun.objects.count(), 1)
         enqueue.assert_called_once()
 
-    @patch("apps.platforms.views.dispatch_link_checks.delay")
+    @patch(DISPATCH)
     def test_active_run_reused_after_concurrent_unique_constraint_winner(self, enqueue):
-        existing = models.LinkCheckRun.objects.create(
-            mode="all",
-            requested_by=self.user,
-            dispatch_task_id="already-dispatched-task",
+        existing = self.new_run(
+            "all", priority=link_queue.PRIORITY_BULK, dispatch_task_id="already-dispatched-task",
         )
         self.client.force_authenticate(self.user)
         with (
+            patch("apps.platforms.link_runs._existing_run", side_effect=[None, existing]),
             patch(
-                "apps.platforms.views._existing_link_check_run",
-                side_effect=[None, existing],
-            ),
-            patch(
-                "apps.platforms.views.models.LinkCheckRun.objects.create",
-                side_effect=IntegrityError("unique_active_link_check_run_per_mode"),
+                "apps.platforms.link_runs.models.LinkCheckRun.objects.create",
+                side_effect=IntegrityError("unique_active_global_link_check_run"),
             ),
         ):
             response = self.client.post("/api/platforms/check-links-async/")
@@ -336,19 +496,23 @@ class MonitorAPITests(MonitorFixtures, APITestCase):
         self.assertEqual(response.data["task_id"], "already-dispatched-task")
         enqueue.assert_not_called()
 
-    def test_active_link_run_partial_unique_constraint_rejects_second_run(self):
-        models.LinkCheckRun.objects.create(mode="all", requested_by=self.user)
-        with self.assertRaises(IntegrityError):
-            with transaction.atomic():
-                models.LinkCheckRun.objects.create(mode="all", requested_by=self.user)
+    def test_only_global_modes_have_a_single_active_run(self):
+        for mode in models.LinkCheckRun.GLOBAL_MODES:
+            self.new_run(mode)
+            with self.subTest(mode=mode), self.assertRaises(IntegrityError):
+                with transaction.atomic():
+                    self.new_run(mode)
+        for mode in ("platform", "journal", "links"):
+            self.new_run(mode)
+            self.new_run(mode)  # varias solicitudes manuales pueden convivir
 
-    @patch("apps.platforms.views.dispatch_link_checks.delay", side_effect=OperationalError("broker down"))
+    @patch(DISPATCH, side_effect=OperationalError("broker down"))
     def test_broker_failure_is_not_reported_as_accepted(self, _enqueue):
         self.client.force_authenticate(self.user)
         response = self.client.post("/api/platforms/check-links-async/")
         self.assertEqual(response.status_code, 503)
 
-    @patch("apps.platforms.views.dispatch_link_checks.delay")
+    @patch(DISPATCH)
     def test_failed_dispatch_is_retried_on_the_same_active_run(self, enqueue):
         self.client.force_authenticate(self.user)
         for mode, endpoint in (("all", "check-links-async"), ("failed", "check-failed-links")):
@@ -375,18 +539,18 @@ class MonitorAPITests(MonitorFixtures, APITestCase):
                 self.assertEqual(models.LinkCheckRun.objects.filter(mode=mode).count(), 1)
                 self.assertEqual(enqueue.call_count, 2)  # Fallo y republicación; no en el tercer request.
 
-    @patch("apps.platforms.views.dispatch_link_checks.delay")
+    @patch(DISPATCH)
     def test_undispatched_active_run_is_reused_without_an_idempotency_header(self, enqueue):
-        run = models.LinkCheckRun.objects.create(mode="all", requested_by=self.user)
+        run = self.new_run("all")
         enqueue.return_value.id = "recovered-without-key"
         self.client.force_authenticate(self.user)
         response = self.client.post("/api/platforms/check-links-async/")
         self.assertEqual(response.status_code, 202)
         self.assertEqual(response.data["run_id"], run.pk)
         self.assertEqual(response.data["task_id"], "recovered-without-key")
-        enqueue.assert_called_once_with(run.pk)
+        enqueue.assert_called_once_with(args=(run.pk,), priority=link_queue.PRIORITY_BULK)
 
-    @patch("apps.platforms.views.dispatch_link_checks.delay")
+    @patch(DISPATCH)
     def test_success_is_not_reported_without_a_dispatch_task_id(self, enqueue):
         enqueue.return_value.id = None
         self.client.force_authenticate(self.user)
@@ -395,12 +559,9 @@ class MonitorAPITests(MonitorFixtures, APITestCase):
         run = models.LinkCheckRun.objects.get(pk=response.data["run_id"])
         self.assertFalse(run.dispatch_task_id)
 
-    @patch("apps.platforms.views.dispatch_link_checks.delay")
+    @patch(DISPATCH)
     def test_idempotency_key_cannot_be_reused_for_another_mode(self, enqueue):
-        run = models.LinkCheckRun.objects.create(
-            mode="all", requested_by=self.user,
-            dispatch_task_id="already-dispatched",
-        )
+        run = self.new_run("all", dispatch_task_id="already-dispatched")
         models.LinkCheckRequest.objects.create(
             mode="all",
             requested_by=self.user,
@@ -414,38 +575,16 @@ class MonitorAPITests(MonitorFixtures, APITestCase):
         self.assertEqual(response.status_code, 409)
         enqueue.assert_not_called()
 
-    @patch("apps.platforms.views.services.check_all_current_links")
-    @patch("apps.platforms.views.services.check_platform_links")
-    def test_legacy_actions_use_local_verification_permission(self, check_platform, check_all):
-        self.user.is_superadmin = False
-        self.user.permissions = {"platforms": {"platforms": {"create": True, "view": True}}}
-        self.user.save()
+    @patch(DISPATCH)
+    def test_too_long_idempotency_key_is_rejected(self, enqueue):
         self.client.force_authenticate(self.user)
-        paths = (
-            "/api/platforms/check-links/",
-            f"/api/platforms/{self.platform.pk}/check-links/",
+        response = self.client.post(
+            "/api/platforms/check-links-async/", HTTP_IDEMPOTENCY_KEY="k" * 256,
         )
-        for path in paths:
-            self.assertEqual(self.client.post(path).status_code, 403)
-        check_platform.assert_not_called()
-        check_all.assert_not_called()
-        self.user.permissions = {"platforms": {"platforms": {"check_link": True, "view": True}}}
-        self.user.save()
-        self.assertEqual(self.client.post(paths[0]).status_code, 204)
-        check_all.assert_called_once()
-        check_platform.return_value = {
-            "platform": self.platform.pk, "checked": 0, "available": 0, "failed": 0, "results": [],
-        }
-        self.assertEqual(self.client.post(paths[1]).status_code, 200)
-        check_platform.assert_called_once()
+        self.assertEqual(response.status_code, 400)
+        enqueue.assert_not_called()
 
-    @patch("apps.platforms.views.services.check_all_current_links")
-    def test_legacy_global_endpoint_keeps_204(self, check):
-        self.client.force_authenticate(self.user)
-        self.assertEqual(self.client.post("/api/platforms/check-links/").status_code, 204)
-        check.assert_called_once()
-
-    @patch("apps.platforms.views.dispatch_link_checks.delay")
+    @patch(DISPATCH)
     def test_session_trigger_requires_csrf(self, enqueue):
         self.user.set_password("Monitor-password-91826")
         self.user.save()
@@ -485,6 +624,10 @@ class MonitorQueryContractTests(MonitorFixtures, APITestCase):
 
     def query_ids(self, **query):
         return {row["id"] for row in self.query_rows(**query)}
+
+    def requested_run(self, response):
+        self.assertEqual(response.status_code, 202)
+        return models.LinkCheckRun.objects.get(pk=response.data["run_id"])
 
     def test_registered_url_is_unverified_and_not_confirmed(self):
         log = services.register_link_url(
@@ -560,29 +703,27 @@ class MonitorQueryContractTests(MonitorFixtures, APITestCase):
         self.assertSetEqual(self.query_ids(current="true", failure_confirmed="true"), set())
 
     @patch("apps.platforms.tasks.notify_link_failures.delay")
+    @patch(DISPATCH)
     @patch("apps.platforms.services._validate_safe_http_url")
     @patch("apps.platforms.services._perform_link_check", return_value=(503, False))
-    def test_manual_and_celery_results_are_queryable_before_email_and_after_recovery(self, http, _safe, notify):
+    def test_manual_and_automatic_results_are_queryable_before_email_and_after_recovery(
+        self, http, _safe, dispatch, notify,
+    ):
+        dispatch.return_value.id = "queued"
         self.log()
-        journal_log = self.log(count=4, checked=True, journal_platform=self.relation)
-        with patch("apps.platforms.services.check_link_context", wraps=services.check_link_context) as checker:
-            for count in range(1, 5):
-                response = self.client.post(f"/api/platforms/{self.platform.pk}/check-link/", {}, format="json")
-                self.assertEqual(response.status_code, 200)
-                self.assertEqual(response.data["fail_count"], count)
-                self.assertEqual(self.query_ids(current="true", failure_confirmed="true"), set())
-            public_log = services.latest_platform_link_log(self.platform)
-            run = models.LinkCheckRun.objects.create(mode="failed", requested_by=self.user, planned=True)
-            batch = models.LinkCheckBatch.objects.create(run=run, link_ids=[public_log.pk, journal_log.pk])
-            models.LinkCheckBatch.objects.create(run=run, link_ids=[])
-            with self.captureOnCommitCallbacks(execute=True):
-                tasks.check_link_batch.run(batch.pk)
-            self.assertEqual(checker.call_count, 6)  # Cuatro manuales y dos automáticas.
-            self.assertEqual(sum(call.kwargs.get("check_batch_id") == batch.pk for call in checker.call_args_list), 2)
+        self.log(count=4, checked=True, journal_platform=self.relation)
+        for count in range(1, 5):
+            response = self.client.post(f"/api/platforms/{self.platform.pk}/check-link/", {}, format="json")
+            run = self.requested_run(response)
+            # Encolado, todavía sin comprobar.
+            self.assertEqual(services.latest_platform_link_log(self.platform).fail_count, count - 1)
+            self.process(run)
+            self.assertEqual(services.latest_platform_link_log(self.platform).fail_count, count)
+            self.assertEqual(self.query_ids(current="true", failure_confirmed="true"), set())
 
-        run.refresh_from_db()
-        self.assertIsNone(run.finished_at)
-        notify.assert_not_called()
+        automatic = self.process(self.new_run("failed"))
+        self.assertIsNotNone(automatic.finished_at)
+        self.assertEqual(automatic.results.count(), 2)
         confirmed = self.query_rows(current="true", failure_confirmed="true")
         self.assertEqual(len(confirmed), 2)
         self.assertSetEqual({row["journal_platform"] for row in confirmed}, {None, self.relation.pk})
@@ -593,11 +734,20 @@ class MonitorQueryContractTests(MonitorFixtures, APITestCase):
             self.assertEqual(row["http_status_code"], 503)
             self.assertEqual(row["verification_status"], "unavailable")
             self.assertIsNone(row["failure_notified_at"])
+            self.assertEqual(row["check_run"], automatic.pk)  # la ronda que lo produjo
 
         historical_confirmed = {row["id"] for row in confirmed}
+
+        def recheck_current():
+            # La plataforma completa exige URL disponible: se reverifican los
+            # enlaces vigentes exactos (selección manual).
+            ids = sorted(self.query_ids(current="true"))
+            self.process(self.requested_run(
+                self.client.post("/api/platforms/link-check-logs/check/", {"ids": ids}, format="json"),
+            ))
+
         http.return_value = (200, True)
-        response = self.client.post(f"/api/platforms/{self.platform.pk}/check-links/", {}, format="json")
-        self.assertEqual(response.status_code, 200)
+        recheck_current()
         self.assertEqual(self.query_ids(current="true", failure_confirmed="true"), set())
         recovered = self.query_rows(current="true")
         self.assertEqual(len(recovered), 2)
@@ -609,8 +759,7 @@ class MonitorQueryContractTests(MonitorFixtures, APITestCase):
         self.assertTrue(historical_confirmed.isdisjoint(self.query_ids(current="true")))
 
         http.return_value = (503, False)
-        response = self.client.post(f"/api/platforms/{self.platform.pk}/check-links/", {}, format="json")
-        self.assertEqual(response.status_code, 200)
+        recheck_current()
         for row in self.query_rows(current="true"):
             self.assertEqual(row["fail_count"], 1)
         self.assertEqual(self.query_ids(current="true", failure_confirmed="true"), set())
@@ -622,9 +771,8 @@ class MonitorQueryContractTests(MonitorFixtures, APITestCase):
             self.another_platform("notified"), count=5, checked=True,
             failure_notified_at=timezone.now(),
         )
-        run = models.LinkCheckRun.objects.create(mode="all", requested_by=self.user, planned=True)
-        batch = models.LinkCheckBatch.objects.create(run=run, link_ids=[])
-        unfinished = self.log(count=5, checked=True, journal_platform=self.relation, check_batch=batch)
+        run = self.new_run("all", planned=True)
+        unfinished = self.log(count=5, checked=True, journal_platform=self.relation, check_run=run)
         expected = {pending.pk, notified.pk, unfinished.pk}
         with patch("apps.platforms.notifications.failure_recipients", return_value=[]):
             self.assertEqual(notifications.notify_confirmed_failures(), 0)
@@ -638,7 +786,7 @@ class MonitorQueryContractTests(MonitorFixtures, APITestCase):
 
 
 class ManualNotificationTests(MonitorFixtures, APITestCase):
-    """La operación manual solicita correo asíncrono sobre el estado compartido."""
+    """Manual y automático comparten cola, contador y resumen de correo."""
 
     def setUp(self):
         super().setUp()
@@ -650,6 +798,7 @@ class ManualNotificationTests(MonitorFixtures, APITestCase):
         )
         self.http = self.start_patch("apps.platforms.services._perform_link_check", return_value=(503, False))
         self.start_patch("apps.platforms.services._validate_safe_http_url")
+        self.start_patch(DISPATCH).return_value.id = "manual-task"
 
     def start_patch(self, target, **kwargs):
         patcher = patch(target, **kwargs)
@@ -672,22 +821,31 @@ class ManualNotificationTests(MonitorFixtures, APITestCase):
         # Simular la ejecución posterior del worker sin publicar en RabbitMQ.
         return tasks.notify_link_failures.run()
 
+    def requested_run(self, path, body=None):
+        response = self.client.post(path, body or {}, format="json")
+        self.assertEqual(response.status_code, 202)
+        return models.LinkCheckRun.objects.get(pk=response.data["run_id"])
+
     def step(self, source, *, available=False, drain=True, finish_round=True):
         self.http.return_value = (200, True) if available else (503, False)
-        with self.captureOnCommitCallbacks(execute=True):
-            if source == "manual":
-                response = self.client.post(f"/api/platforms/{self.platform.pk}/check-link/", {}, format="json")
-                self.assertEqual(response.status_code, 200)
-            else:
-                current = self.latest()
-                mode = "failed" if services.pending_link_retries().filter(pk=current.pk).exists() else "all"
-                run = models.LinkCheckRun.objects.create(mode=mode, requested_by=self.user, planned=True)
-                self.last_batch = models.LinkCheckBatch.objects.create(run=run, link_ids=[current.pk])
-                if not finish_round:
-                    models.LinkCheckBatch.objects.create(run=run, link_ids=[])
-                tasks.check_link_batch.run(self.last_batch.pk)
+        skip = ()
+        if source == "manual":
+            run = self.requested_run(f"/api/platforms/{self.platform.pk}/check-link/")
+            self.assertEqual(run.priority, link_queue.PRIORITY_SPECIFIC)
+        else:
+            current = self.latest()
+            retry = services.pending_link_retries().filter(pk=current.pk).exists()
+            if not finish_round:
+                # Otro enlace de la ronda queda pendiente: la ronda no termina.
+                other = self.another_platform("pendiente")
+                self.log(other)
+                skip = (other.pk,)
+                retry = False
+            run = self.new_run("failed" if retry else "all")
+        self.last_run = self.process(run, skip_platforms=skip)
         result = self.latest()
-        self.assertEqual(result.check_batch_id, None if source == "manual" else self.last_batch.pk)
+        # Cada resultado queda asociado a la ronda que lo produjo.
+        self.assertEqual(result.check_run_id, run.pk)
         if drain:
             self.drain_notification()
             result.refresh_from_db()
@@ -703,12 +861,22 @@ class ManualNotificationTests(MonitorFixtures, APITestCase):
                 self.assertEqual(self.sender.call_count, int(count >= 5))
         return result
 
-    def test_fifth_manual_failure_requests_async_notification_and_later_failures_do_not_repeat_it(self):
+    def test_manual_request_answers_without_http_or_mail(self):
+        self.log(count=4, checked=True)
+        run = self.requested_run(f"/api/platforms/{self.platform.pk}/check-link/")
+        self.http.assert_not_called()
+        self.publisher.assert_not_called()
+        self.assertEqual(self.latest().fail_count, 4)
+        self.process(run)
+        self.assertEqual(self.latest().fail_count, 5)
+        self.publisher.assert_called_once_with()
+        self.sender.assert_not_called()  # El correo lo envía después el worker.
+
+    def test_fifth_manual_failure_notifies_once_and_later_failures_do_not_repeat_it(self):
         for count in range(1, 6):
             result = self.step("manual", drain=False)
             self.assertEqual(result.fail_count, count)
-            self.assertEqual(self.publisher.call_count, int(count == 5))
-        self.sender.assert_not_called()  # La respuesta HTTP no ejecutó Resend.
+        self.sender.assert_not_called()
         self.assertEqual(self.confirmed_ids(), {result.pk})
         self.assertIsNone(result.failure_notified_at)
         self.drain_notification()
@@ -717,20 +885,19 @@ class ManualNotificationTests(MonitorFixtures, APITestCase):
         for count in (6, 7, 8):
             result = self.step("manual")
             self.assertEqual(result.fail_count, count)
-        self.publisher.assert_called_once_with()
         self.sender.assert_called_once()
 
     def test_four_automatic_failures_then_manual_confirm_the_same_incident(self):
         result = self.assert_failed_sequence(["automatic"] * 4 + ["manual"])
         self.assertEqual(result.fail_count, 5)
-        self.assertEqual(self.last_batch.run.mode, "failed")
-        self.assertIsNone(result.check_batch_id)
+        self.assertEqual(self.last_run.mode, "links")
         self.assertFalse(services.pending_link_retries().filter(pk=result.pk).exists())
 
-    def test_four_manual_failures_then_automatic_preserve_count_and_actual_batch(self):
+    def test_four_manual_failures_then_automatic_preserve_count_and_actual_run(self):
         result = self.assert_failed_sequence(["manual"] * 4 + ["automatic"])
         self.assertEqual(result.fail_count, 5)
-        self.assertEqual(result.check_batch_id, self.last_batch.pk)
+        self.assertEqual(self.last_run.mode, "failed")
+        self.assertEqual(result.check_run_id, self.last_run.pk)
 
     def test_arbitrary_manual_and_automatic_failure_sequence_uses_one_counter(self):
         self.assert_failed_sequence(["manual", "automatic", "manual", "automatic", "manual"])
@@ -748,19 +915,17 @@ class ManualNotificationTests(MonitorFixtures, APITestCase):
         self.assertEqual(self.confirmed_ids(), set())
         self.sender.assert_not_called()
 
-    def test_manual_fifth_failure_does_not_inherit_an_unfinished_automatic_round(self):
+    def test_manual_fifth_failure_does_not_wait_for_an_unfinished_automatic_round(self):
         for _ in range(3):
             self.step("automatic")
         fourth = self.step("automatic", drain=False, finish_round=False)
+        automatic = self.last_run
         self.assertEqual(fourth.fail_count, 4)
-        self.assertEqual(fourth.check_batch_id, self.last_batch.pk)
-        self.assertIsNone(self.last_batch.run.finished_at)
-        self.publisher.reset_mock()
+        self.assertIsNone(automatic.finished_at)
         fifth = self.step("manual")
         self.assertEqual(fifth.fail_count, 5)
-        self.assertIsNone(fifth.check_batch_id)
+        self.assertNotEqual(fifth.check_run_id, automatic.pk)
         self.assertIsNotNone(fifth.failure_notified_at)
-        self.publisher.assert_called_once_with()
         self.sender.assert_called_once()
 
     def test_recovery_after_notification_allows_one_email_for_a_new_mixed_incident(self):
@@ -793,22 +958,21 @@ class ManualNotificationTests(MonitorFixtures, APITestCase):
         sixth = self.step("manual")
         self.assertEqual(sixth.fail_count, 6)
         self.assertIsNotNone(sixth.failure_notified_at)
-        self.assertEqual(self.publisher.call_count, 2)
         self.assertEqual(self.sender.call_count, 2)  # Una entrega fallida y una aceptada.
 
-    def test_notification_broker_failure_does_not_undo_the_check_or_break_its_response(self):
+    def test_notification_broker_failure_does_not_undo_the_check(self):
         self.publisher.side_effect = OperationalError("broker unavailable")
         for _ in range(5):
             result = self.step("manual", drain=False)
         self.assertEqual(result.fail_count, 5)
         self.assertIsNone(result.failure_notified_at)
         self.assertEqual(self.confirmed_ids(), {result.pk})
+        self.assertFalse(models.LinkCheckQueueItem.objects.exists())
         self.sender.assert_not_called()
         self.publisher.side_effect = None
         sixth = self.step("manual")
         self.assertEqual(sixth.fail_count, 6)
         self.assertIsNotNone(sixth.failure_notified_at)
-        self.assertEqual(self.publisher.call_count, 2)
         self.sender.assert_called_once()
 
     def test_fifth_failure_cursor_error_retries_without_a_sixth_check_or_duplicate_email(self):
@@ -816,7 +980,6 @@ class ManualNotificationTests(MonitorFixtures, APITestCase):
             self.step("manual", drain=False)
         fifth = self.latest()
         self.assertEqual(fifth.fail_count, 5)
-        self.publisher.assert_called_once_with()
 
         error = ProgrammingError("cursor does not exist")
         error.__cause__ = InvalidCursorName("cursor does not exist")
@@ -839,32 +1002,22 @@ class ManualNotificationTests(MonitorFixtures, APITestCase):
         self.assertIsNotNone(notified.failure_notified_at)
         self.assertEqual(self.drain_notification(), 0)
         self.sender.assert_called_once()
-        self.publisher.assert_called_once_with()
-
-    def test_manual_notification_is_deferred_until_commit(self):
-        self.log(count=4, checked=True)
-        with self.captureOnCommitCallbacks(execute=True):
-            response = self.client.post(f"/api/platforms/{self.platform.pk}/check-link/", {}, format="json")
-            self.assertEqual(response.status_code, 200)
-            self.assertEqual(self.latest().fail_count, 5)
-            self.publisher.assert_not_called()
-            self.sender.assert_not_called()
-        self.publisher.assert_called_once_with()
-        self.sender.assert_not_called()
 
     def test_platform_bulk_requests_one_summary_after_all_contexts_are_persisted(self):
-        self.log(count=4, checked=True)
-        journal = Journal.objects.create(issn="9090-9090", title="Resumen", created_by=self.user)
-        relation = SharedJournalPlatform.objects.create(
-            journal=journal, platform=self.platform, created_by=self.user,
-        )
-        self.log(count=4, checked=True, journal_platform=relation)
+        # La plataforma completa exige URL general disponible.
+        self.log(checked=True, is_active=True)
+        for issn in ("9090-9090", "9191-9191"):
+            journal = Journal.objects.create(issn=issn, title=f"Resumen {issn}", created_by=self.user)
+            relation = SharedJournalPlatform.objects.create(
+                journal=journal, platform=self.platform, created_by=self.user,
+            )
+            self.log(count=4, checked=True, journal_platform=relation)
         observed = []
         self.publisher.side_effect = lambda: observed.append(services.confirmed_link_failures().count())
-        with self.captureOnCommitCallbacks(execute=True):
-            response = self.client.post(f"/api/platforms/{self.platform.pk}/check-links/", {}, format="json")
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.data["checked"], 2)
+        run = self.requested_run(f"/api/platforms/{self.platform.pk}/check-links/")
+        self.assertEqual(run.priority, link_queue.PRIORITY_BULK)
+        self.process(run)
+        self.assertEqual(run.results.count(), 3)
         self.assertEqual(observed, [2])
         self.publisher.assert_called_once_with()
         self.sender.assert_not_called()
@@ -872,78 +1025,225 @@ class ManualNotificationTests(MonitorFixtures, APITestCase):
         self.sender.assert_called_once()
         self.assertEqual(models.LinkCheckLog.objects.filter(failure_notified_at__isnull=False).count(), 2)
 
-    def test_global_synchronous_operation_requests_one_summary_after_all_platforms(self):
-        self.log(count=4, checked=True)
-        self.log(self.another_platform("global"), count=4, checked=True)
-        with self.captureOnCommitCallbacks(execute=True):
-            response = self.client.post("/api/platforms/check-links/", {}, format="json")
-        self.assertEqual(response.status_code, 204)
-        self.assertEqual(len(self.confirmed_ids()), 2)
-        self.publisher.assert_called_once_with()
-        self.sender.assert_not_called()
-        self.assertEqual(self.drain_notification(), 2)
-        self.sender.assert_called_once()
+    def test_confirmed_failures_endpoint_rechecks_only_confirmed_links(self):
+        down = self.log(self.another_platform("down"), count=5, checked=True)
+        retrying = self.log(self.another_platform("retrying"), count=2, checked=True)
+        self.http.return_value = (200, True)
+        run = self.requested_run("/api/platforms/check-confirmed-links/")
+        self.assertEqual((run.mode, run.priority), ("confirmed", link_queue.PRIORITY_BULK))
+        self.process(run)
+        self.assertEqual(self.http.call_count, 1)
+        recovered = services.latest_platform_link_log(down.platform)
+        self.assertEqual((recovered.fail_count, recovered.is_active), (0, True))
+        self.assertEqual(services.latest_platform_link_log(retrying.platform).pk, retrying.pk)
+        self.assertIsNone(self.latest().last_check)  # sin verificar: no estaba caído
+
+    def test_selection_checks_exactly_the_current_selected_links(self):
+        selected = self.latest()
+        other = self.log(self.another_platform("other"), count=2, checked=True)
+        replaced = self.log(self.another_platform("replaced"), count=1, checked=True)
+        self.log(replaced.platform, url="https://8.8.8.8/replacement")
+        run = self.requested_run(
+            "/api/platforms/link-check-logs/check/", {"ids": [selected.pk, replaced.pk]},
+        )
+        self.assertEqual((run.mode, run.priority), ("links", link_queue.PRIORITY_SPECIFIC))
+        self.process(run)
+        self.assertEqual(self.http.call_count, 1)  # el historial sustituido se ignora
+        self.assertEqual(self.latest().fail_count, 1)
+        self.assertEqual(services.latest_platform_link_log(other.platform).pk, other.pk)
 
 
-class MonitorTaskTests(MonitorFixtures, TestCase):
-    @override_settings(LINK_CHECK_BATCH_SIZE=2)
-    @patch("apps.platforms.tasks.check_link_batch.delay")
-    def test_dispatch_chunks_and_can_repeat_without_duplicate_batches(self, enqueue):
-        for index in range(5):
+class LinkQueueTests(MonitorFixtures, TestCase):
+    """Cola con prioridad: una fila por enlace pendiente, mensajes obsoletos descartados."""
+
+    def setUp(self):
+        super().setUp()
+        self.notify = self.start_patch("apps.platforms.tasks.notify_link_failures.delay")
+        self.http = self.start_patch("apps.platforms.services._perform_link_check", return_value=(503, False))
+        self.start_patch("apps.platforms.services._validate_safe_http_url")
+
+    def start_patch(self, target, **kwargs):
+        patcher = patch(target, **kwargs)
+        self.addCleanup(patcher.stop)
+        return patcher.start()
+
+    def items(self):
+        return models.LinkCheckQueueItem.objects.order_by("pk")
+
+    def test_planning_enqueues_each_context_once_and_can_repeat(self):
+        for index in range(3):
             self.log(self.another_platform(index))
-        run = models.LinkCheckRun.objects.create(mode="all", requested_by=self.user)
-        tasks.dispatch_link_checks.run(run.pk)
-        self.assertEqual([len(b.link_ids) for b in run.batches.order_by("pk")], [2, 2, 1])
-        self.assertEqual(enqueue.call_count, 3)
-        tasks.dispatch_link_checks.run(run.pk)
-        self.assertEqual(run.batches.count(), 3)
+        run = self.new_run()
+        messages = self.plan(run)
+        self.assertEqual(len(messages), 3)
+        self.assertEqual({priority for priority, _ in messages}, {link_queue.PRIORITY_AUTOMATIC})
+        self.assertEqual(self.items().count(), 3)
+        run.refresh_from_db()
+        self.assertTrue(run.planned)
+        self.assertIsNone(run.finished_at)
+        self.assertEqual(self.plan(run), [])  # repetir no duplica filas ni mensajes
+        self.assertEqual(self.items().count(), 3)
+        self.http.assert_not_called()
 
-    @patch("apps.platforms.tasks.check_link_batch.delay")
-    def test_retry_dispatch_only_pending_current(self, enqueue):
-        pending = self.log(count=4, checked=True)
-        self.log(self.another_platform(1), count=5, checked=True)
-        self.log(self.another_platform(2))
-        run = models.LinkCheckRun.objects.create(mode="failed", requested_by=self.user)
-        tasks.dispatch_link_checks.run(run.pk)
-        self.assertEqual(run.batches.get().link_ids, [pending.pk])
-        enqueue.assert_called_once()
+    def test_scope_of_each_mode(self):
+        retrying = self.log(count=2, checked=True)
+        down = self.log(self.another_platform("down"), count=5, checked=True)
+        unverified = self.log(self.another_platform("new"))
+        replaced = self.log(self.another_platform("old"), count=1, checked=True)
+        replacement = self.log(replaced.platform, url="https://8.8.8.8/replacement")
+        journal = Journal.objects.create(issn="3030-3030", title="Alcance", created_by=self.user)
+        relation = SharedJournalPlatform.objects.create(
+            platform=down.platform, journal=journal, created_by=self.user,
+        )
+        self.log(down.platform, journal_platform=relation)
+        public = lambda log: (log.platform_id, None)  # noqa: E731
+        journal_context = (down.platform_id, relation.pk)
+        cases = (
+            ({"mode": "all"}, {
+                public(retrying), public(down), public(unverified), public(replacement), journal_context,
+            }),
+            ({"mode": "failed"}, {public(retrying)}),
+            ({"mode": "confirmed"}, {public(down)}),
+            ({"mode": "platform", "platform": down.platform}, {public(down), journal_context}),
+            ({"mode": "journal", "journal": journal}, {public(down), journal_context}),
+            ({"mode": "links", "link_ids": [unverified.pk, replaced.pk]}, {public(unverified)}),
+        )
+        for scope, expected in cases:
+            with self.subTest(mode=scope["mode"]):
+                run = self.new_run(**scope)
+                self.assertSetEqual(set(link_queue.run_contexts(run)), expected)
+                run.finished_at = timezone.now()
+                run.save(update_fields=["finished_at"])
 
-    @patch("apps.platforms.tasks.notify_link_failures.delay")
-    @patch("apps.platforms.services._validate_safe_http_url")
-    @patch("apps.platforms.services._perform_link_check", return_value=(503, False))
-    def test_batch_reuses_checker_and_redelivery_does_not_increment(self, check, _safe, notify):
-        log = self.log(count=4, checked=True)
-        run = models.LinkCheckRun.objects.create(mode="failed", requested_by=self.user, planned=True)
-        batch = models.LinkCheckBatch.objects.create(run=run, link_ids=[log.pk])
-        with self.captureOnCommitCallbacks(execute=True):
-            tasks.check_link_batch.run(batch.pk)
+    def test_higher_priority_republishes_and_the_stale_message_is_discarded(self):
+        log = self.log()
+        automatic = self.new_run()
+        stale = self.plan(automatic)
+        manual = self.new_run("links", link_queue.PRIORITY_SPECIFIC, link_ids=[log.pk])
+        fresh = self.plan(manual)
+        self.assertEqual([item for _, item in stale], [item for _, item in fresh])
+        item = self.items().get()
+        self.assertEqual((item.priority, item.run_id), (link_queue.PRIORITY_SPECIFIC, manual.pk))
+        # La ronda automática cedió su único enlace: se cierra, no queda colgada.
+        automatic.refresh_from_db()
+        self.assertIsNotNone(automatic.finished_at)
+
+        self.deliver(stale)  # el mensaje de prioridad 1 llega y se descarta
+        self.http.assert_not_called()
+        self.assertTrue(self.items().exists())
+        self.deliver(fresh)
+        self.http.assert_called_once()
+        self.assertFalse(self.items().exists())
+        manual.refresh_from_db()
+        self.assertIsNotNone(manual.finished_at)
+        self.assertEqual(services.latest_platform_link_log(self.platform).check_run_id, manual.pk)
+
+    def test_equal_or_lower_priority_does_not_republish(self):
+        log = self.log()
+        manual = self.new_run("links", link_queue.PRIORITY_SPECIFIC, link_ids=[log.pk])
+        self.plan(manual)
+        same = self.new_run("links", link_queue.PRIORITY_SPECIFIC, link_ids=[log.pk])
+        lower = self.new_run("all")
+        self.assertEqual(self.plan(same), [])
+        self.assertEqual(self.plan(lower), [])
+        item = self.items().get()
+        self.assertEqual((item.priority, item.run_id), (link_queue.PRIORITY_SPECIFIC, manual.pk))
+        for run in (same, lower):
+            run.refresh_from_db()
+            self.assertIsNotNone(run.finished_at)  # no les quedó nada pendiente
+
+    def test_live_claim_blocks_requeue_and_a_stale_claim_is_retaken(self):
+        log = self.log()
+        run = self.new_run()
+        messages = self.plan(run)
+        self.items().update(claimed_at=timezone.now())
+        self.assertEqual(
+            self.plan(self.new_run("links", link_queue.PRIORITY_SPECIFIC, link_ids=[log.pk])), [],
+        )
+        self.deliver(messages)  # otro worker lo tiene: se descarta
+        self.http.assert_not_called()
+        self.items().update(
+            claimed_at=timezone.now() - link_queue.CLAIM_TIMEOUT - timedelta(minutes=1),
+        )
+        self.deliver(messages)  # reentrega tras caerse el worker
+        self.http.assert_called_once()
+        self.assertFalse(self.items().exists())
+        run.refresh_from_db()
+        self.assertIsNotNone(run.finished_at)
+
+    def test_redelivered_message_does_not_check_twice(self):
+        self.log(count=4, checked=True)
+        messages = self.plan(self.new_run("failed"))
+        self.deliver(messages)
+        self.deliver(messages)
+        self.http.assert_called_once()
         self.assertEqual(services.latest_platform_link_log(self.platform).fail_count, 5)
-        self.assertEqual(notify.call_count, 1)
-        with self.captureOnCommitCallbacks(execute=True):
-            tasks.check_link_batch.run(batch.pk)
-        check.assert_called_once()
-        self.assertEqual(services.latest_platform_link_log(self.platform).fail_count, 5)
+        self.notify.assert_called_once()
 
-    @patch("apps.platforms.tasks.notify_link_failures.delay")
-    def test_notification_waits_for_last_batch(self, notify):
-        run = models.LinkCheckRun.objects.create(mode="all", requested_by=self.user, planned=True)
-        first = models.LinkCheckBatch.objects.create(run=run, link_ids=[])
-        second = models.LinkCheckBatch.objects.create(run=run, link_ids=[])
-        with self.captureOnCommitCallbacks(execute=True):
-            tasks.check_link_batch.run(first.pk)
-        notify.assert_not_called()
-        with self.captureOnCommitCallbacks(execute=True):
-            tasks.check_link_batch.run(second.pk)
-        notify.assert_called_once()
+    def test_run_closes_after_its_last_link_and_requests_one_summary(self):
+        for index in range(2):
+            self.log(self.another_platform(index))
+        run = self.new_run()
+        messages = self.plan(run)
+        self.deliver(messages[:1])
+        run.refresh_from_db()
+        self.assertIsNone(run.finished_at)
+        self.notify.assert_not_called()
+        self.deliver(messages[1:])
+        run.refresh_from_db()
+        self.assertIsNotNone(run.finished_at)
+        self.notify.assert_called_once()
+        self.assertEqual(run.results.count(), 2)
 
-    @patch("apps.platforms.services.check_link_context")
-    def test_invalid_or_replaced_batch_ids_are_skipped(self, checker):
-        old = self.log(checked=True, count=4)
-        self.log(url="https://8.8.8.8/new")
-        run = models.LinkCheckRun.objects.create(mode="failed", requested_by=self.user, planned=True)
-        batch = models.LinkCheckBatch.objects.create(run=run, link_ids=[old.pk])
-        tasks.check_link_batch.run(batch.pk)
-        checker.assert_not_called()
+    def test_empty_run_closes_immediately(self):
+        run = self.process(self.new_run("confirmed"))
+        self.assertIsNotNone(run.finished_at)
+        self.notify.assert_called_once()
+
+    def test_unexpected_error_releases_the_link_for_celery_retry(self):
+        self.log()
+        run = self.new_run()
+        messages = self.plan(run)
+        with patch("apps.platforms.services.check_link_context", side_effect=RuntimeError("boom")):
+            with self.assertRaises(RuntimeError):
+                self.deliver(messages)
+        item = self.items().get()
+        self.assertIsNone(item.claimed_at)
+        self.deliver(messages)  # el reintento de Celery
+        self.assertFalse(self.items().exists())
+        run.refresh_from_db()
+        self.assertIsNotNone(run.finished_at)
+
+    def test_context_that_is_no_longer_checkable_is_dropped(self):
+        self.log()
+        run = self.new_run()
+        messages = self.plan(run)
+        with patch(
+            "apps.platforms.services.check_link_context",
+            side_effect=ValidationError("La URL ya no es vigente."),
+        ):
+            self.deliver(messages)
+        self.assertFalse(self.items().exists())
+        run.refresh_from_db()
+        self.assertIsNotNone(run.finished_at)
+
+    def test_finished_run_is_not_planned_again(self):
+        self.log()
+        run = self.new_run(finished_at=timezone.now())
+        self.assertEqual(self.plan(run), [])
+        self.assertFalse(self.items().exists())
+
+    def test_shared_queue_has_priorities_and_harvest_keeps_the_automatic_default(self):
+        queues = {queue.name: queue for queue in settings.CELERY_TASK_QUEUES}
+        self.assertEqual(settings.CELERY_TASK_DEFAULT_QUEUE, "harvesting")
+        self.assertEqual(
+            queues["harvesting"].queue_arguments, {"x-max-priority": link_queue.MAX_PRIORITY},
+        )
+        # La cosecha no indica prioridad: hereda la automática, igual que Beat.
+        self.assertEqual(settings.CELERY_TASK_DEFAULT_PRIORITY, link_queue.PRIORITY_AUTOMATIC)
+        self.assertLess(link_queue.PRIORITY_AUTOMATIC, link_queue.PRIORITY_BULK)
+        self.assertLess(link_queue.PRIORITY_BULK, link_queue.PRIORITY_SPECIFIC)
+        self.assertLessEqual(link_queue.PRIORITY_SPECIFIC, link_queue.MAX_PRIORITY)
 
 
 @override_settings(LINK_FAILURE_FRONTEND_URL="https://repository.example/admin/alertas")
@@ -1081,8 +1381,7 @@ class NotificationTests(MonitorFixtures, TestCase):
     @patch("apps.platforms.notifications.email.send_email")
     def test_overlapping_round_does_not_notify_partial_results(self, send):
         run = models.LinkCheckRun.objects.create(mode="all", requested_by=self.user, planned=True)
-        batch = models.LinkCheckBatch.objects.create(run=run, link_ids=[])
-        log = self.log(count=5, checked=True, check_batch=batch)
+        log = self.log(count=5, checked=True, check_run=run)
         self.assertEqual(notifications.notify_confirmed_failures(), 0)
         send.assert_not_called()
         run.finished_at = timezone.now()
@@ -1112,6 +1411,7 @@ class NotificationTests(MonitorFixtures, TestCase):
         self.assertIn("pendiente de configuración", html)
 
 
+
 class MonitorConcurrencyTests(SuperadminEventsFlushMixin, MonitorFixtures, TransactionTestCase):
     def setUp(self):
         super().setUp()
@@ -1128,11 +1428,7 @@ class MonitorConcurrencyTests(SuperadminEventsFlushMixin, MonitorFixtures, Trans
 
     @skipUnlessDBFeature("has_select_for_update")
     def test_concurrent_link_run_triggers_return_the_same_active_run(self):
-        from apps.platforms.views import _existing_link_check_run
-
-        self.user.is_superadmin = False
-        self.user.permissions = CHECK_PERMISSION
-        self.user.save()
+        original_lookup = link_runs._existing_run
         models.LinkCheckRun.objects.filter(
             finished_at__isnull=True,
         ).update(finished_at=timezone.now())
@@ -1147,7 +1443,7 @@ class MonitorConcurrencyTests(SuperadminEventsFlushMixin, MonitorFixtures, Trans
                 should_wait = initial_reads <= 2
             if should_wait:
                 barrier.wait(timeout=10)
-            return _existing_link_check_run(mode, user, idempotency_key)
+            return original_lookup(mode, user, idempotency_key)
 
         def post_trigger():
             def request():
@@ -1157,13 +1453,13 @@ class MonitorConcurrencyTests(SuperadminEventsFlushMixin, MonitorFixtures, Trans
             return self.in_thread(request)
 
         with (
-            patch("apps.platforms.views._existing_link_check_run", side_effect=synchronized_lookup),
-            # Reemplazar el proxy de Celery en la vista: su tarea concreta
-            # puede resolverse contra una app distinta en cada hilo.
-            patch("apps.platforms.views.dispatch_link_checks") as dispatch_task,
+            patch("apps.platforms.link_runs._existing_run", side_effect=synchronized_lookup),
+            # Reemplazar el proxy de Celery: su tarea concreta puede resolverse
+            # contra una app distinta en cada hilo.
+            patch("apps.platforms.link_runs.dispatch_link_checks") as dispatch_task,
             ThreadPoolExecutor(max_workers=2) as pool,
         ):
-            enqueue = dispatch_task.delay
+            enqueue = dispatch_task.apply_async
             enqueue.return_value.id = "concurrent-task"
             responses = [future.result(timeout=30) for future in (
                 pool.submit(post_trigger),
@@ -1181,14 +1477,13 @@ class MonitorConcurrencyTests(SuperadminEventsFlushMixin, MonitorFixtures, Trans
 
     @skipUnlessDBFeature("has_select_for_update")
     def test_concurrent_triggers_republish_the_same_undispatched_run_once(self):
-        from apps.platforms.views import _dispatch_link_check_run
-
-        run = models.LinkCheckRun.objects.create(mode="all", requested_by=self.user)
+        original_dispatch = link_runs.dispatch
+        run = self.new_run("all", priority=link_queue.PRIORITY_BULK)
         barrier = Barrier(2)
 
         def synchronized_dispatch(run_id):
             barrier.wait(timeout=10)
-            return _dispatch_link_check_run(run_id)
+            return original_dispatch(run_id)
 
         def request():
             client = APIClient()
@@ -1196,11 +1491,11 @@ class MonitorConcurrencyTests(SuperadminEventsFlushMixin, MonitorFixtures, Trans
             return client.post("/api/platforms/check-links-async/")
 
         with (
-            patch("apps.platforms.views._dispatch_link_check_run", side_effect=synchronized_dispatch),
-            patch("apps.platforms.views.dispatch_link_checks") as dispatch_task,
+            patch("apps.platforms.link_runs.dispatch", side_effect=synchronized_dispatch),
+            patch("apps.platforms.link_runs.dispatch_link_checks") as dispatch_task,
             ThreadPoolExecutor(max_workers=2) as pool,
         ):
-            enqueue = dispatch_task.delay
+            enqueue = dispatch_task.apply_async
             enqueue.return_value.id = "concurrently-recovered-task"
             futures = [pool.submit(self.in_thread, request) for _ in range(2)]
             responses = [future.result(timeout=30) for future in futures]
@@ -1208,7 +1503,30 @@ class MonitorConcurrencyTests(SuperadminEventsFlushMixin, MonitorFixtures, Trans
         self.assertEqual({response.data["run_id"] for response in responses}, {run.pk})
         self.assertEqual({response.data["task_id"] for response in responses}, {"concurrently-recovered-task"})
         self.assertEqual(models.LinkCheckRun.objects.filter(mode="all").count(), 1)
-        enqueue.assert_called_once_with(run.pk)
+        enqueue.assert_called_once_with(args=(run.pk,), priority=link_queue.PRIORITY_BULK)
+
+    @skipUnlessDBFeature("has_select_for_update")
+    def test_concurrent_requests_leave_one_queue_row_per_link(self):
+        log = self.log()
+        runs = [
+            self.new_run("links", link_queue.PRIORITY_SPECIFIC, link_ids=[log.pk]) for _ in range(2)
+        ]
+        barrier = Barrier(2)
+
+        def enqueue(run):
+            def work():
+                barrier.wait(timeout=10)
+                with transaction.atomic():
+                    return link_queue.enqueue(run, [(log.platform_id, None)]).published
+            return self.in_thread(work)
+
+        with (
+            patch("apps.platforms.link_queue._publish"),
+            ThreadPoolExecutor(max_workers=2) as pool,
+        ):
+            published = [future.result(timeout=30) for future in [pool.submit(enqueue, run) for run in runs]]
+        self.assertEqual(sorted(published), [0, 1])
+        self.assertEqual(models.LinkCheckQueueItem.objects.count(), 1)
 
     @skipUnlessDBFeature("has_select_for_update")
     @patch("apps.platforms.services._validate_safe_http_url")
