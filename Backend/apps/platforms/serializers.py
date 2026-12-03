@@ -225,6 +225,11 @@ class LinkCheckLogSerializer(
     verification_status = serializers.SerializerMethodField(
         help_text="unverified, available o unavailable según el último chequeo.",
     )
+    check_reason_display = serializers.CharField(
+        source="get_check_reason_display",
+        read_only=True,
+        help_text="Motivo del resultado en español (vacío si no hay observaciones).",
+    )
 
     class Meta:
         model = models.LinkCheckLog
@@ -239,10 +244,21 @@ class LinkCheckLogSerializer(
             "is_active",
             "last_check",
             "verification_status",
+            "check_reason",
+            "check_reason_display",
             "failure_notified_at",
+            "check_run",
         ]
 
-        read_only_fields = AUDIT_FIELDS
+        read_only_fields = [*AUDIT_FIELDS, "check_reason", "check_run"]
+        extra_kwargs = {
+            "check_run": {
+                "help_text": (
+                    "Ronda (run_id del 202) que produjo este resultado; null si es "
+                    "anterior a la cola o un registro de URL sin verificar."
+                ),
+            },
+        }
 
     @extend_schema_field(serializers.ChoiceField(
         choices=("unverified", "available", "unavailable"),
@@ -251,32 +267,24 @@ class LinkCheckLogSerializer(
         return services.link_verification_status(obj)
 
 
-class PlatformLinkCheckResultSerializer(serializers.Serializer):
-    type = serializers.ChoiceField(choices=("platform", "journal"))
-    journal = serializers.IntegerField(allow_null=True)
-    journal_platform = serializers.IntegerField(allow_null=True)
-    url = serializers.URLField(allow_null=True)
-    is_active = serializers.BooleanField()
-    http_status_code = serializers.IntegerField(allow_null=True)
-    last_check = serializers.DateTimeField(allow_null=True)
-    verification_status = serializers.ChoiceField(
-        choices=("unverified", "available", "unavailable"),
+class LinkCheckSelectionSerializer(serializers.Serializer):
+    """Enlaces elegidos en el monitor (IDs de LinkCheckLog vigentes)."""
+
+    ids = serializers.ListField(
+        child=serializers.IntegerField(min_value=1),
+        min_length=1,
+        max_length=500,
+        help_text="IDs de LinkCheckLog. Los que no son vigentes se ignoran.",
     )
-    error = serializers.CharField(required=False)
 
 
 class LinkCheckTriggerResponseSerializer(serializers.Serializer):
     run_id = serializers.IntegerField()
     task_id = serializers.CharField()
-    mode = serializers.ChoiceField(choices=("all", "failed"))
-
-
-class PlatformLinksCheckResponseSerializer(serializers.Serializer):
-    platform = serializers.IntegerField()
-    checked = serializers.IntegerField()
-    available = serializers.IntegerField()
-    failed = serializers.IntegerField()
-    results = PlatformLinkCheckResultSerializer(many=True)
+    mode = serializers.ChoiceField(choices=models.LinkCheckRun.Mode.choices)
+    priority = serializers.IntegerField(
+        help_text="9 manual específica, 5 manual masiva, 1 automática (Beat).",
+    )
 
 
 class PlatformKnowledgeAreaOriginSerializer(serializers.Serializer):

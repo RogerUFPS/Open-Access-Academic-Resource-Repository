@@ -1,12 +1,12 @@
 import logging
 
 from django.db.models import F, Prefetch
-from django.db import IntegrityError, transaction
 from kombu.exceptions import OperationalError
 from django.utils import timezone
 
 from drf_spectacular.utils import (
     OpenApiParameter,
+    OpenApiResponse,
     OpenApiTypes,
     extend_schema,
     extend_schema_view,
@@ -30,85 +30,68 @@ from apps.core.pagination import CustomPageNumberPagination
 from apps.account.authentication import CookieSessionAuthentication
 from apps.account.scheduler_authentication import SchedulerTokenAuthentication
 
-from . import classification, filters, models, notifications, serializers, services
-from .tasks import dispatch_link_checks
+from . import classification, filters, link_queue, link_runs, models, serializers, services
 from .permissions import LinkVerificationPermission
 
 logger = logging.getLogger(__name__)
 
-def _existing_link_check_run(mode, user, idempotency_key):
-    if idempotency_key:
-        request = models.LinkCheckRequest.objects.select_related("run").filter(
-            requested_by=user,
-            idempotency_key=idempotency_key,
-        ).first()
-        if request:
-            return request.run
-    return models.LinkCheckRun.objects.filter(
-        mode=mode,
-        finished_at__isnull=True,
-    ).order_by("pk").first()
+IDEMPOTENCY_PARAMETER = OpenApiParameter(
+    name="Idempotency-Key", type=OpenApiTypes.STR,
+    location=OpenApiParameter.HEADER,
+    description="Opcional, hasta 255 caracteres. Reutilizar al reintentar la misma operación.",
+)
+ENQUEUE_RESPONSES = {
+    202: serializers.LinkCheckTriggerResponseSerializer,
+    400: None, 401: None, 403: None, 409: None, 503: None,
+}
 
 
-def _get_or_create_link_check_run(mode, user, idempotency_key):
-    try:
-        with transaction.atomic():
-            if idempotency_key:
-                request = models.LinkCheckRequest.objects.select_related("run").filter(
-                    requested_by=user,
-                    idempotency_key=idempotency_key,
-                ).first()
-                if request:
-                    return request.run, False
-            existing = _existing_link_check_run(mode, user, None)
-            if existing is None:
-                existing = models.LinkCheckRun.objects.create(
-                    mode=mode,
-                    requested_by=user,
-                )
-                created = True
-            else:
-                created = False
-            if idempotency_key:
-                models.LinkCheckRequest.objects.create(
-                    requested_by=user,
-                    idempotency_key=idempotency_key,
-                    mode=mode,
-                    run=existing,
-                )
-        return existing, created
-    except IntegrityError:
-        # A concurrent request may win the request-key or active-mode unique
-        # constraint after our initial read.
-        existing = _existing_link_check_run(mode, user, idempotency_key)
-        if existing:
-            if idempotency_key:
-                request, _ = models.LinkCheckRequest.objects.get_or_create(
-                    requested_by=user,
-                    idempotency_key=idempotency_key,
-                    defaults={"mode": mode, "run": existing},
-                )
-                existing = request.run
-            return existing, False
-        raise
+def requested_by_scheduler(request) -> bool:
+    """La llamada viene de Celery Beat (Bearer del scheduler), no de una persona."""
+    return isinstance(
+        getattr(request, "successful_authenticator", None), SchedulerTokenAuthentication,
+    )
 
 
-@transaction.atomic
-def _dispatch_link_check_run(run_id):
-    """Publica una sola vez una ronda conocida como pendiente de despacho.
+def enqueue_link_check(request, *, mode, priority, **scope):
+    """Encola una verificación de enlaces y responde 202 con la ronda.
 
-    Creación e idempotencia se resuelven antes. El lock serializa también los
-    reintentos de una ronda existente; el coordinador espera este commit antes
-    de planificar. Una publicación fallida deja el identificador vacío.
+    Toda verificación es asíncrona (Backend/docs/MONITOREO_ENLACES.md §12):
+    la respuesta no espera comprobaciones HTTP ni correo.
     """
-    run = models.LinkCheckRun.objects.select_for_update().get(pk=run_id)
-    if not run.dispatch_task_id:
-        task_id = dispatch_link_checks.delay(run.pk).id
-        if not isinstance(task_id, str) or not task_id.strip():
-            raise OperationalError("Celery no confirmó un identificador de despacho válido.")
-        run.dispatch_task_id = task_id
-        run.save(update_fields=["dispatch_task_id"])
-    return run
+    idempotency_key = request.headers.get("Idempotency-Key", "").strip() or None
+    if idempotency_key and len(idempotency_key) > 255:
+        return Response(
+            {"detail": "Idempotency-Key no puede superar 255 caracteres."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+    try:
+        run = link_runs.request_run(
+            mode=mode, user=get_acting_user(request), priority=priority,
+            idempotency_key=idempotency_key, **scope,
+        )
+    except link_runs.IdempotencyConflict:
+        return Response(
+            {"detail": "Idempotency-Key ya fue usado para otra operación."},
+            status=status.HTTP_409_CONFLICT,
+        )
+    try:
+        run = link_runs.dispatch(run.pk)
+    except OperationalError:
+        logger.exception("No se pudo encolar ronda de enlaces: run=%s", run.pk)
+        return Response(
+            {"detail": "No se pudo confirmar el envío al broker.", "run_id": run.pk},
+            status=status.HTTP_503_SERVICE_UNAVAILABLE,
+        )
+    return Response(
+        {
+            "run_id": run.pk,
+            "task_id": run.dispatch_task_id,
+            "mode": run.mode,
+            "priority": run.priority,
+        },
+        status=status.HTTP_202_ACCEPTED,
+    )
 
 
 def _with_public_link_logs(queryset):
@@ -419,6 +402,31 @@ class LinkCheckLogViewSet(viewsets.ReadOnlyModelViewSet):
         "created_at",
     ]
 
+    @extend_schema(
+        summary="Verificar enlaces seleccionados",
+        description=(
+            "Encola exactamente los enlaces indicados (IDs de LinkCheckLog vigentes) con "
+            "prioridad 9 (manual específica). Los IDs de historial sustituido se ignoran. "
+            "Un enlace que ya está en cola no se duplica: solo sube su prioridad. "
+            "Exige platforms.platforms.check_link. Asíncrono: responde 202."
+        ),
+        request=serializers.LinkCheckSelectionSerializer,
+        parameters=[IDEMPOTENCY_PARAMETER],
+        responses=ENQUEUE_RESPONSES,
+        tags=["Plataformas - Verificación de enlaces"],
+    )
+    @action(
+        detail=False, methods=["post"], url_path="check",
+        permission_classes=[LinkVerificationPermission],
+    )
+    def check(self, request):
+        body = serializers.LinkCheckSelectionSerializer(data=request.data)
+        body.is_valid(raise_exception=True)
+        return enqueue_link_check(
+            request, mode=models.LinkCheckRun.Mode.LINKS,
+            priority=link_queue.PRIORITY_SPECIFIC, link_ids=body.validated_data["ids"],
+        )
+
 
 # ==============================================================================
 # PLATAFORMAS - ADMINISTRACIÓN
@@ -682,14 +690,12 @@ class PlatformViewSet(ResourceImageMixin, AuditableViewSet):
         return self._upload_resource_image(request)
 
     @extend_schema(
-        summary="Verificar enlace de plataforma",
+        summary="Verificar la URL pública de una plataforma",
         description=(
-            "Verifica la URL pública de la plataforma y registra el "
-            "resultado de la comprobación. Si se envía una URL, esta "
-            "se registra y verifica. Si no se envía, se utiliza la "
-            "última URL pública registrada para la plataforma. Manual y automático "
-            "comparten contador consecutivo. Tras persistir el resultado solicita una "
-            "notificación asíncrona si hay caídas confirmadas pendientes, sin esperar a Resend."
+            "Encola la verificación de la URL pública vigente con prioridad 9 (manual "
+            "específica). Si se envía `url`, primero se registra como URL vigente "
+            "(sin verificar). Asíncrono: responde 202 y el resultado aparece en el "
+            "historial al terminar. Manual y automático comparten el contador."
         ),
         request=inline_serializer(
             name="PlatformLinkCheckRequest",
@@ -704,9 +710,8 @@ class PlatformViewSet(ResourceImageMixin, AuditableViewSet):
                 ),
             },
         ),
-        responses={
-            200: serializers.LinkCheckLogSerializer,
-        },
+        parameters=[IDEMPOTENCY_PARAMETER],
+        responses=ENQUEUE_RESPONSES,
         tags=["Plataformas - Verificación de enlaces"],
     )
     @action(
@@ -715,42 +720,38 @@ class PlatformViewSet(ResourceImageMixin, AuditableViewSet):
         url_path="check-link",
     )
     def check_link(self, request, pk=None):
-        instance = self.get_object()
-        user = get_acting_user(request)
-
         url = request.data.get("url")
-
         if url is not None and not isinstance(url, str):
             return Response(
-                {
-                    "url": "La URL debe ser una cadena de texto."
-                },
+                {"url": "La URL debe ser una cadena de texto."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
-
-        link_log = services.check_platform_link(
-            platform=instance,
-            user=user,
+        current = services.prepare_platform_link_check(
+            platform=self.get_object(),
+            user=get_acting_user(request),
             url=url,
         )
-        notifications.enqueue_pending_link_failure_notification()
-
-        return Response(
-            serializers.LinkCheckLogSerializer(link_log).data,
-            status=status.HTTP_200_OK,
+        return enqueue_link_check(
+            request, mode=models.LinkCheckRun.Mode.LINKS,
+            priority=link_queue.PRIORITY_SPECIFIC, link_ids=[current.pk],
         )
 
     @extend_schema(
-        summary="Verificar todos los enlaces vigentes de una plataforma",
+        summary="Verificar todos los enlaces de una plataforma",
         operation_id="platform_check_links",
         description=(
-            "Comprueba la URL general y los contextos Journal–Platform vigentes con el "
-            "mismo contador que Celery. Después de persistir todos los resultados solicita "
-            "un único resumen asíncrono si existen caídas confirmadas sin notificar. "
-            "La respuesta no espera a Resend ni confirma entrega de correo."
+            "Encola la URL general y las URLs de todas las revistas vigentes de la "
+            "plataforma con prioridad 5 (manual masiva). Asíncrono: responde 202. "
+            "Exige que el último chequeo de la URL general esté disponible; si está "
+            "sin verificar o no disponible responde 409 "
+            "(code=platform_link_not_available) sin encolar ni volver a verificar."
         ),
         request=None,
-        responses={200: serializers.PlatformLinksCheckResponseSerializer},
+        parameters=[IDEMPOTENCY_PARAMETER],
+        responses={
+            **ENQUEUE_RESPONSES,
+            409: OpenApiResponse(description="URL general sin verificar o no disponible."),
+        },
         tags=["Plataformas - Verificación de enlaces"],
     )
     @action(
@@ -758,88 +759,42 @@ class PlatformViewSet(ResourceImageMixin, AuditableViewSet):
         permission_classes=[LinkVerificationPermission],
     )
     def check_links(self, request, pk=None):
-        result = services.check_platform_links(
-            platform=self.get_object(),
-            user=get_acting_user(request),
-        )
-        notifications.enqueue_pending_link_failure_notification()
-        data = serializers.PlatformLinksCheckResponseSerializer(result).data
-        return Response(data, status=status.HTTP_200_OK)
-
-    @extend_schema(
-        summary="Verificar todos los enlaces vigentes del sistema",
-        operation_id="platform_check_links_global",
-        description=(
-            "Operación síncrona existente. Persiste los resultados y, al finalizar, "
-            "solicita una sola tarea del notificador compartido si hay candidatos. "
-            "No envía correo por URL ni espera a Resend. Conserva la respuesta 204."
-        ),
-        request=None,
-        responses={204: None},
-        tags=["Plataformas - Verificación de enlaces"],
-    )
-    @action(
-        detail=False, methods=["post"], url_path="check-links",
-        permission_classes=[LinkVerificationPermission],
-    )
-    def check_all_links(self, request):
-        services.check_all_current_links(user=get_acting_user(request))
-        notifications.enqueue_pending_link_failure_notification()
-        return Response(status=status.HTTP_204_NO_CONTENT)
-
-    def _enqueue_link_run(self, request, mode):
-        idempotency_key = request.headers.get("Idempotency-Key", "").strip() or None
-        if idempotency_key and len(idempotency_key) > 255:
+        platform = self.get_object()
+        # Sin URL general disponible ninguna asociación sirve: verificar sus
+        # revistas solo cargaría la cola. Se usa el último chequeo, sin repetirlo.
+        if not services.link_is_serving(services.latest_platform_link_log(platform)):
             return Response(
-                {"detail": "Idempotency-Key no puede superar 255 caracteres."},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-
-        run, _created = _get_or_create_link_check_run(
-            mode,
-            get_acting_user(request),
-            idempotency_key,
-        )
-        if idempotency_key and run.mode != mode:
-            return Response(
-                {"detail": "Idempotency-Key ya fue usado para otra operación."},
+                {
+                    "detail": (
+                        "La URL pública de la plataforma no está verificada como "
+                        "disponible. Verifícala primero."
+                    ),
+                    "code": "platform_link_not_available",
+                },
                 status=status.HTTP_409_CONFLICT,
             )
+        return enqueue_link_check(
+            request, mode=models.LinkCheckRun.Mode.PLATFORM,
+            priority=link_queue.PRIORITY_BULK, platform=platform,
+        )
 
-        try:
-            run = _dispatch_link_check_run(run.pk)
-        except OperationalError:
-            logger.exception("No se pudo encolar ronda de enlaces: run=%s", run.pk)
-            return Response(
-                {"detail": "No se pudo confirmar el envío al broker.", "run_id": run.pk},
-                status=status.HTTP_503_SERVICE_UNAVAILABLE,
-            )
-        return Response(
-            {
-                "run_id": run.pk,
-                "task_id": run.dispatch_task_id,
-                "mode": mode,
-            },
-            status=status.HTTP_202_ACCEPTED,
+    def _global_priority(self, request):
+        return (
+            link_queue.PRIORITY_AUTOMATIC if requested_by_scheduler(request)
+            else link_queue.PRIORITY_BULK
         )
 
     @extend_schema(
         summary="Encolar verificación total de enlaces vigentes",
         description=(
-            "Asíncrono: Celery Beat/apps.scheduler cada 4 horas. Admite Bearer mediante "
-            "SchedulerTokenAuthentication o sesión administrativa con CSRF; exige "
-            "platforms.platforms.check_link. Reutiliza la ronda activa y admite Idempotency-Key. "
-            "Si una publicación anterior falló, reintenta el despacho de esa misma ronda "
-            "bajo bloqueo. Una respuesta 202 incluye siempre un task_id no vacío. "
-            "No espera comprobaciones HTTP ni correo; usa Celery/RabbitMQ existentes."
+            "Asíncrono. Celery Beat la lanza cada 4 horas con prioridad 1; desde el panel "
+            "sale con prioridad 5. Admite Bearer del scheduler o sesión con CSRF; exige "
+            "platforms.platforms.check_link. Reutiliza la ronda activa (y le sube la "
+            "prioridad si se pide con más). Un 202 siempre incluye task_id."
         ),
         request=None,
-        parameters=[OpenApiParameter(
-            name="Idempotency-Key", type=OpenApiTypes.STR,
-            location=OpenApiParameter.HEADER,
-            description="Opcional, hasta 255 caracteres. Reutilizar al reintentar la misma operación.",
-        )],
-        responses={202: serializers.LinkCheckTriggerResponseSerializer, 400: None, 401: None, 403: None, 409: None, 503: None},
+        parameters=[IDEMPOTENCY_PARAMETER],
+        responses=ENQUEUE_RESPONSES,
         tags=["Plataformas - Verificación de enlaces"],
     )
     @action(
@@ -851,25 +806,20 @@ class PlatformViewSet(ResourceImageMixin, AuditableViewSet):
         ],
     )
     def check_all_links_async(self, request):
-        return self._enqueue_link_run(request, "all")
+        return enqueue_link_check(
+            request, mode=models.LinkCheckRun.Mode.ALL, priority=self._global_priority(request),
+        )
 
     @extend_schema(
         summary="Encolar reintentos de enlaces con 1–4 fallos consecutivos",
         description=(
-            "Asíncrono: Celery Beat/apps.scheduler cada 15 minutos. Admite Bearer del "
-            "scheduler o sesión administrativa con CSRF; exige platforms.platforms.check_link. "
-            "Solo URLs vigentes comprobadas, no disponibles y con 1–4 fallos consecutivos. "
-            "El contador es compartido con verificaciones manuales. Desde el quinto fallo "
-            "solo participa en la ronda total. Reutiliza rondas e Idempotency-Key y permite "
-            "republicar una ronda sin despacho confirmado. Un 202 siempre incluye task_id."
+            "Asíncrono. Celery Beat la lanza cada 15 minutos con prioridad 1; desde el "
+            "panel sale con prioridad 5. Solo URLs vigentes no disponibles con 1–4 "
+            "fallos; desde el quinto fallo pasan a la ronda total y a check-confirmed-links."
         ),
         request=None,
-        parameters=[OpenApiParameter(
-            name="Idempotency-Key", type=OpenApiTypes.STR,
-            location=OpenApiParameter.HEADER,
-            description="Opcional, hasta 255 caracteres. Reutilizar al reintentar la misma operación.",
-        )],
-        responses={202: serializers.LinkCheckTriggerResponseSerializer, 400: None, 401: None, 403: None, 409: None, 503: None},
+        parameters=[IDEMPOTENCY_PARAMETER],
+        responses=ENQUEUE_RESPONSES,
         tags=["Plataformas - Verificación de enlaces"],
     )
     @action(
@@ -881,7 +831,31 @@ class PlatformViewSet(ResourceImageMixin, AuditableViewSet):
         ],
     )
     def check_failed_links(self, request):
-        return self._enqueue_link_run(request, "failed")
+        return enqueue_link_check(
+            request, mode=models.LinkCheckRun.Mode.FAILED, priority=self._global_priority(request),
+        )
+
+    @extend_schema(
+        summary="Reverificar las caídas confirmadas",
+        description=(
+            "Encola solo las URLs vigentes con caída confirmada (5 o más fallos "
+            "consecutivos) con prioridad 5. Sirve para comprobar si se recuperaron sin "
+            "esperar la ronda de 4 horas. Asíncrono: responde 202."
+        ),
+        request=None,
+        parameters=[IDEMPOTENCY_PARAMETER],
+        responses=ENQUEUE_RESPONSES,
+        tags=["Plataformas - Verificación de enlaces"],
+    )
+    @action(
+        detail=False, methods=["post"], url_path="check-confirmed-links",
+        permission_classes=[LinkVerificationPermission],
+    )
+    def check_confirmed_links(self, request):
+        return enqueue_link_check(
+            request, mode=models.LinkCheckRun.Mode.CONFIRMED,
+            priority=link_queue.PRIORITY_BULK,
+        )
 
     @extend_schema(
         summary="Restaurar plataforma eliminada",

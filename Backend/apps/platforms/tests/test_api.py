@@ -21,6 +21,7 @@ from apps.catalog.models import (
     MaterialType,
 )
 from apps.platforms import models, services
+from apps.platforms.testing import accept_link_check_requests, run_link_check_round
 from apps.journal.models import Journal, SharedJournalPlatform
 
 
@@ -664,12 +665,15 @@ class PlatformAPITests(APITestCase):
             status=models.Platform.Status.PUBLICADO,
             created_by=self.system,
         )
-        response = self.client.post(
-            f"/api/platforms/{platform.pk}/check-link/",
-            {"url": "https://www.example.org"},
-            format="json",
-        )
-        checked = self._get_data(response)
+        with accept_link_check_requests():
+            response = self.client.post(
+                f"/api/platforms/{platform.pk}/check-link/",
+                {"url": "https://www.example.org"},
+                format="json",
+            )
+        self.assertEqual(response.status_code, 202)
+        run_link_check_round(self._get_data(response)["run_id"])
+        checked = services.latest_platform_link_log(platform)
         history_response = self.client.get(
             f"/api/platforms/link-check-logs/?platform={platform.pk}"
             "&journal_platform__isnull=true"
@@ -680,12 +684,12 @@ class PlatformAPITests(APITestCase):
         )
         link_status = self._get_data(public_response)["link_status"]
 
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(history["id"], checked["id"])
+        self.assertEqual(history["id"], checked.pk)
         self.assertEqual(history["http_status_code"], 200)
         self.assertTrue(history["is_active"])
         self.assertEqual(history["fail_count"], 0)
-        self.assertEqual(history["last_check"], checked["last_check"])
+        self.assertIsNotNone(checked.last_check)
+        self.assertIsNotNone(history["last_check"])
         self.assertEqual(link_status["is_active"], history["is_active"])
         self.assertEqual(link_status["last_check"], history["last_check"])
         self.assertEqual(history["verification_status"], "available")

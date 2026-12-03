@@ -368,13 +368,18 @@ class PlatformServicesTests(TestCase):
 
         public_url = "https://www.plataforma-test.org"
 
+        def check_platform_link(url):
+            # Lo que encadena check-link: registrar la URL y verificarla (worker).
+            current = services.prepare_platform_link_check(
+                platform=platform, user=self.system, url=url,
+            )
+            return services.check_link_context(
+                platform=platform, user=self.system, expected_log_id=current.pk,
+            )
+
         mock_check.return_value = (500, False)
 
-        log1 = services.check_platform_link(
-            platform=platform,
-            user=self.system,
-            url=public_url,
-        )
+        log1 = check_platform_link(public_url)
 
         self.assertEqual(
             log1.fail_count,
@@ -390,11 +395,7 @@ class PlatformServicesTests(TestCase):
             public_url,
         )
 
-        log2 = services.check_platform_link(
-            platform=platform,
-            user=self.system,
-            url=public_url,
-        )
+        log2 = check_platform_link(public_url)
 
         self.assertEqual(
             log2.fail_count,
@@ -403,11 +404,7 @@ class PlatformServicesTests(TestCase):
 
         mock_check.return_value = (200, True)
 
-        log3 = services.check_platform_link(
-            platform=platform,
-            user=self.system,
-            url=public_url,
-        )
+        log3 = check_platform_link(public_url)
 
         self.assertEqual(
             log3.fail_count,
