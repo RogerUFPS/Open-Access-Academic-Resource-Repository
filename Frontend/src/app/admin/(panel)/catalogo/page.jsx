@@ -7,6 +7,7 @@ import CatalogManager from "@/features/admin/catalogs/CatalogManager";
 import { CATALOG_RESOURCES } from "@/features/admin/catalogs/catalogAdminService";
 import { catalogResourcePermissions, viewableCatalogResources } from "@/features/admin/catalogs/catalogPermissions";
 import { extractApiErrorText } from "@/shared/services/apiClient";
+import HelpTip from "@/shared/components/HelpTip";
 
 function permissionError(error) {
   if (error?.name === "TypeError") {
@@ -59,7 +60,7 @@ export default function CatalogsPage() {
       <main className="w-full">
         <header>
           <div>
-            <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Catálogos</h1>
+            <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Catálogos <HelpTip text="Listas de opciones que se usan al clasificar plataformas y revistas." className="align-middle" /></h1>
             <p className="mt-1 text-sm text-slate-600">Gestiona las instituciones, idiomas y países del repositorio.</p>
           </div>
         </header>

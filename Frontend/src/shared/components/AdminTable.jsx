@@ -1,3 +1,5 @@
+import HelpTip from "@/shared/components/HelpTip";
+
 // Figma: Admin Table / RABD (259:446), Harvest Runs y Link Alerts.
 export default function AdminTable({ caption, columns, rows, variant = "runs", rowClassName, renderRow }) {
   return (
@@ -7,7 +9,7 @@ export default function AdminTable({ caption, columns, rows, variant = "runs", r
         <colgroup>
           {columns.map((column) => <col key={column.key} style={{ width: column.width }} />)}
         </colgroup>
-        <thead><tr>{columns.map((column) => <th scope="col" key={column.key} className="h-11 bg-[#EEF0F3] px-3 py-[11px] text-left align-middle text-xs leading-[18px] font-normal tracking-[0.1px] text-[#68707C]">{column.label}</th>)}</tr></thead>
+        <thead><tr>{columns.map((column) => <th scope="col" key={column.key} className="h-11 bg-[#EEF0F3] px-3 py-[11px] text-left align-middle text-xs leading-[18px] font-normal tracking-[0.1px] text-[#68707C]">{column.label}{column.help && <HelpTip text={column.help} className="ml-1.5" />}</th>)}</tr></thead>
         <tbody>
           {rows.map((row, index) => renderRow ? renderRow(row, index) : (
             <tr key={row.id} className={rowClassName?.(row) || "even:bg-[#EEF0F3]"}>

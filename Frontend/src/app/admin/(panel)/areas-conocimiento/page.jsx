@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { apiClient } from "@/shared/services/apiClient";
+import HelpTip from "@/shared/components/HelpTip";
 
 /* ───────────── Cliente del API (todas las rutas terminan en "/") ───────────── */
 const CATALOG = "/api/catalog";
@@ -213,12 +214,12 @@ function ItemDialog({ kind, item, areas, onClose, onDone }) {
       <form onSubmit={submit} noValidate className="flex min-h-0 flex-1 flex-col">
         <div className="flex-1 space-y-5 overflow-y-auto px-6 py-5">
           <label className="block text-sm font-medium">
-            Nombre
+            Nombre <HelpTip text={isProgram ? "Nombre del programa académico de la universidad." : "Nombre del área según la clasificación OCDE."} className="ml-1" />
             <input value={name} onChange={(e) => setName(e.target.value)} disabled={busy} className={`${control} mt-2`} />
           </label>
           {isProgram && (
             <fieldset disabled={busy}>
-              <legend className="text-sm font-medium">Áreas de conocimiento</legend>
+              <legend className="text-sm font-medium">Áreas de conocimiento <HelpTip text="Áreas a las que pertenece el programa. Se usan para clasificar revistas." className="ml-1" /></legend>
               <div className="mt-2 max-h-48 space-y-1 overflow-y-auto rounded-md border border-slate-200 p-2">
                 {areas.map((a) => (
                   <label key={a.id} className="flex items-center gap-2 rounded px-2 py-1.5 text-sm hover:bg-slate-50">
@@ -265,7 +266,7 @@ function DeleteDialog({ kind, item, onClose, onDone }) {
       <form onSubmit={submit} noValidate>
         <div className="px-6 py-5">
           <label className="block text-sm font-medium">
-            Explicación
+            Explicación <HelpTip text="Motivo de la eliminación. Queda registrado en la bitácora." className="ml-1" />
             <textarea
               value={reason}
               onChange={(e) => setReason(e.target.value)}
@@ -326,7 +327,7 @@ function LinksDrawer({ areas, programs, onClose, onDone }) {
           {draft.map((a) => (
             <fieldset key={a.id} disabled={busy} className="space-y-1.5">
               <legend className="mb-1.5 text-sm font-semibold">{label(a.name)}</legend>
-              <label htmlFor={`prog-${a.id}`} className="text-sm text-slate-700">Programas vinculados</label>
+              <label htmlFor={`prog-${a.id}`} className="text-sm text-slate-700">Programas vinculados</label> <HelpTip text="Escribe un programa y pulsa Enter. Si no existe, se crea." />
               <TagInput
                 id={`prog-${a.id}`}
                 value={a.programas}
@@ -472,7 +473,7 @@ export default function Page() {
       <main className="w-full">
         <header className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Clasificación y programas académicos</h1>
+            <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Clasificación y programas académicos <HelpTip text="Áreas OCDE y programas de la universidad. Las áreas de cada revista se derivan de sus programas." className="align-middle" /></h1>
             <p className="mt-2 text-sm text-slate-600">
               Esquema adoptado: OCDE Fields of Science and Technology (FOS), versión 2020.
             </p>
@@ -489,6 +490,7 @@ export default function Page() {
                 Editar correspondencias
               </button>
             )}
+            {tab === "areas" && <HelpTip text="Vincula varios programas a cada área en un solo paso." className="self-center -ml-2" />}
             <button
               type="button"
               disabled={Boolean(!ready)}
@@ -498,6 +500,7 @@ export default function Page() {
             >
               {text.create}
             </button>
+            <HelpTip text={tab === "areas" ? "Crea una nueva área de conocimiento." : "Crea un nuevo programa y elige sus áreas."} className="self-center -ml-2" />
           </div>
         </header>
 
@@ -515,7 +518,7 @@ export default function Page() {
             ["Áreas sin programas", sinProgramas],
           ].map(([name, value], i) => (
             <div key={name} className="px-5 py-4">
-              <dt className="text-sm text-slate-600">{name}</dt>
+              <dt className="text-sm text-slate-600">{name}{name === "Áreas sin programas" && <HelpTip text="Áreas que aún no tienen ningún programa vinculado." className="ml-1" />}</dt>
               <dd className={`mt-1 text-2xl font-semibold tabular-nums ${i === 2 && ready && value ? "text-amber-700" : ""}`}>
                 {ready ? value : "—"}
               </dd>
@@ -566,6 +569,7 @@ export default function Page() {
           >
             Ver eliminados ({archivedCount})
           </button>
+          <HelpTip text="Muestra registros desactivados que puedes restaurar." />
           {!showArchived && (
             <button
               type="button"
@@ -608,7 +612,7 @@ export default function Page() {
                   </button>
                 </th>
                 <th scope="col" className="px-5 py-3.5">{showArchived ? "Motivo de eliminación" : text.rel}</th>
-                <th scope="col" className="px-5 py-3.5 text-right">Acciones</th>
+                <th scope="col" className="px-5 py-3.5 text-right">Acciones <HelpTip text={showArchived ? "Restaura el registro." : "Editar cambia nombre y vínculos. Eliminar lo borra o desactiva si tiene relaciones."} className="ml-1" /></th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
