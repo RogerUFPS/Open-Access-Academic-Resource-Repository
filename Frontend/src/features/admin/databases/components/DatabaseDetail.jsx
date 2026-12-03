@@ -36,6 +36,7 @@ import {
   GraduationCap,
   Lock,
 } from "lucide-react";
+import HelpTip from "@/shared/components/HelpTip";
 
 export default function DatabaseDetail({ platformId }) {
   const router = useRouter();
@@ -497,9 +498,10 @@ export default function DatabaseDetail({ platformId }) {
               <Edit3 className="w-3.5 h-3.5 text-gray-600" />
               Editar
             </Button>
-          </Link>
+          </Link><HelpTip text={"Modifica los datos. Si está publicada, vuelve a borrador al guardar."} className="-ml-1" />
 
           {currentStatus === "BORRADOR" && (
+            <>
             <div className="relative group">
               <Button
                 onClick={handlePublish}
@@ -519,26 +521,28 @@ export default function DatabaseDetail({ platformId }) {
                 </span>
               )}
             </div>
+              <HelpTip text={"Hace visible la plataforma en el portal. Requiere cumplir todos los requisitos."} className="-ml-1" />
+            </>
           )}
 
           {currentStatus === "PUBLICADO" && (
-            <Button
+            <><Button
               onClick={handleMarkObsolete}
               className="rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-medium gap-1.5 cursor-pointer"
             >
               <Clock className="w-3.5 h-3.5" />
               Marcar Obsoleto
-            </Button>
+            </Button><HelpTip text={"Retira la plataforma del portal sin eliminarla."} className="-ml-1" /></>
           )}
 
           {currentStatus === "OBSOLETO" && (
-            <Button
+            <><Button
               onClick={handleReactivate}
               className="rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium gap-1.5 cursor-pointer"
             >
               <ShieldCheck className="w-3.5 h-3.5" />
               Reactivar a Borrador
-            </Button>
+            </Button><HelpTip text={"Devuelve la plataforma a borrador para editarla y publicarla de nuevo."} className="-ml-1" /></>
           )}
 
           <Button
@@ -547,7 +551,7 @@ export default function DatabaseDetail({ platformId }) {
           >
             <Trash2 className="w-3.5 h-3.5" />
             Eliminar
-          </Button>
+          </Button><HelpTip text={"Envía la plataforma a eliminadas. Se puede restaurar después."} className="-ml-1" />
         </div>
       </div>
 
@@ -569,7 +573,7 @@ export default function DatabaseDetail({ platformId }) {
                 {/* URL Pública de Acceso con flujo visual de verificación */}
                 <div className="sm:col-span-2">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs uppercase tracking-wide text-gray-500 font-semibold block">URL Pública de Acceso</span>
+                    <span className="text-xs uppercase tracking-wide text-gray-500 font-semibold block">URL Pública de Acceso <HelpTip text="Dirección web por la que los usuarios acceden a la plataforma." className="ml-1" /></span>
                     <span className="text-xs text-gray-500">Estado: {renderVerificationBadge(verificationStatus)}</span>
                   </div>
                   {currentLinkReason && (
@@ -594,7 +598,7 @@ export default function DatabaseDetail({ platformId }) {
                     </div>
                     <div className="flex flex-wrap justify-end gap-2 shrink-0">
                     {platform.public_url && canCheck && (
-                      <Button
+                      <><Button
                         size="sm"
                         disabled={isRechecking}
                         onClick={handleCheckLink}
@@ -602,7 +606,7 @@ export default function DatabaseDetail({ platformId }) {
                       >
                         <RefreshCw className={`w-3.5 h-3.5 ${isRechecking ? "animate-spin" : ""}`} />
                         <span>{isRechecking ? "Verificando..." : "Verificar URL"}</span>
-                      </Button>
+                      </Button><HelpTip text={"Comprueba ahora si la URL pública responde."} className="self-center" /></>
                     )}
                     {canCheck && (
                       <Button
@@ -646,7 +650,7 @@ export default function DatabaseDetail({ platformId }) {
 
                 {/* Requiere Registro */}
                 <div>
-                  <span className="text-xs uppercase tracking-wide text-gray-500 font-semibold block">Requiere Registro</span>
+                  <span className="text-xs uppercase tracking-wide text-gray-500 font-semibold block">Requiere Registro <HelpTip text="Indica si el usuario debe crear una cuenta para consultar el contenido." className="ml-1" /></span>
                   <div className="mt-1.5 p-2.5 bg-slate-50 border border-slate-100 rounded-lg flex items-center">
                     <span className={`inline-block px-2.5 py-1 rounded-md text-xs font-semibold ${platform.requires_registration ? "bg-amber-50 text-amber-800 border border-amber-200/60" : "bg-emerald-50 text-emerald-800 border border-emerald-200/60"}`}>
                       {platform.requires_registration ? "Sí (Registro obligatorio)" : "No (Acceso libre)"}
@@ -656,7 +660,7 @@ export default function DatabaseDetail({ platformId }) {
 
                 {/* Acceso a Texto Completo */}
                 <div>
-                  <span className="text-xs uppercase tracking-wide text-gray-500 font-semibold block">Acceso a Texto Completo</span>
+                  <span className="text-xs uppercase tracking-wide text-gray-500 font-semibold block">Acceso a Texto Completo <HelpTip text="Indica si ofrece el documento completo o solo resúmenes." className="ml-1" /></span>
                   <div className="mt-1.5 p-2.5 bg-slate-50 border border-slate-100 rounded-lg flex items-center">
                     <span className={`inline-block px-2.5 py-1 rounded-md text-xs font-semibold ${platform.has_access_text ? "bg-blue-50 text-blue-700 border border-blue-200/60" : "bg-gray-100 text-gray-700 border border-gray-200"}`}>
                       {platform.has_access_text ? "Sí disponible" : "Únicamente resúmenes / citas"}
@@ -666,7 +670,7 @@ export default function DatabaseDetail({ platformId }) {
 
                 {/* Sintaxis Válida */}
                 <div>
-                  <span className="text-xs uppercase tracking-wide text-gray-500 font-semibold block">Sintaxis Válida</span>
+                  <span className="text-xs uppercase tracking-wide text-gray-500 font-semibold block">Sintaxis Válida <HelpTip text="Formato que usa el portal para armar búsquedas en esta plataforma." className="ml-1" /></span>
                   <div className="mt-1.5 p-2.5 bg-slate-50 border border-slate-100 rounded-lg">
                     <span className="text-sm font-semibold text-slate-900">
                       {platform.valid_sintaxis
@@ -707,6 +711,7 @@ export default function DatabaseDetail({ platformId }) {
               <CardTitle className="text-base font-bold text-gray-900 flex items-center gap-2">
                 <ExternalLink className="w-4 h-4 text-amber-600" />
                 Configuración de Cosecha
+                <HelpTip text="Datos para importar revistas automáticamente desde la API de la plataforma." />
               </CardTitle>
             </CardHeader>
             <CardContent className="pt-1 space-y-4">
@@ -721,7 +726,7 @@ export default function DatabaseDetail({ platformId }) {
               </div>
 
               <div>
-                <span className="text-xs uppercase tracking-wide text-gray-500 font-semibold block">URL Base de API de cosecha</span>
+                <span className="text-xs uppercase tracking-wide text-gray-500 font-semibold block">URL Base de API de cosecha <HelpTip text="Dirección de la API desde la que se importan las revistas." className="ml-1" /></span>
                 <div className="mt-1.5 p-2.5 bg-slate-50 border border-slate-100 rounded-lg">
                   {platform.base_api_url ? (
                     <a
@@ -748,6 +753,7 @@ export default function DatabaseDetail({ platformId }) {
               <CardTitle className="text-base font-bold text-gray-900 flex items-center gap-2">
                 <History className="w-4 h-4 text-blue-600" />
                 Historial de Verificaciones de Enlace
+                <HelpTip text="Resultados de las últimas comprobaciones de la URL pública." />
               </CardTitle>
               <CardDescription className="text-xs text-gray-500">
                 URL general de la plataforma (vigente e historial)
@@ -823,7 +829,7 @@ export default function DatabaseDetail({ platformId }) {
             </CardHeader>
             <CardContent className="pt-6 space-y-4">
               <div>
-                <span className="text-xs uppercase tracking-wide text-gray-500 font-semibold block">Programas académicos</span>
+                <span className="text-xs uppercase tracking-wide text-gray-500 font-semibold block">Programas académicos <HelpTip text="Programas de la universidad relacionados con la plataforma." className="ml-1" /></span>
                 <div className="mt-1.5 p-2.5 bg-slate-50 border border-slate-100 rounded-lg">
                   {Array.isArray(platform.academic_programs) && platform.academic_programs.length > 0 ? (
                     <ul className="flex flex-wrap gap-1.5">
@@ -850,7 +856,7 @@ export default function DatabaseDetail({ platformId }) {
               </div>
 
               <div>
-                <span className="text-xs uppercase tracking-wide text-gray-500 font-semibold block">Áreas del conocimiento (automáticas)</span>
+                <span className="text-xs uppercase tracking-wide text-gray-500 font-semibold block">Áreas del conocimiento (automáticas) <HelpTip text="Se calculan a partir de los programas académicos." className="ml-1" /></span>
                 <div className="mt-1.5 p-2.5 bg-slate-50 border border-slate-100 rounded-lg">
                   {Array.isArray(platform.knowledge_areas) && platform.knowledge_areas.length > 0 ? (
                     <ul className="flex flex-wrap gap-1.5">
@@ -967,12 +973,13 @@ export default function DatabaseDetail({ platformId }) {
               <CardTitle className="text-base font-bold text-gray-900 flex items-center gap-2">
                 <UserCheck className="w-4 h-4 text-purple-600" />
                 Auditoría y Trazabilidad
+                <HelpTip text="Quién creó, publicó y modificó por última vez el registro." />
               </CardTitle>
             </CardHeader>
             <CardContent className="pt-6 space-y-3">
               {platform.validated_by != null && (
                 <div>
-                  <span className="text-xs uppercase tracking-wide text-gray-500 font-semibold block">Validado por</span>
+                  <span className="text-xs uppercase tracking-wide text-gray-500 font-semibold block">Validado por <HelpTip text="Usuario que publicó la plataforma." className="ml-1" /></span>
                   <div className="mt-1 p-2 bg-slate-50 border border-slate-100 rounded-lg">
                     <span className="font-semibold text-slate-900 text-xs block">{resolveUserName(platform.validated_by)}</span>
                     {platform.validated_at && <span className="text-[10px] text-gray-400 block">{formatDate(platform.validated_at)}</span>}
@@ -981,7 +988,7 @@ export default function DatabaseDetail({ platformId }) {
               )}
 
               <div>
-                <span className="text-xs uppercase tracking-wide text-gray-500 font-semibold block">Creado por</span>
+                <span className="text-xs uppercase tracking-wide text-gray-500 font-semibold block">Creado por <HelpTip text="Usuario que registró la plataforma." className="ml-1" /></span>
                 <div className="mt-1 p-2 bg-slate-50 border border-slate-100 rounded-lg">
                   <span className="font-semibold text-slate-900 text-xs block">{resolveUserName(platform.created_by)}</span>
                   <span className="text-[10px] text-gray-400 block">{formatDate(platform.created_at)}</span>

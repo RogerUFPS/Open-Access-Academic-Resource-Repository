@@ -54,15 +54,15 @@ export default function HarvestExecutions({ rows, onRefresh, busy = false, capti
 
   const columns = [
     { key: "platform_name", label: "FUENTE", width: "14%" },
-    { key: "state", label: "ESTADO", width: "14%", render: (row) => {
+    { key: "state", label: "ESTADO", help: "Pendiente, en ejecución, pausada, completada, fallida o cancelada.", width: "14%", render: (row) => {
       const state = STATES[row.state] || { label: row.state, badge: "info" };
       return <Badge state={row.state === "completed" && row.records_failed > 0 ? "warning" : state.badge}>{state.label}</Badge>;
     } },
     { key: "started_at", label: "INICIO", width: "19%", muted: true, render: (row) => formatDate(row.started_at) },
-    { key: "duration", label: "DURACIÓN", width: "12%", muted: true, render: (row) => (
+    { key: "duration", label: "DURACIÓN", help: "Tiempo activo de la ejecución, sin contar pausas.", width: "15%", muted: true, render: (row) => (
       <span className="whitespace-nowrap tabular-nums" title="Horas:minutos:segundos">{row.duration?.split(".")[0] || "—"}</span>
     ) },
-    { key: "result", label: "RESULTADO", width: "25%", render: (row) => {
+    { key: "result", label: "RESULTADO", help: "Revistas añadidas, actualizadas y fallidas.", width: "22%", render: (row) => {
       const errorMessage = formatHarvestError(row.error_message);
       return (
         <div>
@@ -73,7 +73,7 @@ export default function HarvestExecutions({ rows, onRefresh, busy = false, capti
         </div>
       );
     } },
-    { key: "actions", label: "ACCIONES", width: "16%", render: (row) => {
+    { key: "actions", label: "ACCIONES", help: "Pausar o reanudar una ejecución activa, o ver las revistas obtenidas.", width: "16%", render: (row) => {
       if (row.state === "completed") return <Button
         href={`/admin/cosecha?vista=revistas&cosecha=${row.id}`}
         variant="quiet"

@@ -25,6 +25,7 @@ import { buildJournalChecklist, isChecklistComplete } from "@/shared/utils/publi
 import { LinkStatusBadge, ServingBadge } from "@/shared/components/LinkStatusBadge";
 import { canDo, useViewer } from "@/shared/hooks/useViewer";
 import { ArrowLeft, CheckCircle2, ExternalLink, Globe, Plus, RefreshCw, Save, Trash2 } from "lucide-react";
+import HelpTip, { WithHelp } from "@/shared/components/HelpTip";
 
 function extractIds(list) {
   if (!Array.isArray(list)) return [];
@@ -483,10 +484,10 @@ export default function JournalForm({ initialData = null, isEdit = false, publis
       <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_18rem] gap-6 items-start">
         <div className="space-y-6 min-w-0">
           {/* 1. Identificación */}
-          <FormSection id="journal-identification" number={1} title="Identificación">
+          <FormSection id="journal-identification" number={1} title="Identificación" help="Datos básicos que identifican la revista.">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3 items-start">
               <div id={fieldAnchorId("issn")} className={cardClass}>
-                <label htmlFor="issn" className={labelClass}>ISSN *</label>
+                <WithHelp help={"Código internacional de 8 dígitos que identifica la revista (formato 1234-5678)."}><label htmlFor="issn" className={labelClass}>ISSN *</label></WithHelp>
                 <Input
                   id="issn"
                   required
@@ -501,7 +502,7 @@ export default function JournalForm({ initialData = null, isEdit = false, publis
               </div>
 
               <div id={fieldAnchorId("title")} className={cardClass}>
-                <label htmlFor="title" className={labelClass}>Título *</label>
+                <WithHelp help={"Nombre oficial de la revista tal como aparecerá en el portal."}><label htmlFor="title" className={labelClass}>Título *</label></WithHelp>
                 <Input
                   id="title"
                   required
@@ -516,7 +517,7 @@ export default function JournalForm({ initialData = null, isEdit = false, publis
               </div>
 
               <div id={fieldAnchorId("editorial")} className={cardClass}>
-                <label htmlFor="editorial" className={labelClass}>Editorial</label>
+                <WithHelp help={"Entidad que edita la revista. Se gestiona en el Catálogo."}><label htmlFor="editorial" className={labelClass}>Editorial</label></WithHelp>
                 <select
                   id="editorial"
                   value={formData.editorial}
@@ -536,7 +537,7 @@ export default function JournalForm({ initialData = null, isEdit = false, publis
               </div>
 
               <div id={fieldAnchorId("publication_date")} className={cardClass}>
-                <label htmlFor="publication_date" className={labelClass}>Fecha de publicación</label>
+                <WithHelp help={"Fecha de inicio de publicación de la revista."}><label htmlFor="publication_date" className={labelClass}>Fecha de publicación</label></WithHelp>
                 <Input
                   id="publication_date"
                   type="date"
@@ -552,10 +553,10 @@ export default function JournalForm({ initialData = null, isEdit = false, publis
           </FormSection>
 
           {/* 2. Acceso y licencias */}
-          <FormSection id="journal-access" number={2} title="Acceso y licencias">
+          <FormSection id="journal-access" number={2} title="Acceso y licencias" help="Imagen, costos de publicación y licencias de la revista.">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3 items-start">
               <div id={fieldAnchorId("url_image")} className={cardClass}>
-                <span className={labelClass}>Imagen (requerida para publicar)</span>
+                <WithHelp help={"Portada o logo de la revista. Se muestra en el portal público."}><span className={labelClass}>Imagen (requerida para publicar)</span></WithHelp>
                 <ResourceImageUploader
                   value={formData.url_image}
                   alt={`Imagen de ${formData.title || "la revista"}`}
@@ -575,7 +576,7 @@ export default function JournalForm({ initialData = null, isEdit = false, publis
               </div>
 
               <div id={fieldAnchorId("has_apc")} className={cardClass}>
-                <label htmlFor="has_apc" className={labelClass}>¿Tiene APC?</label>
+                <WithHelp help={"Indica si la revista cobra a los autores por publicar (Article Processing Charge)."}><label htmlFor="has_apc" className={labelClass}>¿Tiene APC?</label></WithHelp>
                 <select
                   id="has_apc"
                   value={formData.has_apc ? "true" : "false"}
@@ -592,6 +593,7 @@ export default function JournalForm({ initialData = null, isEdit = false, publis
                 <CatalogCheckboxGrid
                   field="licenses"
                   label="Licencias"
+                  help="Licencias de uso del contenido, p. ej. Creative Commons."
                   items={catalogs.licenses}
                   selected={formData.licenses}
                   onToggle={(id) => toggleInList("licenses", id)}
@@ -602,11 +604,12 @@ export default function JournalForm({ initialData = null, isEdit = false, publis
           </FormSection>
 
           {/* 3. Clasificación del catálogo */}
-          <FormSection id="journal-catalog" number={3} title="Clasificación del catálogo">
+          <FormSection id="journal-catalog" number={3} title="Clasificación del catálogo" help="Datos usados como filtros en la búsqueda del portal.">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <CatalogCheckboxGrid
                 field="languages"
                 label="Idiomas"
+                help="Idiomas en los que publica la revista."
                 items={catalogs.languages}
                 selected={formData.languages}
                 onToggle={(id) => toggleInList("languages", id)}
@@ -620,6 +623,7 @@ export default function JournalForm({ initialData = null, isEdit = false, publis
               <CatalogCheckboxGrid
                 field="countries"
                 label="País"
+                help="País de origen de la revista."
                 items={catalogs.countries}
                 selected={formData.countries}
                 onToggle={(id) => toggleInList("countries", id)}
@@ -634,6 +638,7 @@ export default function JournalForm({ initialData = null, isEdit = false, publis
                 <CatalogCheckboxGrid
                   field="material_types"
                   label="Tipo de material"
+                  help="Tipos de recursos que publica: artículos, reseñas, etc."
                   items={catalogs.materialTypes}
                   selected={formData.material_types}
                   onToggle={(id) => toggleInList("material_types", id)}
@@ -648,6 +653,7 @@ export default function JournalForm({ initialData = null, isEdit = false, publis
             id="journal-academic"
             number={4}
             title="Clasificación académica"
+            help="Programas de la universidad a los que sirve la revista."
             description="Selecciona solo programas académicos. Las áreas del conocimiento las calcula el backend."
           >
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -676,11 +682,12 @@ export default function JournalForm({ initialData = null, isEdit = false, publis
             id="journal-platforms"
             number={5}
             title="Plataformas"
+            help="Plataformas donde está alojada la revista y su URL en cada una."
             description="Cada plataforma nueva requiere la URL de la revista. Para publicar, al menos una plataforma publicada debe tener disponibles su URL pública y la URL de la revista; los enlaces se verifican al publicar."
             aside={
               <div className="flex flex-wrap gap-2">
                 {recordId && canCheckLinks && (
-                  <Button
+                  <><Button
                     type="button"
                     variant="outline"
                     onClick={handleVerifyLinks}
@@ -690,7 +697,7 @@ export default function JournalForm({ initialData = null, isEdit = false, publis
                   >
                     <RefreshCw className={`w-3.5 h-3.5 ${checkingLinks ? "animate-spin" : ""}`} aria-hidden="true" />
                     {checkingLinks ? "Verificando..." : "Verificar enlaces"}
-                  </Button>
+                  </Button><HelpTip text={"Comprueba que las URLs guardadas de cada plataforma respondan."} /></>
                 )}
                 <Button
                   type="button"
@@ -700,7 +707,7 @@ export default function JournalForm({ initialData = null, isEdit = false, publis
                 >
                   <Plus className="w-3.5 h-3.5" aria-hidden="true" />
                   Añadir plataforma
-                </Button>
+                </Button><HelpTip text={"Agrega otra plataforma donde se encuentra la revista."} />
               </div>
             }
           >
@@ -771,9 +778,11 @@ export default function JournalForm({ initialData = null, isEdit = false, publis
 
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div className="space-y-1.5">
+                          <WithHelp help="Plataforma o base de datos donde está alojada la revista.">
                           <label htmlFor={selectId} className="text-xs font-bold text-slate-700 uppercase tracking-wide block">
                             Plataforma
                           </label>
+                          </WithHelp>
                           <select
                             id={selectId}
                             value={row.platform ?? ""}
@@ -810,9 +819,11 @@ export default function JournalForm({ initialData = null, isEdit = false, publis
                         </div>
 
                         <div className="space-y-1.5">
+                          <WithHelp help="Enlace directo a la revista dentro de la plataforma seleccionada.">
                           <label htmlFor={urlId} className="text-xs font-bold text-slate-700 uppercase tracking-wide block">
                             URL de la revista en esta plataforma
                           </label>
+                          </WithHelp>
                           <Input
                             id={urlId}
                             type="url"
@@ -864,12 +875,15 @@ export default function JournalForm({ initialData = null, isEdit = false, publis
                         )}
 
                         <div className="space-y-1.5 md:col-span-2">
+                          <div className="flex items-center gap-1.5">
                           <label
                             htmlFor={`platform-fulltext-${row._key}`}
                             className="text-xs font-bold text-slate-700 uppercase tracking-wide block"
                           >
                             ¿Texto completo?
                           </label>
+                          <HelpTip text="Indica si en esta plataforma se puede leer el artículo completo." />
+                          </div>
                           <select
                             id={`platform-fulltext-${row._key}`}
                             value={row.has_full_text ? "true" : "false"}
@@ -908,7 +922,8 @@ export default function JournalForm({ initialData = null, isEdit = false, publis
         >
           Cancelar
         </Button>
-        <div className="flex flex-col sm:flex-row gap-2">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+          <HelpTip text="Guardar conserva los cambios como borrador. Publicar hace visible la revista en el portal." />
           <Button
             type="submit"
             variant="outline"

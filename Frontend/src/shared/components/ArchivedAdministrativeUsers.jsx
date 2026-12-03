@@ -10,6 +10,7 @@ import { useAccountsApi } from "@/shared/components/AccountsProvider";
 import { hasAccountPermission } from "@/shared/services/apiClient";
 import { getUserDisplayName } from "@/shared/services/userService";
 import { queryKeys } from "@/shared/query/queryKeys";
+import HelpTip from "@/shared/components/HelpTip";
 
 const outlineStyle = "!border-[#7f1218] !text-[#7f1218]";
 
@@ -101,7 +102,7 @@ export default function ArchivedAdministrativeUsers() {
   return (
     <section className="text-[#1F242E]">
       <Link href="/admin/usuarios" className="inline-flex h-[30px] items-center text-sm font-semibold text-[#7f1218] hover:underline">← Volver a usuarios administrativos</Link>
-      <h1 className="mt-3 text-[30px] leading-[48px] font-bold">Cuentas administrativas eliminadas</h1>
+      <h1 className="mt-3 text-[30px] leading-[48px] font-bold">Cuentas administrativas eliminadas <HelpTip text="Cuentas retiradas. Restaurar les devuelve el acceso y sus permisos." className="align-middle" /></h1>
       <p className="mt-[3px] text-[15px] leading-6 text-[#68707C]">Cuentas retiradas del acceso a administración. Al restaurarlas recuperan su acceso y sus permisos.</p>
       <div className="mt-11 flex flex-wrap items-center justify-between gap-4">
         <label className="w-full max-w-[560px]">
@@ -119,7 +120,7 @@ export default function ArchivedAdministrativeUsers() {
             <caption className="sr-only">Usuarios administrativos eliminados</caption>
             <colgroup><col className="w-[40%]" /><col className="w-[18.5%]" /><col className="w-[19%]" /><col className="w-[22.5%]" /></colgroup>
             <thead className="h-12 bg-[#F5F6F9] text-xs text-[#68707C]">
-              <tr>{["NOMBRE", "ELIMINADO EL", "ELIMINADO POR", "ACCIONES"].map((label) => <th key={label} scope="col" className="px-6 font-semibold">{label}</th>)}</tr>
+              <tr>{["NOMBRE", "ELIMINADO EL", "ELIMINADO POR", "ACCIONES"].map((label) => <th key={label} scope="col" className="px-6 font-semibold">{label}{label === "ACCIONES" && <HelpTip text="Restaurar reactiva la cuenta con sus permisos anteriores." className="ml-1" />}</th>)}</tr>
             </thead>
             <tbody>
               {loading && <tr><td colSpan={4} role="status" className="p-10 text-center text-sm text-[#68707C]">Cargando usuarios eliminados…</td></tr>}

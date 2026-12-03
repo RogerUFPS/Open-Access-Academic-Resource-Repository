@@ -5,6 +5,7 @@ import { AlertTriangle } from "lucide-react";
 import { platformService } from "../services/platformService";
 import { SyntaxFieldsEditor } from "./SyntaxFieldsEditor";
 import { extractApiErrorText, normalizeApiFieldErrors } from "@/shared/services/apiClient";
+import HelpTip from "@/shared/components/HelpTip";
 
 const KNOWN_OPERATORS = ["AND", "OR", "NOT", "XOR", "NAND", "NOR"];
 
@@ -192,7 +193,7 @@ export function ValidSintaxisEditor({ mode, item, usageCount, canDelete, onCance
       )}
 
       <label className="block text-sm font-medium">
-        Nombre
+        Nombre <HelpTip text="Nombre para identificar esta sintaxis al asignarla a plataformas." />
         <input
           required
           maxLength={150}
@@ -204,7 +205,7 @@ export function ValidSintaxisEditor({ mode, item, usageCount, canDelete, onCance
       </label>
 
       <fieldset>
-        <legend className="mb-2 text-sm font-semibold">Operadores booleanos</legend>
+        <legend className="mb-2 text-sm font-semibold">Operadores booleanos <HelpTip text="Operadores que acepta el buscador de la plataforma (AND, OR, NOT)." /></legend>
         <div className="flex flex-wrap gap-4">
           {operators.map((operator) => (
             <label key={operator} className="flex items-center gap-2 text-sm">
@@ -219,6 +220,7 @@ export function ValidSintaxisEditor({ mode, item, usageCount, canDelete, onCance
       <label className="flex items-center gap-2 text-sm">
         <input type="checkbox" checked={form.parenthesis} onChange={(event) => setForm({ ...form, parenthesis: event.target.checked })} />
         Admite paréntesis
+        <HelpTip text="Márcalo si el buscador permite agrupar términos con paréntesis." />
       </label>
 
       <SyntaxFieldsEditor template={template} fields={form.fields} onChange={(fields) => setForm({ ...form, fields })} />
@@ -245,11 +247,12 @@ export function ValidSintaxisEditor({ mode, item, usageCount, canDelete, onCance
 
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-3">
         {mode === "edit" && canDelete ? (
-          <button type="button" disabled={saving} onClick={remove} className="rounded-lg text-sm font-semibold text-rose-700">
+          <span className="flex items-center"><button type="button" disabled={saving} onClick={remove} className="rounded-lg text-sm font-semibold text-rose-700">
             Eliminar sintaxis
-          </button>
+          </button><HelpTip text={"Borra la sintaxis. Las plataformas que la usan quedarán sin sintaxis."} className="ml-1.5" /></span>
         ) : <span />}
         <div className="flex gap-2">
+          <HelpTip text={"Guardar crea o actualiza la plantilla. Cancelar descarta los cambios."} className="self-center" />
           <button type="button" disabled={saving} onClick={onCancel} className="rounded-lg border bg-white px-4 py-2 text-sm">
             Cancelar
           </button>

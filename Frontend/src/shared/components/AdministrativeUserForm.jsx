@@ -6,6 +6,7 @@ import FormField from "@/shared/components/FormField";
 import AccountFeedback from "@/shared/components/AccountFeedback";
 import { hasAccountPermission } from "@/shared/services/apiClient";
 import { useAccountsApi } from "@/shared/components/AccountsProvider";
+import HelpTip from "@/shared/components/HelpTip";
 
 const outline = "!h-[42px] !border-[#7f1218] !text-[#7f1218]";
 const primary = "!h-[42px] !border-[#7f1218] !bg-[#7f1218] hover:!bg-[#6a0f14]";
@@ -98,23 +99,24 @@ export default function AdministrativeUserForm({ userId }) {
         <fieldset disabled={loading || busy || !canSubmit}>
           <legend className="mb-2 text-base font-semibold">Datos personales</legend>
           <div className="grid gap-3 md:grid-cols-3">
-            <FormField compact id="user-code" label="Código institucional" name="collegue_code" placeholder="Ej. 10584" value={form.collegue_code} onChange={update} />
-            <FormField compact id="user-name" label="Nombre completo" name="full_name" autoComplete="name" placeholder="Nombres y apellidos" value={form.full_name} onChange={update} />
-            <FormField compact id="user-email" label={editing ? "Correo institucional" : "Correo institucional *"} name="email" type="email" autoComplete="email" required={!editing} disabled={editing} placeholder="usuario@ufps.edu.co" value={form.email} onChange={update} />
+            <FormField compact id="user-code" label="Código institucional" help="Código del funcionario en la universidad." name="collegue_code" placeholder="Ej. 10584" value={form.collegue_code} onChange={update} />
+            <FormField compact id="user-name" label="Nombre completo" help="Nombres y apellidos del usuario." name="full_name" autoComplete="name" placeholder="Nombres y apellidos" value={form.full_name} onChange={update} />
+            <FormField compact id="user-email" label={editing ? "Correo institucional" : "Correo institucional *"} help={editing ? "El correo no se puede cambiar." : "Se enviará aquí una contraseña provisional."} name="email" type="email" autoComplete="email" required={!editing} disabled={editing} placeholder="usuario@ufps.edu.co" value={form.email} onChange={update} />
           </div>
         </fieldset>
         {editing && <fieldset disabled={loading || busy || !canSubmit}>
           <legend className="mb-2 text-base font-semibold">Acceso</legend>
           <div className="grid gap-3 md:grid-cols-3">
-            <FormField compact id="user-status" label="Estado" name="is_active" value={form.is_active} onChange={update} options={[{ value: "true", label: "Activo" }, { value: "false", label: "Inactivo" }]} />
+            <FormField compact id="user-status" label="Estado" help="Inactivo impide que el usuario inicie sesión." name="is_active" value={form.is_active} onChange={update} options={[{ value: "true", label: "Activo" }, { value: "false", label: "Inactivo" }]} />
           </div>
         </fieldset>}
         {editing && originalUser && hasAccountPermission(viewer, "manage_permissions") && <div>
-          <h2 className="text-base font-semibold">Permisos individuales</h2>
+          <h2 className="text-base font-semibold">Permisos individuales <HelpTip text="Define qué secciones puede ver o modificar este usuario." className="ml-1" /></h2>
           <p className="mt-2 text-xs text-[#6B758A]">Los permisos se configuran por usuario. Los cambios de datos y accesos quedarán registrados en la bitácora.</p>
           <Button variant="outline" className={`${outline} mt-4`} href={`/admin/usuarios?vista=permisos&usuario=${encodeURIComponent(userId)}`}>Configurar permisos</Button>
         </div>}
-        <div className="flex flex-wrap justify-end gap-3 pt-2">
+        <div className="flex flex-wrap items-center justify-end gap-3 pt-2">
+          <HelpTip text={editing ? "Guarda los cambios del usuario." : "Crea la cuenta sin permisos y envía la contraseña provisional por correo."} />
           <Button href="/admin/usuarios" variant="outline" className={outline}>Cancelar</Button>
           <Button type="submit" className={`${primary} min-w-40`} disabled={loading || busy || !canSubmit}>{busy ? editing ? "Guardando cambios…" : "Creando usuario…" : editing ? "Guardar cambios" : "Crear usuario"}</Button>
         </div>

@@ -6,7 +6,7 @@ export const CATALOG_RESOURCES = {
     singular: "institución",
     description: "Administra las instituciones disponibles para las plataformas.",
     endpoint: "/api/catalog/institutions/",
-    fields: [{ name: "name", label: "Nombre" }],
+    fields: [{ name: "name", label: "Nombre", help: "Nombre oficial de la institución." }],
   },
   languages: {
     label: "Idiomas",
@@ -14,8 +14,8 @@ export const CATALOG_RESOURCES = {
     description: "Administra los idiomas disponibles en el repositorio.",
     endpoint: "/api/catalog/languages/",
     fields: [
-      { name: "name", label: "Nombre" },
-      { name: "abbreviation", label: "Abreviatura" },
+      { name: "name", label: "Nombre", help: "Nombre del idioma, p. ej. Español." },
+      { name: "abbreviation", label: "Abreviatura", help: "Código corto del idioma, p. ej. ES o EN." },
     ],
   },
   countries: {
@@ -24,9 +24,9 @@ export const CATALOG_RESOURCES = {
     description: "Administra los países y sus banderas.",
     endpoint: "/api/catalog/countries/",
     fields: [
-      { name: "name", label: "Nombre" },
-      { name: "abbreviation", label: "Abreviatura" },
-      { name: "emoji_flag", label: "Bandera (emoji)" },
+      { name: "name", label: "Nombre", help: "Nombre del país." },
+      { name: "abbreviation", label: "Abreviatura", help: "Código ISO del país, p. ej. CO. Se sugiere al elegir la bandera." },
+      { name: "emoji_flag", label: "Bandera (emoji)", help: "Bandera que se muestra junto al país en el portal." },
     ],
   },
 };

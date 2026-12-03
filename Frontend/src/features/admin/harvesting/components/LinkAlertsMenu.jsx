@@ -10,6 +10,7 @@ import {
   httpStatusLabel,
   resolveLinkResources,
 } from "@/features/admin/harvesting/linkMonitoring";
+import HelpTip from "@/shared/components/HelpTip";
 
 const PREVIEW_SIZE = 5;
 
@@ -53,7 +54,8 @@ export default function LinkAlertsMenu({ open, onClose }) {
     if (!open) return undefined;
     panelRef.current?.focus();
     const onKey = (event) => {
-      if (event.key === "Escape") onClose();
+      // Si un popover (p. ej. un HelpTip) ya consumió el Escape, no cerrar el panel.
+      if (event.key === "Escape" && !event.defaultPrevented) onClose();
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
@@ -77,6 +79,7 @@ export default function LinkAlertsMenu({ open, onClose }) {
           <h2 id="link-alerts-menu-title" className="flex items-center gap-2 text-base font-bold text-gray-900">
             <Bell className="h-4 w-4 text-[#7f1218]" aria-hidden="true" />
             Alertas de enlaces
+            <HelpTip text="Enlaces con caída confirmada: fallaron 5 o más verificaciones seguidas." side="bottom" />
           </h2>
           <button type="button" onClick={onClose} aria-label="Cerrar alertas" className="rounded-lg p-1.5 text-gray-500 hover:bg-gray-100">
             <X className="h-4 w-4" />

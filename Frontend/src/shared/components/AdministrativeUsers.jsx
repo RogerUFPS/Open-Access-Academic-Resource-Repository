@@ -10,6 +10,7 @@ import { hasAccountPermission } from "@/shared/services/apiClient";
 import { useAccountsApi } from "@/shared/components/AccountsProvider";
 import { clampPage, sanitizePageValue } from "@/shared/utils/pagination";
 import { queryKeys } from "@/shared/query/queryKeys";
+import HelpTip from "@/shared/components/HelpTip";
 
 const PAGE_SIZE = 10;
 const buttonStyle = "!border-[#7f1218] !text-[#7f1218]";
@@ -107,18 +108,19 @@ export default function AdministrativeUsers() {
     <section className="space-y-3.5 text-[#1F242E]">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-[30px] leading-[41px] font-bold">Usuarios administrativos</h1>
+          <h1 className="text-[30px] leading-[41px] font-bold">Usuarios administrativos <HelpTip text="Cuentas del personal que administra el directorio y sus permisos." className="align-middle" /></h1>
           <p className="mt-3 text-[15px] text-[#6B758A]">Consulta el personal administrativo autorizado para gestionar y curar el directorio.</p>
         </div>
-        <div className="flex flex-wrap gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+        <HelpTip text="Superadministración: cuenta principal. Presets: plantillas de permisos. Crear usuario: invita a un nuevo administrativo." />
         {viewer?.is_superadmin && <Button variant="outline" className={buttonStyle} href="/admin/usuarios?vista=superadmin">Superadministración</Button>}
         {(viewer?.is_superadmin || viewer?.effective_permissions?.accounts?.presets?.view) && <Button variant="outline" className={buttonStyle} href="/admin/usuarios?vista=presets">Presets de permisos</Button>}
         {hasAccountPermission(viewer, "invite") && <Button href="/admin/usuarios?vista=crear" className={`${primaryStyle} !h-[42px] min-w-40`}>Crear usuario</Button>}
         </div>
       </header>
       <div className="grid gap-3 rounded-[10px] bg-white px-3 py-2.5 sm:grid-cols-[1fr_260px]">
-        <FormField compact id="users-search" label="Buscar" type="search" placeholder="Código institucional, nombre o correo" value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} />
-        <FormField compact id="users-status" label="Estado" value={status} onChange={(event) => { setStatus(event.target.value); setPage(1); }} options={[{ value: "active", label: "Activos" }, { value: "inactive", label: "Inactivos" }, { value: "all", label: "Todos" }]} />
+        <FormField compact id="users-search" label="Buscar" help="Filtra por código institucional, nombre o correo." type="search" placeholder="Código institucional, nombre o correo" value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} />
+        <FormField compact id="users-status" label="Estado" help="Activos pueden iniciar sesión; inactivos no." value={status} onChange={(event) => { setStatus(event.target.value); setPage(1); }} options={[{ value: "active", label: "Activos" }, { value: "inactive", label: "Inactivos" }, { value: "all", label: "Todos" }]} />
       </div>
       {notice && <p role="status" className="rounded-lg bg-[#E8FAF0] p-3 text-sm text-[#0F8C45]">{notice}</p>}
       {error && <AccountFeedback error={error} sessionRequired={sessionRequired} retry={retry} />}
@@ -128,7 +130,7 @@ export default function AdministrativeUsers() {
             <caption className="sr-only">Usuarios administrativos del directorio</caption>
             <colgroup>{[6, 10, 22, 13, 15, 7, 27].map((width, index) => <col key={index} style={{ width: `${width}%` }} />)}</colgroup>
             <thead className="h-[46px] border-b border-[#D1D6E0] bg-[#F2F5FA]">
-              <tr>{["ID", "Código", "Nombre completo", "Creado el", "Creado por", "Estado", "Acciones"].map((label) => <th scope="col" key={label} className="px-2.5 font-semibold">{label}</th>)}</tr>
+              <tr>{["ID", "Código", "Nombre completo", "Creado el", "Creado por", "Estado", "Acciones"].map((label) => <th scope="col" key={label} className="px-2.5 font-semibold">{label}{label === "Acciones" && <HelpTip text="Editar datos, configurar permisos o eliminar la cuenta." className="ml-1" />}</th>)}</tr>
             </thead>
             <tbody>
               {loading && <tr><td colSpan={7} className="p-10 text-center text-[#6B758A]" role="status">Cargando usuarios…</td></tr>}
@@ -188,6 +190,7 @@ export default function AdministrativeUsers() {
         </div>}
       </div>
       {hasAccountPermission(viewer, "view") && <Button variant="outline" className={buttonStyle} href="/admin/usuarios?vista=eliminados">Recuperar cuentas eliminadas</Button>}
+      {hasAccountPermission(viewer, "view") && <HelpTip text="Consulta y restaura cuentas eliminadas." className="ml-2" />}
       <p className="text-xs text-[#6B758A]">Las altas, cambios y retiros de administrativos pueden consultarse en la bitácora de cambios.</p>
       {selected && <DeactivateDialog user={selected} onClose={() => setSelected(null)} onDeleted={(user) => {
         queryClient.setQueryData(queryKeys.accounts.users, (current) => current?.map((item) => item.id === user.id ? { ...item, is_active: false } : item));

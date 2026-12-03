@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { AlertTriangle, X } from "lucide-react";
+import HelpTip from "@/shared/components/HelpTip";
 
 export default function DeleteModal({
   isOpen,
@@ -62,6 +63,7 @@ export default function DeleteModal({
           <div className="space-y-1.5">
             <Label htmlFor="explanation" className="text-xs font-semibold text-gray-700">
               Explicación / Motivo de eliminación
+              <HelpTip text="Motivo que queda registrado en la bitácora. Es obligatorio." />
             </Label>
             <textarea
               id="explanation"
@@ -77,6 +79,7 @@ export default function DeleteModal({
           </div>
 
           <div className="flex items-center justify-end gap-2 pt-2">
+            <HelpTip text="La eliminación es lógica: el registro sale de los listados pero puede restaurarse." className="mr-auto" />
             <Button
               type="button"
               variant="outline"

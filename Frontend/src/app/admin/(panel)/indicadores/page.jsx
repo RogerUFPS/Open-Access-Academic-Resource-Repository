@@ -25,25 +25,26 @@ import {
   getMonthlyPublicationSeries,
   sortJournalCategories,
 } from "@/features/admin/indicators/indicatorsService";
+import HelpTip from "@/shared/components/HelpTip";
 
 const numberFormatter = new Intl.NumberFormat("es-CO");
 const percentageFormatter = new Intl.NumberFormat("es-CO", { maximumFractionDigits: 2 });
 const monthFormatter = new Intl.DateTimeFormat("es-CO", { month: "short", timeZone: "UTC" });
 
 const SUMMARY_CARDS = [
-  { key: "published_journals", label: "Revistas publicadas", icon: BookOpenCheck, accent: "bg-[#F8E9EC] text-[#7f1218]" },
-  { key: "published_journals_this_month", label: "Publicadas este mes", icon: CalendarDays, accent: "bg-[#EAF2FF] text-[#285A9F]" },
-  { key: "pending_journals", label: "Revistas pendientes", icon: Clock3, accent: "bg-[#FFF3DB] text-[#875B0A]" },
+  { key: "published_journals", label: "Revistas publicadas", help: "Revistas activas y visibles en el portal.", icon: BookOpenCheck, accent: "bg-[#F8E9EC] text-[#7f1218]" },
+  { key: "published_journals_this_month", label: "Publicadas este mes", help: "Revistas publicadas durante el mes en curso.", icon: CalendarDays, accent: "bg-[#EAF2FF] text-[#285A9F]" },
+  { key: "pending_journals", label: "Revistas pendientes", help: "Revistas registradas que aún no se han publicado.", icon: Clock3, accent: "bg-[#FFF3DB] text-[#875B0A]" },
 ];
 
-function MetricTile({ value, label, icon: Icon, accent }) {
+function MetricTile({ value, label, help, icon: Icon, accent }) {
   return (
     <article className="flex min-h-[140px] items-start justify-between gap-4 rounded-xl border border-[#DCE0E5] bg-white p-5">
       <div className="flex min-w-0 flex-col gap-3">
         <p className="text-[32px] leading-10 font-bold tracking-[-0.3px] text-[#1F242E]">
           {!Number.isFinite(value) ? "—" : numberFormatter.format(value)}
         </p>
-        <p className="text-sm leading-5 text-[#68707C]">{label}</p>
+        <p className="text-sm leading-5 text-[#68707C]">{label}{help && <HelpTip text={help} className="ml-1.5" />}</p>
       </div>
       <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${accent}`}>
         <Icon className="h-5 w-5" aria-hidden="true" />
@@ -126,7 +127,7 @@ function LinkAvailability({ availability }) {
           <p className="text-[32px] leading-10 font-bold tracking-[-0.3px] text-[#1F242E]">
             {!hasPercentage ? "—" : `${percentageFormatter.format(percentage)}%`}
           </p>
-          <p className="mt-3 text-sm leading-5 text-[#68707C]">Disponibilidad de enlaces</p>
+          <p className="mt-3 text-sm leading-5 text-[#68707C]">Disponibilidad de enlaces <HelpTip text="Porcentaje de enlaces que respondieron en su última verificación." className="ml-1" /></p>
         </div>
         <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#E7F5EE] text-[#17643A]">
           <Link2 className="h-5 w-5" aria-hidden="true" />
@@ -172,7 +173,7 @@ function PublicationsChart({ months }) {
     <section className="min-w-0 rounded-xl border border-[#DCE0E5] bg-white p-4 min-[541px]:p-5" aria-labelledby="publications-title">
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 id="publications-title" className="text-lg leading-7 font-semibold text-[#1F242E]">Publicaciones por mes</h2>
+          <h2 id="publications-title" className="text-lg leading-7 font-semibold text-[#1F242E]">Publicaciones por mes <HelpTip text="Cantidad de revistas publicadas cada mes." className="ml-1" /></h2>
           <p className="mt-1 text-sm text-[#68707C]">Revistas y plataformas registradas en los últimos 12 meses</p>
         </div>
         <div className="flex flex-wrap gap-x-4 gap-y-2 text-xs text-[#343A43]" aria-label="Leyenda">
@@ -323,7 +324,7 @@ function ConversationsRanking({ programs }) {
   return (
     <section className="min-w-0 rounded-xl border border-[#DCE0E5] bg-white p-4 min-[541px]:p-5" aria-labelledby="conversations-title">
       <div className="mb-4">
-        <h2 id="conversations-title" className="text-lg leading-7 font-semibold text-[#1F242E]">Conversaciones por programa académico</h2>
+        <h2 id="conversations-title" className="text-lg leading-7 font-semibold text-[#1F242E]">Conversaciones por programa académico <HelpTip text="Chats con el asistente IA agrupados por el programa del usuario." className="ml-1" /></h2>
         <p className="mt-1 text-sm text-[#68707C]">Ranking calculado por el servicio de indicadores</p>
       </div>
       {programs.length === 0 ? (
@@ -358,7 +359,7 @@ function FrequentQueries({ queries }) {
           <MessageSquareText className="h-4 w-4" aria-hidden="true" />
         </span>
         <div>
-          <h2 id="frequent-queries-title" className="text-lg leading-7 font-semibold text-[#1F242E]">Consultas frecuentes</h2>
+          <h2 id="frequent-queries-title" className="text-lg leading-7 font-semibold text-[#1F242E]">Consultas frecuentes <HelpTip text="Temas más consultados al asistente IA." className="ml-1" /></h2>
           <p className="mt-1 text-sm text-[#68707C]">Las 10 consultas más realizadas</p>
         </div>
       </div>
@@ -434,7 +435,7 @@ export default function AdminIndicatorsPage() {
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-[26px] leading-[34px] font-bold tracking-[-0.3px] min-[541px]:text-[32px] min-[541px]:leading-10">
-            Indicadores administrativos
+            Indicadores administrativos <HelpTip text="Estadísticas generales del directorio y del asistente IA." className="align-middle" />
           </h1>
           <p className="mt-2 text-sm leading-6 text-[#68707C] min-[541px]:text-base">
             Resumen de publicaciones, plataformas y actividad académica.
@@ -464,6 +465,7 @@ export default function AdminIndicatorsPage() {
             <RefreshCw className={`mr-2 h-4 w-4 ${isFetching ? "animate-spin" : ""}`} aria-hidden="true" />
             Actualizar
           </Button>
+          <HelpTip text="PDF y Excel descargan un informe con estos indicadores. Actualizar recarga los datos." />
         </div>
       </header>
 
@@ -476,8 +478,8 @@ export default function AdminIndicatorsPage() {
       )}
 
       <section aria-label="Resumen de indicadores" className="grid grid-cols-1 gap-4 min-[541px]:grid-cols-2 min-[1100px]:grid-cols-4">
-        {SUMMARY_CARDS.map(({ key, label, icon, accent }) => (
-          <MetricTile key={key} value={data?.[key]} label={label} icon={icon} accent={accent} />
+        {SUMMARY_CARDS.map(({ key, label, help, icon, accent }) => (
+          <MetricTile key={key} value={data?.[key]} label={label} help={help} icon={icon} accent={accent} />
         ))}
         <LinkAvailability availability={data?.link_availability} />
       </section>

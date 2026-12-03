@@ -6,6 +6,7 @@ import FormField from "@/shared/components/FormField";
 import AccountFeedback from "@/shared/components/AccountFeedback";
 import { useAccountsApi } from "@/shared/components/AccountsProvider";
 import { extractApiErrorText, isRecentAuthenticationRequired } from "@/shared/services/apiClient";
+import HelpTip from "@/shared/components/HelpTip";
 
 const outlineStyle = "!h-[42px] !border-[#7f1218] !text-[#7f1218]";
 const primaryStyle = "!h-[42px] !border-[#7f1218] !bg-[#7f1218] hover:!bg-[#6a0f14]";
@@ -108,7 +109,7 @@ export default function SuperadminAccounts() {
     <section className="space-y-5 text-[#1F242E]">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-[30px] leading-[41px] font-bold">Superadministración</h1>
+          <h1 className="text-[30px] leading-[41px] font-bold">Superadministración <HelpTip text="Traspasa el rol de superadministrador a otra persona." className="align-middle" /></h1>
           <p className="mt-3 max-w-2xl text-[15px] text-[#6B758A]">Invita a un único sucesor. Cuando cambie su contraseña y confirme MFA, el reemplazo se completará automáticamente y tu cuenta quedará desactivada.</p>
         </div>
         <Button variant="outline" className={outlineStyle} href="/admin/usuarios">Volver a usuarios</Button>
@@ -120,7 +121,7 @@ export default function SuperadminAccounts() {
       {viewer && <>
         <form onSubmit={create} aria-busy={busy} className="space-y-4 rounded-[10px] bg-white p-5">
           <div>
-            <h2 className="text-lg font-bold">Invitar sucesor</h2>
+            <h2 className="text-lg font-bold">Invitar sucesor <HelpTip text="La nueva cuenta reemplazará a la tuya al activar su contraseña y MFA." className="ml-1" /></h2>
             <p className="mt-1 text-sm text-[#6B758A]">Se enviará una contraseña temporal al correo indicado. La nueva cuenta no tendrá acceso a la aplicación hasta cambiarla y confirmar la verificación en dos pasos. Mientras tanto, tú seguirás siendo el único superadministrador activo.</p>
           </div>
           {error && <AccountFeedback error={error} />}
@@ -128,7 +129,7 @@ export default function SuperadminAccounts() {
           {created && <p role="status" className="rounded-lg bg-[#E8FAF0] p-3 text-sm text-[#0F8C45]">Se invitó a <strong>{created.email}</strong> y se envió su contraseña temporal. El reemplazo está pendiente: al completar el cambio de contraseña y MFA, esa cuenta asumirá la superadministración y tu sesión se cerrará.</p>}
           <div className="flex flex-wrap items-end gap-3">
             <div className="min-w-64 flex-1">
-              <FormField compact id="superadmin-email" label="Correo del nuevo superadministrador" type="email" required autoComplete="off" value={email} onChange={(event) => setEmail(event.target.value)} disabled={busy || cancelling || Boolean(created)} />
+              <FormField compact id="superadmin-email" label="Correo del nuevo superadministrador" help="Recibirá una contraseña temporal en este correo." type="email" required autoComplete="off" value={email} onChange={(event) => setEmail(event.target.value)} disabled={busy || cancelling || Boolean(created)} />
             </div>
             <Button type="submit" className={primaryStyle} disabled={busy || cancelling || Boolean(created) || !email.trim()}>{busy ? "Enviando…" : "Invitar sucesor"}</Button>
           </div>
@@ -136,7 +137,7 @@ export default function SuperadminAccounts() {
 
         <div className="space-y-4 rounded-[10px] border border-[#F3D7D7] bg-white p-5">
           <div>
-            <h2 className="text-lg font-bold">Cancelar una invitación pendiente</h2>
+            <h2 className="text-lg font-bold">Cancelar una invitación pendiente <HelpTip text="Anula el reemplazo y desactiva la cuenta invitada." className="ml-1" /></h2>
             <p className="mt-1 text-sm text-[#6B758A]">Si el sucesor no completó su incorporación, puedes cancelar el reemplazo y desactivar la cuenta invitada. También puedes hacerlo si la invitación se creó en una sesión anterior.</p>
           </div>
           <Button variant="outline" className={outlineStyle} disabled={busy || cancelling} onClick={() => {
