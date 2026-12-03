@@ -1,13 +1,8 @@
 import Image from "next/image";
-import { Source_Sans_3 } from "next/font/google";
+import { sourceSans } from "@/shared/fonts/fonts";
 import { Suspense } from "react";
 import PublicNavigation from "@/shared/layouts/PublicNavigation";
 import PublicChatWidget from "@/features/public/agent/PublicChatWidget";
-
-const sourceSans = Source_Sans_3({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-});
 
 const socialLinks = [
   {

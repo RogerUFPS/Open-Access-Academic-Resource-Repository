@@ -27,6 +27,7 @@ import {
   FileText,
   RotateCcw,
 } from "lucide-react";
+import HelpTip from "@/shared/components/HelpTip";
 
 const PAGE_SIZE = 10;
 function renderStatusBadge(journal) {
@@ -267,6 +268,7 @@ export default function JournalTable() {
         <div>
           <h1 className="text-3xl font-extrabold text-gray-900 tracking-tight">
             {showArchived ? "Revistas Eliminadas" : "Revistas"}
+            <HelpTip text={showArchived ? "Revistas eliminadas. Puedes restaurarlas al listado activo." : "Revistas registradas y su estado de publicación en el portal."} className="ml-2" />
           </h1>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
@@ -287,7 +289,7 @@ export default function JournalTable() {
               >
                 <Archive className="w-4 h-4 text-gray-600" />
                 <span>Ver eliminadas</span>
-              </button>
+              </button><HelpTip text={"Muestra las revistas eliminadas para consultarlas o restaurarlas."} />
               <button
                 onClick={() => setLicenseManagerOpen(true)}
                 className="bg-white border border-gray-200 text-gray-700 hover:bg-gray-50 font-medium text-sm rounded-lg px-3.5 py-2.5 flex items-center gap-2 shadow-2xs transition-all cursor-pointer"
@@ -295,13 +297,13 @@ export default function JournalTable() {
               >
                 <FileText className="w-4 h-4 text-purple-600" />
                 <span>Gestionar Licencias</span>
-              </button>
+              </button><HelpTip text={"Crea, edita o elimina las licencias que se asignan a las revistas."} />
               <Link href="/admin/revistas/nueva">
                 <button className="bg-[#7f1218] hover:bg-[#6a0f14] text-white font-medium text-sm rounded-lg px-4 py-2.5 flex items-center gap-2 shadow-xs transition-all cursor-pointer">
                   <Plus className="w-4 h-4" />
                   <span>Nueva revista</span>
                 </button>
-              </Link>
+              </Link><HelpTip text={"Registra una nueva revista. Queda pendiente hasta publicarla."} />
             </>
           )}
         </div>
@@ -325,7 +327,7 @@ export default function JournalTable() {
           {/* Buscar */}
           <div className="md:col-span-2 bg-white border border-gray-200 rounded-xl p-2.5 shadow-2xs flex flex-col justify-center focus-within:border-gray-400">
             <label className="text-[10px] text-gray-400 font-medium tracking-wide uppercase block">
-              Buscar
+              Buscar <HelpTip text={"Filtra por título o ISSN mientras escribes."} className="ml-1" />
             </label>
             <div className="flex items-center gap-2">
               <Search className="w-3.5 h-3.5 text-gray-400 shrink-0" />
@@ -342,7 +344,7 @@ export default function JournalTable() {
           {/* Fecha de publicación */}
           <div className="bg-white border border-gray-200 rounded-xl p-2.5 shadow-2xs flex flex-col justify-center focus-within:border-gray-400">
             <label className="text-[10px] text-gray-400 font-medium tracking-wide uppercase block">
-              Fecha de publicación
+              Fecha de publicación <HelpTip text={"Muestra revistas publicadas a partir de esta fecha."} className="ml-1" />
             </label>
             <input
               type="date"
@@ -358,7 +360,7 @@ export default function JournalTable() {
           {/* Estado */}
           <div className="bg-white border border-gray-200 rounded-xl p-2.5 shadow-2xs flex flex-col justify-center focus-within:border-gray-400">
             <label className="text-[10px] text-gray-400 font-medium tracking-wide uppercase block">
-              Estado
+              Estado <HelpTip text={"Activa: visible en el portal. Pendiente: aún no publicada. Desactivada: retirada."} className="ml-1" />
             </label>
             <select
               value={statusFilter}
@@ -384,7 +386,7 @@ export default function JournalTable() {
             >
               <RotateCcw className="w-3 h-3" />
               <span>Limpiar filtros</span>
-            </button>
+            </button><HelpTip text={"Quita todos los filtros aplicados."} className="ml-1.5" />
           </div>
         )}
       </div>}
@@ -398,8 +400,8 @@ export default function JournalTable() {
                 <th className="py-3 px-6">Título</th>
                 <th className="py-3 px-6">ISSN</th>
                 <th className="py-3 px-6">Fecha Publicación</th>
-                <th className="py-3 px-6">Estado</th>
-                <th className="py-3 px-6 text-center">Acciones</th>
+                <th className="py-3 px-6">Estado <HelpTip text="Activa: visible en el portal. Pendiente: aún no publicada. Desactivada: retirada." className="ml-1" /></th>
+                <th className="py-3 px-6 text-center">Acciones <HelpTip text="Ver, editar, publicar, desactivar o eliminar. Pasa el cursor sobre cada ícono para ver su nombre." className="ml-1" /></th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100 text-xs">

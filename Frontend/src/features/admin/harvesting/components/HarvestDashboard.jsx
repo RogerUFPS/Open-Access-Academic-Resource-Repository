@@ -14,15 +14,16 @@ import { useFilterOptions } from "@/features/admin/harvesting/queries";
 import { ScheduleFiltersEditor, ScheduleFiltersSummary } from "./ScheduleFilters";
 import { useHarvestingApi } from "./HarvestingProvider";
 import { clampPage, sanitizePageValue } from "@/shared/utils/pagination";
+import HelpTip from "@/shared/components/HelpTip";
 
 const FREQUENCIES = { once: "Única", daily: "Diaria", weekly: "Semanal", monthly: "Mensual" };
 const SCHEDULE_PAGE_SIZE = 10;
 
 const scheduleColumns = [
-  { key: "platforms", label: "FUENTES", width: "18%", render: (row) => row.platform_names?.join(", ") || row.platforms.map((id) => `Plataforma ${id}`).join(", ") },
-  { key: "frequency", label: "FRECUENCIA", width: "11%", render: (row) => FREQUENCIES[row.frequency] || row.frequency },
-  { key: "start_date", label: "FECHA INICIAL", width: "16%", muted: true, render: (row) => formatDate(row.start_date) },
-  { key: "limits", label: "LÍMITES POR FUENTE", width: "17%", render: (row) => [
+  { key: "platforms", label: "FUENTES", help: "Bases de datos de las que se importan revistas.", width: "18%", render: (row) => row.platform_names?.join(", ") || row.platforms.map((id) => `Plataforma ${id}`).join(", ") },
+  { key: "frequency", label: "FRECUENCIA", help: "Cada cuánto se repite la cosecha.", width: "11%", render: (row) => FREQUENCIES[row.frequency] || row.frequency },
+  { key: "start_date", label: "FECHA INICIAL", help: "Próxima o primera fecha de ejecución (hora de Bogotá).", width: "16%", muted: true, render: (row) => formatDate(row.start_date) },
+  { key: "limits", label: "LÍMITES POR FUENTE", help: "Máximo de revistas o minutos por ejecución; se detiene con el primero.", width: "17%", render: (row) => [
     row.max_quantity == null ? null : `${row.max_quantity} revistas`,
     row.stop_after_minutes == null ? null : `${row.stop_after_minutes} minutos`,
   ].filter(Boolean).join(" · ") },
@@ -122,9 +123,9 @@ export default function HarvestDashboard() {
   }
 
   const columns = [...scheduleColumns, {
-    key: "filters", label: "FILTROS", width: "20%", render: (row) => <ScheduleFiltersSummary filters={row.selection_filters} filterOptions={filterOptions.data} />,
+    key: "filters", label: "FILTROS", help: "Criterios que deben cumplir las revistas importadas.", width: "20%", render: (row) => <ScheduleFiltersSummary filters={row.selection_filters} filterOptions={filterOptions.data} />,
   }, {
-    key: "actions", label: "ACCIONES", width: "18%", render: (row) => (
+    key: "actions", label: "ACCIONES", help: "Filtros: edita los criterios. Desactivar: detiene futuras ejecuciones.", width: "18%", render: (row) => (
       <div className="flex flex-wrap gap-2">
       <Button variant="quiet" size="small" disabled={upcomingSchedules.loading || Boolean(upcomingSchedules.error) || executing || deactivating} aria-label={`Editar filtros de la programación #${row.id}`} onClick={() => {
         setEditingSchedule(row);
@@ -186,15 +187,15 @@ export default function HarvestDashboard() {
     <div className="flex-1 bg-[#F7F8FA] font-sans text-sm leading-[22px] text-[#171A1F]">
       <div className="flex w-full flex-col gap-5">
         <div className="flex min-h-12 flex-col items-start justify-between gap-5 min-[901px]:flex-row min-[901px]:items-center">
-          <h1 className="text-[26px] leading-[34px] font-bold tracking-[-0.3px] min-[541px]:text-[32px] min-[541px]:leading-10">Cosecha y actualización automática</h1>
-          <Button href="/admin/revistas?estado=pendiente" variant="quiet" className="w-[220px] shrink-0">Ver revistas pendientes</Button>
+          <h1 className="text-[26px] leading-[34px] font-bold tracking-[-0.3px] min-[541px]:text-[32px] min-[541px]:leading-10">Cosecha y actualización automática <HelpTip text="Importa y actualiza revistas automáticamente desde bases de datos externas." className="align-middle" /></h1>
+          <span className="flex shrink-0 items-center gap-2"><Button href="/admin/revistas?estado=pendiente" variant="quiet" className="w-[220px] shrink-0">Ver revistas pendientes</Button><HelpTip text="Revistas cosechadas que aún esperan revisión y publicación." /></span>
         </div>
         <p className="text-sm leading-[22px] text-[#68707C] min-[541px]:text-base min-[541px]:leading-[26px]">Supervisa conectores, ejecuciones y registros modificados.</p>
         <div className="grid grid-cols-2 gap-3 min-[541px]:gap-4 min-[901px]:grid-cols-4">
-          <MetricCard value={sources.data ?? "—"} label="Fuentes habilitadas para cosecha" />
-          <MetricCard value={showHarvests ? totals.added + totals.updated + totals.failed : "—"} label="Registros contabilizados" />
-          <MetricCard value={showHarvests ? totals.updated : "—"} label="Actualizados" />
-          <MetricCard value={showHarvests ? totals.failed : "—"} label="Registros fallidos" />
+          <MetricCard value={sources.data ?? "—"} label="Fuentes habilitadas para cosecha" help="Plataformas publicadas marcadas como cosechables." />
+          <MetricCard value={showHarvests ? totals.added + totals.updated + totals.failed : "—"} label="Registros contabilizados" help="Total de revistas añadidas, actualizadas o fallidas en las ejecuciones de esta página." />
+          <MetricCard value={showHarvests ? totals.updated : "—"} label="Actualizados" help="Revistas existentes cuyos datos se actualizaron." />
+          <MetricCard value={showHarvests ? totals.failed : "—"} label="Registros fallidos" help="Revistas que no se pudieron importar por algún error." />
         </div>
         <p className="text-xs text-[#68707C]">Los indicadores de registros corresponden a las ejecuciones de esta página. Fechas en America/Bogota. Ejecuciones actualizadas cada 30 segundos; cada 5 segundos durante ejecuciones activas. Programaciones actualizadas cada 30 segundos.</p>
         {sources.error && <Notice variant="error" live>
@@ -203,8 +204,8 @@ export default function HarvestDashboard() {
         </Notice>}
         <section className="flex min-h-[330px] flex-col gap-3.5 rounded-xl border border-[#DCE0E5] bg-white p-5" aria-labelledby="runs-title" aria-busy={harvests.loading}>
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 id="runs-title" className="text-[21px] leading-7 font-semibold min-[541px]:text-2xl min-[541px]:leading-8">Ejecuciones recientes</h2>
-            <Button variant="quiet" size="small" disabled={harvests.loading} onClick={harvests.refresh}>Actualizar</Button>
+            <h2 id="runs-title" className="text-[21px] leading-7 font-semibold min-[541px]:text-2xl min-[541px]:leading-8">Ejecuciones recientes <HelpTip text="Historial de cosechas ejecutadas y su resultado." className="ml-1" /></h2>
+            <span className="flex items-center gap-2"><Button variant="quiet" size="small" disabled={harvests.loading} onClick={harvests.refresh}>Actualizar</Button><HelpTip text="Recarga la lista de ejecuciones." /></span>
           </div>
           {harvests.loading && <Notice live>Cargando ejecuciones…</Notice>}
           {harvests.error && <Notice variant="error" live>{harvests.error}</Notice>}
@@ -233,12 +234,12 @@ export default function HarvestDashboard() {
             </label>
             <Button variant="quiet" size="small" disabled={harvests.loading || page >= harvests.data.total_pages} onClick={() => changePage(page + 1)}>Siguiente</Button>
           </div>}
-          <Button href="/admin/cosecha/nueva" className="mt-auto w-[220px] self-start">Nueva cosecha</Button>
+          <div className="mt-auto flex items-center gap-2"><Button href="/admin/cosecha/nueva" className="w-[220px]">Nueva cosecha</Button><HelpTip text="Configura una nueva importación de revistas desde una base de datos." /></div>
         </section>
         <section className="flex flex-col gap-3.5 rounded-xl border border-[#DCE0E5] bg-white p-5" aria-labelledby="schedules-title" aria-busy={upcomingSchedules.loading}>
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 id="schedules-title" className="text-[21px] leading-7 font-semibold min-[541px]:text-2xl min-[541px]:leading-8">Programaciones</h2>
-            <Button size="small" disabled={harvests.loading || upcomingSchedules.loading || executing || deactivating} onClick={executeDue}>{executing ? "Ejecutando…" : "Ejecutar cosechas manualmente"}</Button>
+            <h2 id="schedules-title" className="text-[21px] leading-7 font-semibold min-[541px]:text-2xl min-[541px]:leading-8">Programaciones <HelpTip text="Cosechas programadas pendientes o recurrentes." className="ml-1" /></h2>
+            <span className="flex items-center gap-2"><Button size="small" disabled={harvests.loading || upcomingSchedules.loading || executing || deactivating} onClick={executeDue}>{executing ? "Ejecutando…" : "Ejecutar cosechas manualmente"}</Button><HelpTip text="Inicia ya todas las programaciones cuya fecha venció." /></span>
           </div>
           <p className="text-xs text-[#68707C]">Se muestran las programaciones únicas que todavía no se han lanzado y las recurrentes para sus próximas ejecuciones.</p>
           <p className="text-xs text-[#68707C]">Inicia ahora todas las programaciones activas cuya fecha ya venció, incluidas las de otras páginas. Las programaciones futuras conservan su fecha.</p>
@@ -255,7 +256,7 @@ export default function HarvestDashboard() {
           {selectedSchedule && <form onSubmit={deactivate} className="flex flex-col gap-3 rounded-lg border border-[#DCE0E5] p-4" aria-busy={deactivating}>
             <p className="font-semibold">Desactivar programación #{selectedSchedule.id}</p>
             <p className="text-xs text-[#68707C]">{selectedSchedule.platform_names?.join(", ")}. Esta programación dejará de generar nuevas ejecuciones. El motivo permite archivarla si tiene registros asociados.</p>
-            <FormField id="schedule-deactivation-reason" label="Motivo de desactivación" required autoFocus disabled={deactivating} value={explanation} onChange={(event) => setExplanation(event.target.value)} />
+            <FormField id="schedule-deactivation-reason" label="Motivo de desactivación" help="Queda registrado en la bitácora. Es obligatorio." required autoFocus disabled={deactivating} value={explanation} onChange={(event) => setExplanation(event.target.value)} />
             <div className="flex flex-wrap gap-3">
               <Button type="submit" size="small" disabled={deactivating || executing || upcomingSchedules.loading || !explanation.trim()}>{deactivating ? "Desactivando…" : "Confirmar desactivación"}</Button>
               <Button variant="quiet" size="small" disabled={deactivating} onClick={() => { setSelectedSchedule(null); setExplanation(""); }}>Cancelar</Button>

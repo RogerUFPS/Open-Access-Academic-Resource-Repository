@@ -1,4 +1,5 @@
 "use client";
+import HelpTip from "@/shared/components/HelpTip";
 
 const DEFAULT_FIELDS = ["title", "author", "subject", "issn", "language", "year"];
 
@@ -18,7 +19,7 @@ export function SyntaxFieldsEditor({ template, fields = {}, onChange }) {
 
   return (
     <fieldset>
-      <legend className="mb-2 text-sm font-semibold text-slate-800">Campos admitidos</legend>
+      <legend className="mb-2 text-sm font-semibold text-slate-800">Campos admitidos <HelpTip text="Campos por los que se puede buscar. El prefijo es el texto que la plataforma antepone al término." /></legend>
       <div className="grid gap-3 sm:grid-cols-2">
         {keys.map((key) => (
           <div key={key} className="rounded-lg border border-slate-200 p-3">

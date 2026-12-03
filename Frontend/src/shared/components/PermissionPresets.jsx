@@ -9,6 +9,7 @@ import { useAccountsApi } from "@/shared/components/AccountsProvider";
 import { normalizeCatalog, valueFor } from "@/shared/components/UserPermissionMatrix";
 import { clampPage, sanitizePageValue } from "@/shared/utils/pagination";
 import { queryKeys } from "@/shared/query/queryKeys";
+import HelpTip from "@/shared/components/HelpTip";
 
 const primary = "!border-[#7f1218] !bg-[#7f1218] hover:!bg-[#6a0f14]";
 const outline = "!border-[#7f1218] !text-[#7f1218]";
@@ -100,12 +101,12 @@ export default function PermissionPresets({ result }) {
 
   return <section className="space-y-3.5 text-[#1F242E]">
     <header className="flex flex-wrap items-start justify-between gap-4">
-      <div><h1 className="text-[30px] leading-[41px] font-bold">Presets de permisos</h1><p className="mt-3 text-[15px] text-[#6B758A]">Crea y configura conjuntos de permisos para aplicarlos a usuarios administrativos.</p></div>
+      <div><h1 className="text-[30px] leading-[41px] font-bold">Presets de permisos <HelpTip text="Plantillas de permisos reutilizables para asignar a varios usuarios." className="align-middle" /></h1><p className="mt-3 text-[15px] text-[#6B758A]">Crea y configura conjuntos de permisos para aplicarlos a usuarios administrativos.</p></div>
       {can("create") && <Button href="/admin/usuarios?vista=crear-preset" className={`${primary} !h-[42px] min-w-40`}>Crear preset</Button>}
     </header>
     <div className="grid gap-3 rounded-[10px] bg-white px-3 py-2.5 sm:grid-cols-[1fr_260px]">
-      <FormField compact id="presets-search" label="Buscar" type="search" placeholder="Nombre o identificador del preset" value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} />
-      <FormField compact id="presets-status" label="Estado" value={status} onChange={(event) => { setStatus(event.target.value); setPage(1); }} options={[{ value: "active", label: "Activos" }, { value: "inactive", label: "Inactivos" }, { value: "all", label: "Todos" }]} />
+      <FormField compact id="presets-search" label="Buscar" help="Filtra por nombre o identificador del preset." type="search" placeholder="Nombre o identificador del preset" value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} />
+      <FormField compact id="presets-status" label="Estado" help="Solo los presets activos pueden aplicarse a usuarios." value={status} onChange={(event) => { setStatus(event.target.value); setPage(1); }} options={[{ value: "active", label: "Activos" }, { value: "inactive", label: "Inactivos" }, { value: "all", label: "Todos" }]} />
     </div>
     {notice && <p role="status" className="rounded-lg bg-[#E8FAF0] p-3 text-sm text-[#0F8C45]">{notice}</p>}
     {error && <AccountFeedback error={error} sessionRequired={sessionRequired} retry={retry} />}
@@ -114,7 +115,7 @@ export default function PermissionPresets({ result }) {
         <table className="w-full min-w-[1000px] table-fixed text-left text-xs">
           <caption className="sr-only">Presets de permisos del directorio</caption>
           <colgroup>{[6, 15, 25, 16, 16, 7, 15].map((width, index) => <col key={index} style={{ width: `${width}%` }} />)}</colgroup>
-          <thead className="h-[46px] border-b border-[#D1D6E0] bg-[#F2F5FA]"><tr>{["ID", "Permisos", "Nombre del preset", "Creado el", "Creado por", "Estado", "Acciones"].map((label) => <th key={label} scope="col" className="px-2.5 font-semibold">{label}</th>)}</tr></thead>
+          <thead className="h-[46px] border-b border-[#D1D6E0] bg-[#F2F5FA]"><tr>{["ID", "Permisos", "Nombre del preset", "Creado el", "Creado por", "Estado", "Acciones"].map((label) => <th key={label} scope="col" className="px-2.5 font-semibold">{label}{label === "Acciones" && <HelpTip text="Editar o ver los permisos del preset, o eliminarlo." className="ml-1" />}</th>)}</tr></thead>
           <tbody>
             {loading && <tr><td colSpan={7} role="status" className="p-10 text-center text-[#6B758A]">Cargando presets…</td></tr>}
             {!loading && data && rows.map((preset) => <tr key={preset.id} className="h-[62px] border-b border-[#D1D6E0]">

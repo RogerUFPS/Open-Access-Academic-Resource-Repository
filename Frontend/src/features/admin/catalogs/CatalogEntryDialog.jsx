@@ -5,6 +5,7 @@ import { catalogAdminService, CATALOG_RESOURCES } from "./catalogAdminService";
 import { extractApiErrorText, normalizeApiFieldErrors } from "@/shared/services/apiClient";
 import FlagPicker from "./FlagPicker";
 import { suggestCountryAbbreviation } from "./flagCountries";
+import HelpTip from "@/shared/components/HelpTip";
 
 const focus = "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7f1218]";
 const inputClass = `mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm ${focus}`;
@@ -121,6 +122,7 @@ export function CatalogEntryDialog({ resource, item, onClose, onComplete }) {
             <div key={field.name}>
               <span id="catalog-emoji-flag-label" className="block text-sm font-medium text-slate-800">
                 {field.label} <span aria-hidden="true" className="text-rose-700">*</span>
+                <HelpTip text={field.help} className="ml-1" />
               </span>
               <FlagPicker
                 value={values.emoji_flag}
@@ -148,6 +150,7 @@ export function CatalogEntryDialog({ resource, item, onClose, onComplete }) {
           ) : (
             <label key={field.name} htmlFor={`catalog-${field.name}`} className="block text-sm font-medium text-slate-800">
               {field.label} <span aria-hidden="true" className="text-rose-700">*</span>
+              <HelpTip text={field.help} className="ml-1" />
               <input
                 id={`catalog-${field.name}`}
                 required
@@ -233,6 +236,7 @@ export function CatalogActionDialog({ resource, item, mode, onClose, onComplete 
           {archiving && (
             <label htmlFor="catalog-delete-reason" className="block text-sm font-medium text-slate-800">
               Motivo de eliminación <span aria-hidden="true" className="text-rose-700">*</span>
+              <HelpTip text="Queda registrado en la bitácora. Es obligatorio para archivar." className="ml-1" />
               <textarea
                 id="catalog-delete-reason"
                 required

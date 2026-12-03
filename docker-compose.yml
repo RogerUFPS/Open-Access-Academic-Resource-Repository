@@ -210,7 +210,6 @@ services:
               "--queues=agent-control", "--concurrency=1", "--hostname=agent-control@%h"]
 
   audit-compressor:
-    # Solo red interna: el Backend lo consultará como http://audit-compressor:8000.
     <<: *service
     build: ./AuditCompressor
     image: audit-compressor

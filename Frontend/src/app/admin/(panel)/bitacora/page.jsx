@@ -8,6 +8,7 @@ import { Field, Modal, control, fmtDate, focus, primary, secondary } from "./aud
 import ArchivedAuditLog from "./ArchivedAuditLog";
 import ArchiveAnomalies from "./ArchiveAnomalies";
 import { canDo, useViewer } from "@/shared/hooks/useViewer";
+import HelpTip from "@/shared/components/HelpTip";
 
 /* ───────────── Cliente del API de auditoría (solo lectura) ───────────── */
 const AUDIT = "/api/audit/logs";
@@ -166,6 +167,7 @@ function DetailDrawer({ row, onClose, onHistory }) {
         <button type="button" onClick={() => onHistory(log)} className={primary}>
           Ver historial de este registro
         </button>
+        <HelpTip text="Filtra la bitácora para ver todos los cambios de este mismo registro." className="self-center" />
         <button type="button" onClick={onClose} className={secondary}>Cerrar</button>
       </div>
     </Modal>
@@ -302,7 +304,7 @@ function RecentAuditLog() {
       <main>
         <header className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Bitácora de cambios</h1>
+            <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Bitácora de cambios <HelpTip text="Historial de quién creó, modificó o eliminó cada registro. Haz clic en una fila para ver el detalle." className="align-middle" /></h1>
             <p className="mt-2 text-sm text-slate-600">
               Registro trazable de altas, actualizaciones y retiros realizados por administradores. Solo lectura: los registros son inmutables.
             </p>
@@ -316,7 +318,7 @@ function RecentAuditLog() {
         <section aria-label="Filtros" className="mt-7 rounded-lg border border-slate-200 bg-white p-4 sm:p-5">
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-6">
             <label className="text-sm font-medium sm:col-span-2">
-              Buscar
+              Buscar <HelpTip text="Busca por entidad, ID, usuario o descripción del cambio." className="ml-1" />
               <input
                 type="search"
                 value={searchText}
@@ -326,7 +328,7 @@ function RecentAuditLog() {
               />
             </label>
             <label className="text-sm font-medium">
-              Acción
+              Acción <HelpTip text="Tipo de cambio: creación, actualización, eliminación, etc." className="ml-1" />
               <select className={`${control} mt-2`} value={filters.action} onChange={(e) => setFilter({ action: e.target.value })}>
                 <option value="">Todas</option>
                 {actions.map((a) => (
@@ -335,7 +337,7 @@ function RecentAuditLog() {
               </select>
             </label>
             <label className="text-sm font-medium">
-              Entidad
+              Entidad <HelpTip text="Tipo de registro afectado: revista, plataforma, usuario, etc." className="ml-1" />
               <select className={`${control} mt-2`} value={filters.resource} onChange={(e) => setFilter({ resource: e.target.value, objectId: "" })}>
                 <option value="">Todas</option>
                 {resources.map((r) => (
@@ -344,7 +346,7 @@ function RecentAuditLog() {
               </select>
             </label>
             <label className="text-sm font-medium">
-              Responsable
+              Responsable <HelpTip text="Usuario que hizo el cambio. Anónimo: acciones automáticas del sistema." className="ml-1" />
               <select className={`${control} mt-2`} value={filters.actor} onChange={(e) => setFilter({ actor: e.target.value })}>
                 <option value="">Todos</option>
                 <option value="user">Con usuario</option>
@@ -359,7 +361,7 @@ function RecentAuditLog() {
               </select>
             </label>
             <label className="text-sm font-medium">
-              Fecha
+              Fecha <HelpTip text="Periodo de tiempo. Elige Personalizado para indicar un rango." className="ml-1" />
               <select className={`${control} mt-2`} value={filters.range} onChange={(e) => setFilter({ range: e.target.value })}>
                 {RANGES.map(([value, name]) => (
                   <option key={value} value={value}>{name}</option>
@@ -429,7 +431,7 @@ function RecentAuditLog() {
                   </button>
                 </th>
                 <th scope="col" className="px-5 py-3.5">Entidad</th>
-                <th scope="col" className="px-5 py-3.5">ID</th>
+                <th scope="col" className="px-5 py-3.5">ID <HelpTip text="Identificador del registro afectado." className="ml-1" /></th>
                 <th scope="col" className="px-5 py-3.5">Responsable</th>
                 <th scope="col" className="px-5 py-3.5">Descripción</th>
               </tr>

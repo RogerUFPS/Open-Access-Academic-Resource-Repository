@@ -1,15 +1,9 @@
-import { Source_Sans_3 } from "next/font/google";
+import { sourceSans } from "@/shared/fonts/fonts";
 import { connection } from "next/server";
 import SessionExpiredProvider from "@/shared/components/SessionExpiredProvider";
 import { ToastProvider } from "@/components/ui/use-toast";
 import { Toaster } from "@/components/ui/toaster";
 import "./globals.css";
-
-const sourceSans = Source_Sans_3({
-  variable: "--font-source-sans",
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-});
 
 export const metadata = {
   title: "Repositorio Biblioteca",
