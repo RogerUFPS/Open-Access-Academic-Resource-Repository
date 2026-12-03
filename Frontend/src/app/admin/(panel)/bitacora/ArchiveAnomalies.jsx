@@ -10,6 +10,7 @@ import {
   resolveAnomaly,
   semesterLabelFromStart,
 } from "./auditArchiveApi";
+import HelpTip from "@/shared/components/HelpTip";
 
 const PAGE_SIZE = 10;
 const danger =
@@ -183,7 +184,7 @@ export default function ArchiveAnomalies({ canResolve }) {
     <section className="font-sans text-slate-900">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Anomalías de archivado</h1>
+          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Anomalías de archivado <HelpTip text="Registros nuevos dentro de semestres ya archivados que requieren una decisión." className="align-middle" /></h1>
           <p className="mt-2 max-w-3xl text-sm text-slate-600">
             Registros que aparecieron en la base de datos dentro de semestres ya comprimidos, normalmente por cambios
             manuales. Los duplicados se eliminan automáticamente; los registros nuevos esperan una decisión: comprimirlos
@@ -215,7 +216,7 @@ export default function ArchiveAnomalies({ canResolve }) {
                 <th scope="col" className="px-4 py-3">Fuente</th>
                 <th scope="col" className="px-4 py-3">Semestre</th>
                 <th scope="col" className="px-4 py-3">Registros</th>
-                <th scope="col" className="px-4 py-3"><span className="sr-only">Acciones</span></th>
+                <th scope="col" className="px-4 py-3 text-right"><span className="sr-only">Acciones</span><HelpTip text="Comprimir: los agrega al archivo del semestre. Eliminar: los borra definitivamente." /></th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">

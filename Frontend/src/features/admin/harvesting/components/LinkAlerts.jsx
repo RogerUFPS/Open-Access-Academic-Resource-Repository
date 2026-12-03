@@ -35,6 +35,7 @@ import {
 } from "@/features/admin/harvesting/linkMonitoring";
 import { isMissingPage, readPage } from "@/shared/utils/pagination";
 import { useHarvestingApi } from "./HarvestingProvider";
+import HelpTip from "@/shared/components/HelpTip";
 
 const PAGE_SIZE = LINK_ALERTS_PAGE_SIZE;
 const POLL_INTERVAL_MS = 2 * 60 * 1000;
@@ -437,9 +438,9 @@ export default function LinkAlerts() {
       width: "8%",
     },
     { key: "resource", label: "RECURSO / CONTEXTO", width: "36%" },
-    { key: "status", label: "ESTADO", width: "22%" },
-    { key: "last_check", label: "ÚLTIMO CHEQUEO", width: "14%" },
-    { key: "action", label: "ACCIÓN", width: "20%" },
+    { key: "status", label: "ESTADO", help: "Resultado de la última verificación del enlace.", width: "22%" },
+    { key: "last_check", label: "ÚLTIMO CHEQUEO", help: "Fecha de la última verificación (hora de Bogotá).", width: "14%" },
+    { key: "action", label: "ACCIÓN", help: "Verificar comprueba el enlace ahora. Corregir permite cambiar la URL.", width: "20%" },
   ];
 
   let overview = null;
@@ -461,7 +462,7 @@ export default function LinkAlerts() {
       <div className="flex w-full flex-col gap-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h1 className="text-[26px] leading-[34px] font-bold tracking-[-0.3px] min-[541px]:text-[32px] min-[541px]:leading-10">
-            Disponibilidad de enlaces
+            Disponibilidad de enlaces <HelpTip text="Monitorea si las URLs de plataformas y revistas siguen respondiendo." className="align-middle" />
           </h1>
           <div className="flex items-center gap-2">
             {reloading && <span className="text-xs text-[#68707C]" role="status">Actualizando…</span>}
@@ -471,6 +472,7 @@ export default function LinkAlerts() {
             }}>
               Actualizar
             </Button>
+            <HelpTip text="Recarga el listado con las verificaciones más recientes." />
           </div>
         </div>
 
@@ -492,6 +494,7 @@ export default function LinkAlerts() {
               </button>
             );
           })}
+          <HelpTip text="Caído: 5 o más fallos seguidos. No disponible: falló la última verificación. Historial: eventos anteriores." className="self-center" />
           {!view && hasCurrent && (
             <span className="rounded-full border border-dashed border-[#DCE0E5] px-3 py-1 text-xs text-[#68707C]">Filtro personalizado</span>
           )}
@@ -502,6 +505,7 @@ export default function LinkAlerts() {
             compact
             id="link-scope"
             label="Tipo de enlace"
+            help="Muestra URLs generales de plataformas, enlaces de revistas o ambos."
             value={extraParams.journal_platform__isnull || ""}
             onChange={(event) => {
               const next = { ...viewParams, ...extraParams };
@@ -601,7 +605,7 @@ export default function LinkAlerts() {
         {/* Acciones */}
         {canCheck ? (
           <section aria-labelledby="link-actions-title" className="flex flex-col gap-4 rounded-xl border border-[#DCE0E5] bg-white p-5">
-            <h2 id="link-actions-title" className="text-base font-semibold">Acciones de verificación</h2>
+            <h2 id="link-actions-title" className="text-base font-semibold">Acciones de verificación <HelpTip text="Lanza comprobaciones de enlaces de forma manual." className="ml-1" /></h2>
             <div className="grid gap-4 md:grid-cols-3">
               <div className="flex flex-col gap-2">
                 <Button
@@ -633,7 +637,7 @@ export default function LinkAlerts() {
             <h2 id="correct-url-title" className="text-[21px] leading-7 font-semibold min-[541px]:text-2xl min-[541px]:leading-8">
               Corregir URL · {resourceName(editing)}
             </h2>
-            <FormField id="resource-url" label="URL pública del recurso" type="url" placeholder="https://…" required disabled={busy} value={url} onChange={(event) => setUrl(event.target.value)} />
+            <FormField id="resource-url" label="URL pública del recurso" help="Nueva URL. Se guarda y se verifica de inmediato." type="url" placeholder="https://…" required disabled={busy} value={url} onChange={(event) => setUrl(event.target.value)} />
             <div className="flex flex-wrap items-center gap-3">
               <Button variant="quiet" disabled={busy} className="w-full min-w-[140px] min-[541px]:w-auto" onClick={() => setEditing(null)}>Cancelar</Button>
               <Button type="submit" disabled={busy} className="w-full min-w-[210px] min-[541px]:w-auto">{busy ? "Guardando…" : "Guardar y verificar URL"}</Button>

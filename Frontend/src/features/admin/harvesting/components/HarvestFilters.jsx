@@ -11,6 +11,13 @@ const FILTER_LABELS = {
   title: "Título contiene",
   subject: "Tema contiene",
 };
+const FILTER_HELP = {
+  country: "Solo importa revistas de este país.",
+  publisher: "Solo importa revistas de esta editorial.",
+  language: "Solo importa revistas publicadas en este idioma.",
+  title: "Solo importa revistas cuyo título contenga este texto.",
+  subject: "Solo importa revistas cuyo tema contenga este texto.",
+};
 const FIELD_ORDER = ["country", "publisher", "language", "title", "subject"];
 
 /** Campos de filtro que `filter-options` publica para un proveedor, en orden de presentación. */
@@ -35,12 +42,14 @@ export default function HarvestFilters({ idPrefix = "harvest-filter", filterOpti
       {fields.map((field) => {
         const definition = definitions[field];
         const label = FILTER_LABELS[field] || field;
+        const help = FILTER_HELP[field];
         if (definition?.catalog_endpoint) {
           return (
             <CatalogSelect
               key={field}
               id={`${idPrefix}-${field}`}
               label={label}
+              help={help}
               endpoint={definition.catalog_endpoint}
               labelField={definition.label_field || "name"}
               valueField={definition.value_field || "id"}
@@ -55,6 +64,7 @@ export default function HarvestFilters({ idPrefix = "harvest-filter", filterOpti
             key={field}
             id={`${idPrefix}-${field}`}
             label={label}
+            help={help}
             maxLength={definition?.max_length || TEXT_FILTER_MAX_LENGTH}
             placeholder="Cualquiera"
             disabled={disabled}

@@ -12,6 +12,7 @@ import {
   nextDay,
   pastSemesters,
 } from "./auditArchiveApi";
+import HelpTip from "@/shared/components/HelpTip";
 
 const PAGE_SIZE = 10;
 // En el archivo, `action` de la auditoría general es el entero de django-auditlog.
@@ -196,7 +197,7 @@ export default function ArchivedAuditLog({ viewer }) {
   return (
     <section className="font-sans text-slate-900">
       <header>
-        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Auditoría archivada</h1>
+        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Auditoría archivada <HelpTip text="Registros antiguos de la bitácora guardados fuera de la base de datos." className="align-middle" /></h1>
         <p className="mt-2 text-sm text-slate-600">
           Semestres cerrados que se comprimieron, cifraron y verificaron fuera de la base de datos. Solo lectura; cada
           consulta queda registrada en la bitácora.
@@ -205,7 +206,7 @@ export default function ArchivedAuditLog({ viewer }) {
 
       <form onSubmit={submit} className="mt-7 grid gap-4 rounded-lg border border-slate-200 bg-white p-4 sm:grid-cols-2 lg:grid-cols-5 sm:p-5">
         <label className="text-sm font-medium">
-          Fuente
+          Fuente <HelpTip text="Tipo de registros archivados: bitácora general o eventos de superadministrador." className="ml-1" />
           <select className={`${control} mt-2`} value={activeSource} onChange={(e) => setSource(e.target.value)}>
             {sources.map((item) => (
               <option key={item.key} value={item.key}>{item.label}</option>
@@ -213,7 +214,7 @@ export default function ArchivedAuditLog({ viewer }) {
           </select>
         </label>
         <label className="text-sm font-medium">
-          Período
+          Período <HelpTip text="Semestre archivado a consultar, o un rango personalizado." className="ml-1" />
           <select className={`${control} mt-2`} value={period} onChange={(e) => setPeriod(e.target.value)}>
             {semesters.map((item) => (
               <option key={item.label} value={item.label}>Semestre {item.label}</option>
@@ -237,6 +238,7 @@ export default function ArchivedAuditLog({ viewer }) {
           <button type="submit" className={primary} disabled={loading}>
             {loading ? "Consultando…" : "Consultar"}
           </button>
+          <HelpTip text="Carga los registros archivados del periodo. La consulta queda registrada." className="mb-2.5 ml-2" />
         </div>
       </form>
 

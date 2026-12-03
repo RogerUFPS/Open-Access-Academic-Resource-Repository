@@ -26,6 +26,7 @@ import { toFieldErrors } from "@/shared/utils/formErrors";
 import { buildPlatformChecklist, isChecklistComplete } from "@/shared/utils/publishChecklists";
 import { ValidSintaxisPanel } from "./ValidSintaxisPanel";
 import { ArrowLeft, CheckCircle2, RefreshCw, Save } from "lucide-react";
+import HelpTip, { WithHelp } from "@/shared/components/HelpTip";
 
 const STATUS_LABELS = {
   BORRADOR: "Borrador",
@@ -526,11 +527,11 @@ export default function DatabaseForm({ initialData = null, isEdit = false, publi
         <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_18rem] gap-6 items-start">
           <div className="space-y-6 min-w-0">
             {/* 1. Información general */}
-            <FormSection id="platform-general" number={1} title="Información general">
+            <FormSection id="platform-general" number={1} title="Información general" help="Datos básicos que identifican a la plataforma en el portal.">
               {/* items-start: la imagen va en su propia fila para no estirar el nombre. */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3 items-start">
                 <div id={fieldAnchorId("name")} className={cardClass}>
-                  <label htmlFor="name" className={labelClass}>Nombre *</label>
+                  <WithHelp help={"Nombre con el que la plataforma aparecerá en el directorio público."}><label htmlFor="name" className={labelClass}>Nombre *</label></WithHelp>
                   <Input
                     id="name"
                     required
@@ -545,7 +546,7 @@ export default function DatabaseForm({ initialData = null, isEdit = false, publi
                 </div>
 
                 <div id={fieldAnchorId("public_url")} className={cardClass}>
-                  <label htmlFor="public_url" className={labelClass}>URL pública de acceso</label>
+                  <WithHelp help={"Dirección web por la que los usuarios acceden a la plataforma."}><label htmlFor="public_url" className={labelClass}>URL pública de acceso</label></WithHelp>
                   <Input
                     id="public_url"
                     type="url"
@@ -572,11 +573,11 @@ export default function DatabaseForm({ initialData = null, isEdit = false, publi
                   >
                     <RefreshCw className={`w-3.5 h-3.5 ${submitting === "check" ? "animate-spin" : ""}`} aria-hidden="true" />
                     {submitting === "check" ? "Verificando..." : "Verificar URL"}
-                  </Button>
+                  </Button><HelpTip text={"Comprueba que la URL responde. Es requisito para publicar."} className="ml-2" />
                   <FieldError field="public_url" message={fieldErrors.public_url} />
                 </div>
                 <div id={fieldAnchorId("url_image")} className={`${cardClass} md:col-span-2`}>
-                  <span className={labelClass}>Imagen (requerida para publicar)</span>
+                  <WithHelp help={"Logo o imagen de la plataforma. Se muestra en el directorio público."}><span className={labelClass}>Imagen (requerida para publicar)</span></WithHelp>
                   <ResourceImageUploader
                     value={formData.url_image}
                     alt={`Imagen de ${formData.name || "la plataforma"}`}
@@ -599,22 +600,22 @@ export default function DatabaseForm({ initialData = null, isEdit = false, publi
             </FormSection>
 
             {/* 2. Cobertura y acceso */}
-            <FormSection id="platform-access" number={2} title="Cobertura y acceso">
+            <FormSection id="platform-access" number={2} title="Cobertura y acceso" help="Condiciones de acceso al contenido de la plataforma.">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3 items-start">
                 <div className={cardClass}>
-                  <span className={labelClass}>Fecha de registro (solo lectura)</span>
+                  <WithHelp help={"Fecha en que se creó el registro. La asigna el sistema."}><span className={labelClass}>Fecha de registro (solo lectura)</span></WithHelp>
                   <p className="text-xs font-semibold text-gray-700 h-6 flex items-center">
                     {formatDate(record?.start_period) || "Se asigna automáticamente"}
                   </p>
                 </div>
                 <div className={cardClass}>
-                  <span className={labelClass}>Fecha de obsolescencia (solo lectura)</span>
+                  <WithHelp help={"Fecha en que la plataforma se marcó como obsoleta."}><span className={labelClass}>Fecha de obsolescencia (solo lectura)</span></WithHelp>
                   <p className="text-xs font-semibold text-gray-700 h-6 flex items-center">
                     {formatDate(record?.finish_period) || "Sin definir"}
                   </p>
                 </div>
                 <div className={cardClass}>
-                  <label htmlFor="requires_registration" className={labelClass}>¿Exige registro previo?</label>
+                  <WithHelp help={"Indica si el usuario debe crear una cuenta para consultar el contenido."}><label htmlFor="requires_registration" className={labelClass}>¿Exige registro previo?</label></WithHelp>
                   <select
                     id="requires_registration"
                     value={formData.requires_registration ? "true" : "false"}
@@ -626,7 +627,7 @@ export default function DatabaseForm({ initialData = null, isEdit = false, publi
                   </select>
                 </div>
                 <div className={cardClass}>
-                  <label htmlFor="has_access_text" className={labelClass}>¿Texto completo disponible?</label>
+                  <WithHelp help={"Indica si ofrece el documento completo o solo resúmenes y citas."}><label htmlFor="has_access_text" className={labelClass}>¿Texto completo disponible?</label></WithHelp>
                   <select
                     id="has_access_text"
                     value={formData.has_access_text ? "true" : "false"}
@@ -641,10 +642,10 @@ export default function DatabaseForm({ initialData = null, isEdit = false, publi
             </FormSection>
 
             {/* 3. Cosecha */}
-            <FormSection id="platform-harvest" number={3} title="Cosecha">
+            <FormSection id="platform-harvest" number={3} title="Cosecha" help="Configura la importación automática de revistas desde la plataforma.">
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3 items-start">
                 <div id={fieldAnchorId("is_harvestable")} className={cardClass}>
-                  <span id="is_harvestable-label" className={labelClass}>Cosechable vía API</span>
+                  <WithHelp help={"Actívalo si las revistas pueden importarse automáticamente desde una API."}><span id="is_harvestable-label" className={labelClass}>Cosechable vía API</span></WithHelp>
                   <button
                     type="button"
                     role="switch"
@@ -680,9 +681,11 @@ export default function DatabaseForm({ initialData = null, isEdit = false, publi
                 </div>
 
                 <div id={fieldAnchorId("base_api_url")} className={`${cardClass} md:col-span-2`}>
+                  <WithHelp help="Dirección de la API (p. ej. OAI-PMH) desde la que se cosechan las revistas.">
                   <label htmlFor="base_api_url" className={labelClass}>
                     URL base API de cosecha{formData.is_harvestable && " *"}
                   </label>
+                  </WithHelp>
                   <Input
                     id="base_api_url"
                     type="url"
@@ -698,7 +701,7 @@ export default function DatabaseForm({ initialData = null, isEdit = false, publi
                 </div>
 
                 <div id={fieldAnchorId("api_key")} className={`${cardClass} md:col-span-3`}>
-                  <label htmlFor="api_key" className={labelClass}>API Key (opcional)</label>
+                  <WithHelp help={"Clave de acceso a la API, solo si la plataforma la exige. Se guarda cifrada."}><label htmlFor="api_key" className={labelClass}>API Key (opcional)</label></WithHelp>
                   <Input
                     id="api_key"
                     type="password"
@@ -742,11 +745,12 @@ export default function DatabaseForm({ initialData = null, isEdit = false, publi
             </FormSection>
 
             {/* 4. Clasificación del catálogo */}
-            <FormSection id="platform-catalog" number={4} title="Clasificación del catálogo">
+            <FormSection id="platform-catalog" number={4} title="Clasificación del catálogo" help="Datos usados como filtros en la búsqueda del portal.">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <CatalogCheckboxGrid
                   field="institutions"
                   label="Institución responsable"
+                  help="Institución que administra o patrocina la plataforma."
                   items={catalogs.institutions}
                   selected={formData.institutions}
                   onToggle={(id) => toggleInList("institutions", id)}
@@ -755,6 +759,7 @@ export default function DatabaseForm({ initialData = null, isEdit = false, publi
                 <CatalogCheckboxGrid
                   field="languages"
                   label="Idiomas"
+                  help="Idiomas en los que se publica el contenido."
                   items={catalogs.languages}
                   selected={formData.languages}
                   onToggle={(id) => toggleInList("languages", id)}
@@ -768,6 +773,7 @@ export default function DatabaseForm({ initialData = null, isEdit = false, publi
                 <CatalogCheckboxGrid
                   field="countries"
                   label="País"
+                  help="País de origen de la plataforma."
                   items={catalogs.countries}
                   selected={formData.countries}
                   onToggle={(id) => toggleInList("countries", id)}
@@ -781,6 +787,7 @@ export default function DatabaseForm({ initialData = null, isEdit = false, publi
                 <CatalogCheckboxGrid
                   field="material_types"
                   label="Tipo de material"
+                  help="Tipos de recursos que ofrece: artículos, libros, tesis, etc."
                   items={catalogs.materialTypes}
                   selected={formData.material_types}
                   onToggle={(id) => toggleInList("material_types", id)}
@@ -794,6 +801,7 @@ export default function DatabaseForm({ initialData = null, isEdit = false, publi
               id="platform-academic"
               number={5}
               title="Clasificación académica (opcional)"
+              help="Relaciona la plataforma con programas de la universidad."
               description="Selecciona solo programas académicos. Las áreas del conocimiento las calcula el backend."
             >
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -818,7 +826,7 @@ export default function DatabaseForm({ initialData = null, isEdit = false, publi
             </FormSection>
 
             {/* 6. Sintaxis de búsqueda */}
-            <FormSection id="platform-syntax" number={6} title="Sintaxis de búsqueda">
+            <FormSection id="platform-syntax" number={6} title="Sintaxis de búsqueda" help="Cómo se arma la URL de búsqueda de la plataforma desde el portal.">
               <div id={fieldAnchorId("valid_sintaxis")} className={cardClass}>
                 <ValidSintaxisPanel
                   options={catalogs.sintaxis || []}
@@ -861,7 +869,8 @@ export default function DatabaseForm({ initialData = null, isEdit = false, publi
           >
             Cancelar
           </Button>
-          <div className="flex flex-col sm:flex-row gap-2">
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+            <HelpTip text="Guardar conserva los cambios como borrador. Publicar los hace visibles en el portal." />
             <Button
               type="submit"
               variant="outline"

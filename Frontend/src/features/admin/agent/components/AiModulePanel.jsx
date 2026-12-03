@@ -38,6 +38,7 @@ import {
   normalizeAvailableModels,
   validateAnalyticsRange,
 } from "@/features/admin/agent/agentAdminService";
+import HelpTip from "@/shared/components/HelpTip";
 
 const agentMutations = createAgentMutations(mutateAgent);
 const primaryButtonClass = "!border-[#7f1218] !bg-[#7f1218] hover:!bg-[#6a0f14]";
@@ -166,7 +167,7 @@ function ModelControlSection({ canUpdateModels }) {
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-lg font-bold text-[#1F242E]">Estado del modelo activo</h2>
+          <h2 className="text-lg font-bold text-[#1F242E]">Estado del modelo activo <HelpTip text="Qué modelo responde ahora y si hay un cambio de modelo en curso." className="ml-1" /></h2>
           <p className="text-sm text-[#6B758A]">
             Se carga un solo modelo a la vez. Antes de reemplazarlo se espera a que terminen los turnos aceptados.
           </p>
@@ -188,11 +189,13 @@ function ModelControlSection({ canUpdateModels }) {
         <MetricCard
           value={data?.active_model ? formatModelTitle(data.active_model) : "Sin selección"}
           label={phase === "ready" ? "Modelo activo actual" : "Modelo de origen"}
+          help="Modelo que atiende las consultas del asistente."
           delta={phaseMeta.label}
         />
         <MetricCard
           value={data?.pending_model ? formatModelTitle(data.pending_model) : "Ninguno"}
           label={data?.pending_model === data?.active_model && transitioning ? "Recuperación pendiente" : "Cambio pendiente"}
+          help="Modelo que se activará cuando terminen los turnos actuales."
           delta={
             data?.pending_model
               ? "Aún no está activo; esperando fin de transición"
@@ -202,6 +205,7 @@ function ModelControlSection({ canUpdateModels }) {
         <MetricCard
           value={String(data?.inflight ?? 0)}
           label="Turnos en curso (inflight)"
+          help="Preguntas que el asistente está procesando en este momento."
           delta="Turnos aceptados o en cola"
         />
       </div>
@@ -210,7 +214,7 @@ function ModelControlSection({ canUpdateModels }) {
       <div className="rounded-xl border border-[#DCE0E5] bg-white p-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2.5">
-            <span className="text-sm font-semibold text-[#1F242E]">Fase del controlador:</span>
+            <span className="text-sm font-semibold text-[#1F242E]">Fase del controlador: <HelpTip text="Listo, drenando turnos, cambiando modelo o error." className="ml-0.5" /></span>
             <Badge state={phaseMeta.state}>{phaseMeta.label}</Badge>
             <span className="text-sm text-[#6B758A]">{phaseMeta.description}</span>
           </div>
@@ -226,6 +230,7 @@ function ModelControlSection({ canUpdateModels }) {
               {busyAction === "cancel" ? "Restaurando origen…" : "Cancelar y restaurar origen"}
             </Button>
           )}
+          {canCancel && <HelpTip text="Anula el cambio pendiente y vuelve al modelo anterior." className="-ml-1" />}
         </div>
       </div>
 
@@ -259,7 +264,7 @@ function ModelControlSection({ canUpdateModels }) {
       {/* Catálogo de modelos disponibles */}
       <div className="space-y-3">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h3 className="text-base font-bold text-[#1F242E]">Modelos disponibles</h3>
+          <h3 className="text-base font-bold text-[#1F242E]">Modelos disponibles <HelpTip text="Pulsa «Cambiar a este modelo» para usarlo. El cambio espera a que terminen las consultas en curso." className="ml-1" /></h3>
           <p className="text-xs text-[#6B758A]">
             «Configurado» indica un perfil disponible para cargar. Solo el modelo marcado como «Activo» está listo para recibir consultas.
           </p>
@@ -468,7 +473,7 @@ function AgentAnalyticsSection() {
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="text-lg font-bold text-[#1F242E]">Filtros de analítica</h2>
+            <h2 className="text-lg font-bold text-[#1F242E]">Filtros de analítica <HelpTip text="Ajusta el periodo y la agrupación de las estadísticas. Pulsa Aplicar filtros." className="ml-1" /></h2>
             <p className="text-xs text-[#6B758A]">
               Fechas opcionales inclusivas. Las métricas cuentan consultas y chats anónimos, no personas únicas.
             </p>
@@ -486,7 +491,7 @@ function AgentAnalyticsSection() {
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <div className="space-y-1">
             <label htmlFor="analytics-kind" className="block text-xs font-semibold text-[#4B5563]">
-              Agrupación de ranking
+              Agrupación de ranking <HelpTip text="Agrupa las consultas por programa académico o por área de conocimiento." className="ml-1" />
             </label>
             <select
               id="analytics-kind"
@@ -501,7 +506,7 @@ function AgentAnalyticsSection() {
 
           <div className="space-y-1">
             <label htmlFor="analytics-since" className="block text-xs font-semibold text-[#4B5563]">
-              Desde (inclusiva)
+              Desde (inclusiva) <HelpTip text="Fecha inicial del periodo. Vacía: sin límite." className="ml-1" />
             </label>
             <input
               id="analytics-since"
@@ -514,7 +519,7 @@ function AgentAnalyticsSection() {
 
           <div className="space-y-1">
             <label htmlFor="analytics-until" className="block text-xs font-semibold text-[#4B5563]">
-              Hasta (inclusiva)
+              Hasta (inclusiva) <HelpTip text="Fecha final del periodo. Vacía: hasta hoy." className="ml-1" />
             </label>
             <input
               id="analytics-until"
@@ -527,7 +532,7 @@ function AgentAnalyticsSection() {
 
           <div className="space-y-1">
             <label htmlFor="analytics-limit" className="block text-xs font-semibold text-[#4B5563]">
-              Límite de temas ({MIN_ANALYTICS_LIMIT}–{MAX_ANALYTICS_LIMIT})
+              Límite de temas ({MIN_ANALYTICS_LIMIT}–{MAX_ANALYTICS_LIMIT}) <HelpTip text="Cantidad máxima de filas en el ranking." className="ml-1" />
             </label>
             <input
               id="analytics-limit"
@@ -555,6 +560,7 @@ function AgentAnalyticsSection() {
             <h3 className="flex items-center gap-2 text-base font-bold text-[#1F242E]">
               <BarChart3 className="h-4 w-4 text-[#7f1218]" aria-hidden="true" />
               Ranking de {kind === "area" ? "áreas de conocimiento" : "programas académicos"}
+              <HelpTip text="Temas más consultados al asistente en el periodo elegido." />
             </h3>
             <p className="mt-1 text-xs leading-5 text-[#6B758A]">
               Ranking denso: iguales frecuencias comparten posición (1, 1, 2…). Un tema se cuenta una vez por turno;
@@ -588,12 +594,12 @@ function AgentAnalyticsSection() {
             <table className="w-full min-w-[640px] border-collapse text-sm">
               <thead>
                 <tr className="bg-[#EEF0F3] text-left text-xs uppercase tracking-wider text-[#68707C]">
-                  <th scope="col" className="px-3 py-2.5 font-semibold w-24">Tier</th>
+                  <th scope="col" className="px-3 py-2.5 font-semibold w-24">Tier <HelpTip text="Posición en el ranking. Empates comparten posición." className="ml-1" /></th>
                   <th scope="col" className="px-3 py-2.5 font-semibold">
                     {kind === "area" ? "Área de conocimiento" : "Programa académico"}
                   </th>
                   <th scope="col" className="px-3 py-2.5 font-semibold w-48">Consultas</th>
-                  <th scope="col" className="px-3 py-2.5 font-semibold w-36 text-right">Conversaciones</th>
+                  <th scope="col" className="px-3 py-2.5 font-semibold w-36 text-right">Conversaciones <HelpTip text="Chats distintos en los que apareció. No cuenta personas." className="ml-1" /></th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#EEF0F3]">
@@ -643,6 +649,7 @@ function AgentAnalyticsSection() {
             <h3 className="flex items-center gap-2 text-base font-bold text-[#1F242E]">
               <MessageSquareText className="h-4 w-4 text-[#7f1218]" aria-hidden="true" />
               Consultas frecuentes
+              <HelpTip text="Preguntas más repetidas al asistente, agrupadas por texto." />
             </h3>
             <p className="mt-1 text-xs leading-5 text-[#6B758A]">
               Hasta 100 textos normalizados por mayúsculas y espacios (no agrupa paráfrasis semánticas). No existe
@@ -692,9 +699,9 @@ function AgentAnalyticsSection() {
               <thead>
                 <tr className="bg-[#EEF0F3] text-left text-xs uppercase tracking-wider text-[#68707C]">
                   <th scope="col" className="px-3 py-2.5 font-semibold w-14">#</th>
-                  <th scope="col" className="px-3 py-2.5 font-semibold">Consulta normalizada</th>
+                  <th scope="col" className="px-3 py-2.5 font-semibold">Consulta normalizada <HelpTip text="Texto de la pregunta sin diferencias de mayúsculas ni espacios." className="ml-1" /></th>
                   <th scope="col" className="px-3 py-2.5 font-semibold w-28 text-right">Consultas</th>
-                  <th scope="col" className="px-3 py-2.5 font-semibold w-36 text-right">Conversaciones</th>
+                  <th scope="col" className="px-3 py-2.5 font-semibold w-36 text-right">Conversaciones <HelpTip text="Chats distintos en los que apareció. No cuenta personas." className="ml-1" /></th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#EEF0F3]">
@@ -745,7 +752,7 @@ export default function AiModulePanel({ initialTab = "modelos" }) {
     <section className="space-y-5 text-[#1F242E]">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-[30px] leading-[41px] font-bold">Módulo de IA</h1>
+          <h1 className="text-[30px] leading-[41px] font-bold">Módulo de IA <HelpTip text="Controla el modelo que usa el asistente de búsqueda y revisa estadísticas de uso." className="align-middle" /></h1>
           <p className="mt-2 text-[15px] text-[#6B758A]">
             Administra el modelo activo del asistente de búsqueda y consulta la analítica anónima de uso.
           </p>
@@ -755,6 +762,7 @@ export default function AiModulePanel({ initialTab = "modelos" }) {
             Ver conversaciones
           </Button>
         )}
+        {canViewConversations && <HelpTip text="Revisa los chats anónimos que los usuarios tuvieron con el asistente." className="self-center -ml-2" />}
       </header>
 
       {viewerQuery.isPending ? (

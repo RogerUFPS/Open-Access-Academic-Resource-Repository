@@ -28,6 +28,7 @@ import {
   RefreshCw,
   RotateCcw
 } from "lucide-react";
+import HelpTip, { WithHelp } from "@/shared/components/HelpTip";
 
 export default function DatabaseTable() {
   const router = useRouter();
@@ -310,6 +311,7 @@ export default function DatabaseTable() {
         <div>
           <h1 className="text-3xl font-extrabold text-gray-900 tracking-tight">
             {showArchived ? "Bases de datos eliminadas" : "Bases de datos"}
+            <HelpTip text={showArchived ? "Plataformas eliminadas. Puedes restaurarlas al listado activo." : "Plataformas y bases de datos que se muestran en el directorio público."} className="ml-2" />
           </h1>
         </div>
         {showArchived ? (
@@ -329,13 +331,13 @@ export default function DatabaseTable() {
             >
               <Archive className="w-4 h-4 text-gray-600" />
               <span>Ver eliminadas</span>
-            </button>
+            </button><HelpTip text={"Muestra las plataformas eliminadas para consultarlas o restaurarlas."} />
             <Link href="/admin/bases-de-datos/nueva">
               <button className="bg-[#7f1218] hover:bg-[#6a0f14] text-white font-medium text-sm rounded-lg px-4 py-2.5 flex items-center gap-2 shadow-xs transition-all cursor-pointer">
                 <Plus className="w-4 h-4" />
                 <span>Nuevo recurso</span>
               </button>
-            </Link>
+            </Link><HelpTip text={"Registra una nueva plataforma. Se crea como borrador hasta publicarla."} />
           </div>
         )}
       </div>
@@ -359,7 +361,7 @@ export default function DatabaseTable() {
       <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
         {/* Buscar con Debounce 400ms */}
         <div className="bg-white border border-gray-200 rounded-xl p-2.5 shadow-2xs flex flex-col justify-center focus-within:border-gray-400">
-          <label className="text-[10px] text-gray-400 font-medium tracking-wide uppercase block">Buscar</label>
+          <WithHelp help={"Filtra por nombre, institución o URL mientras escribes."}><label className="text-[10px] text-gray-400 font-medium tracking-wide uppercase block">Buscar</label></WithHelp>
           <div className="flex items-center gap-2">
             <Search className="w-3.5 h-3.5 text-gray-400 shrink-0" />
             <input
@@ -374,7 +376,7 @@ export default function DatabaseTable() {
 
         {/* Registro */}
         <div className="bg-white border border-gray-200 rounded-xl p-2.5 shadow-2xs flex flex-col justify-center">
-          <label className="text-[10px] text-gray-400 font-medium tracking-wide uppercase block">Registro</label>
+          <WithHelp help={"Filtra según si la plataforma exige crear cuenta para consultarla."}><label className="text-[10px] text-gray-400 font-medium tracking-wide uppercase block">Registro</label></WithHelp>
           <select
             value={registrationFilter}
             onChange={(e) => {
@@ -391,7 +393,7 @@ export default function DatabaseTable() {
 
         {/* Tipo de acceso */}
         <div className="bg-white border border-gray-200 rounded-xl p-2.5 shadow-2xs flex flex-col justify-center">
-          <label className="text-[10px] text-gray-400 font-medium tracking-wide uppercase block">Tipo de acceso</label>
+          <WithHelp help={"Filtra según si ofrece texto completo o solo resúmenes."}><label className="text-[10px] text-gray-400 font-medium tracking-wide uppercase block">Tipo de acceso</label></WithHelp>
           <select
             value={accessTextFilter}
             onChange={(e) => {
@@ -408,7 +410,7 @@ export default function DatabaseTable() {
 
         {/* Estado */}
         <div className="bg-white border border-gray-200 rounded-xl p-2.5 shadow-2xs flex flex-col justify-center">
-          <label className="text-[10px] text-gray-400 font-medium tracking-wide uppercase block">Estado</label>
+          <WithHelp help={"Borrador: no visible. Publicado: visible en el portal. Obsoleto: retirado."}><label className="text-[10px] text-gray-400 font-medium tracking-wide uppercase block">Estado</label></WithHelp>
           <select
             value={statusFilter}
             onChange={(e) => {
@@ -434,9 +436,9 @@ export default function DatabaseTable() {
               <tr className="bg-gray-100/90 text-[11px] font-bold text-gray-500 uppercase tracking-wider border-b border-gray-200/60">
                 <th className="py-3 px-6">RECURSO</th>
                 <th className="py-3 px-6">TIPO</th>
-                <th className="py-3 px-6">ESTADO</th>
-                <th className="py-3 px-6">ÚLTIMA REVISIÓN</th>
-                <th className="py-3 px-6 text-center">ACCIONES</th>
+                <th className="py-3 px-6">ESTADO <HelpTip text="Borrador: no visible. Publicado: visible en el portal. Obsoleto: retirado." className="ml-1" /></th>
+                <th className="py-3 px-6">ÚLTIMA REVISIÓN <HelpTip text="Fecha de la última modificación del registro." className="ml-1" /></th>
+                <th className="py-3 px-6 text-center">ACCIONES <HelpTip text="Ver, editar, publicar, marcar obsoleta o eliminar. Pasa el cursor sobre cada ícono para ver su nombre." className="ml-1" /></th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100 text-xs">

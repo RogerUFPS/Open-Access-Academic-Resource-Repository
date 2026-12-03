@@ -7,6 +7,7 @@ import { buildSelectionFilters, getHarvestProvider } from "@/features/admin/harv
 import { queryStatus, useAllPlatforms, useCatalogEntry, useFilterOptions } from "@/features/admin/harvesting/queries";
 import HarvestFilters, { getProviderFilterFields } from "./HarvestFilters";
 import { useHarvestingApi } from "./HarvestingProvider";
+import HelpTip from "@/shared/components/HelpTip";
 
 const SUMMARY_LABELS = { country: "País", publisher: "Editorial", language: "Idioma", title: "Título", subject: "Tema" };
 const CATALOG_ENDPOINTS = { country: "/api/catalog/countries/", publisher: "/api/catalog/editorials/", language: "/api/catalog/languages/" };
@@ -72,7 +73,7 @@ export function ScheduleFiltersEditor({ schedule, onSaved, onCancel }) {
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-3 rounded-lg border border-[#DCE0E5] p-4" aria-busy={saving || loading}>
-      <p className="font-semibold">Editar filtros de la programación #{schedule.id}</p>
+      <p className="font-semibold">Editar filtros de la programación #{schedule.id} <HelpTip text="Cambia qué revistas se importan en las próximas ejecuciones." className="ml-1" /></p>
       <p className="text-xs text-[#68707C]">{schedule.platform_names?.join(", ")}. Los cambios aplican a las próximas ejecuciones; las cosechas ya creadas conservan su selección. Deja un campo vacío para no filtrar por él.</p>
       {loading && <Notice live>Cargando filtros disponibles…</Notice>}
       {loadError && <Notice variant="error" live>{loadError}</Notice>}
@@ -84,6 +85,7 @@ export function ScheduleFiltersEditor({ schedule, onSaved, onCancel }) {
       <div className="flex flex-wrap gap-3">
         <Button type="submit" size="small" disabled={saving || loading || Boolean(loadError) || !provider || !fields.length}>{saving ? "Guardando…" : "Guardar filtros"}</Button>
         <Button variant="quiet" size="small" disabled={saving || loading || !Object.values(values).some((value) => value !== "" && value != null)} onClick={() => setValues({})}>Quitar todos</Button>
+        <HelpTip text="Quitar todos deja la programación sin filtros: importará cualquier revista." className="self-center" />
         <Button variant="quiet" size="small" disabled={saving} onClick={onCancel}>Cancelar</Button>
       </div>
     </form>

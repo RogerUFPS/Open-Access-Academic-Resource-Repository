@@ -5,6 +5,7 @@ import { Check, PencilLine, Plus } from "lucide-react";
 import { capitalizeWords } from "@/lib/utils";
 import { platformService } from "../services/platformService";
 import { ValidSintaxisEditor } from "./ValidSintaxisEditor";
+import HelpTip from "@/shared/components/HelpTip";
 
 function SyntaxSummary({ syntax }) {
   const booleans = Array.isArray(syntax.booleans) ? syntax.booleans : [];
@@ -106,21 +107,22 @@ export function ValidSintaxisPanel({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span id="valid_sintaxis-label" className="text-[11px] font-medium text-gray-500">
           Selecciona la sintaxis de búsqueda que admite la plataforma
+          <HelpTip text="Define cómo el portal arma la URL de búsqueda en esta plataforma." className="ml-1.5" />
         </span>
         {!editor && (
           <div className="flex flex-wrap gap-2">
             {canCreate && (
-              <button
+              <><button
                 type="button"
                 onClick={openCreate}
                 className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold hover:bg-slate-50"
               >
                 <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                 Crear nueva sintaxis
-              </button>
+              </button><HelpTip text={"Crea una nueva plantilla de búsqueda si ninguna existente sirve."} className="self-center" /></>
             )}
             {canUpdate && (
-              <button
+              <><button
                 type="button"
                 onClick={openEdit}
                 disabled={!selected}
@@ -129,7 +131,7 @@ export function ValidSintaxisPanel({
               >
                 <PencilLine className="h-3.5 w-3.5" aria-hidden="true" />
                 Editar sintaxis existente
-              </button>
+              </button><HelpTip text={"Modifica la sintaxis seleccionada. Afecta a todas las plataformas que la usan."} className="self-center" /></>
             )}
           </div>
         )}

@@ -1,5 +1,6 @@
 "use client";
 
+import HelpTip from "@/shared/components/HelpTip";
 import { useEffect, useRef, useState } from "react";
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, ChevronDown, Search, X } from "lucide-react";
@@ -12,7 +13,7 @@ const SEARCH_DEBOUNCE_MS = 300;
  * Selector único con búsqueda sobre un catálogo paginado (`results` / `next`).
  * `value` es el ID seleccionado (número o "") y `onChange` recibe el ID numérico o "".
  */
-export default function CatalogSelect({ id, label, endpoint, labelField = "name", valueField = "id", value, onChange, disabled = false, placeholder = "Todos" }) {
+export default function CatalogSelect({ id, label, help, endpoint, labelField = "name", valueField = "id", value, onChange, disabled = false, placeholder = "Todos" }) {
   const queryClient = useQueryClient();
   const containerRef = useRef(null);
   const [open, setOpen] = useState(false);
@@ -76,7 +77,7 @@ export default function CatalogSelect({ id, label, endpoint, labelField = "name"
   return (
     <div ref={containerRef} className="relative min-w-0" onKeyDown={(event) => { if (event.key === "Escape") setOpen(false); }}>
       <div className={`flex min-h-[68px] min-w-0 flex-col gap-[5px] rounded-lg border bg-white p-3 ${open ? "border-primary" : "border-[#DCE0E5]"} ${disabled ? "opacity-60" : ""}`}>
-        <span id={`${id}-label`} className="text-xs leading-[18px] tracking-[0.1px] text-[#68707C]">{label}</span>
+        <span className="flex items-center gap-1.5"><span id={`${id}-label`} className="text-xs leading-[18px] tracking-[0.1px] text-[#68707C]">{label}</span>{help && <HelpTip text={help} />}</span>
         <div className="flex items-center gap-2">
           <button
             type="button"

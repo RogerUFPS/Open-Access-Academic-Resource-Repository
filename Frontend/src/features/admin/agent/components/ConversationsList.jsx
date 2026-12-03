@@ -17,6 +17,7 @@ import {
   getConversations,
   hasAgentPermission,
 } from "@/features/admin/agent/agentAdminService";
+import HelpTip from "@/shared/components/HelpTip";
 
 const outlineButtonClass = "!border-[#7f1218] !text-[#7f1218]";
 
@@ -104,12 +105,14 @@ export default function ConversationsList() {
     {
       key: "turn_count",
       label: "TURNOS",
+      help: "Número de preguntas y respuestas en la conversación.",
       width: "10%",
       render: (row) => <span className="font-semibold text-[#1F242E]">{row.turn_count ?? 0}</span>,
     },
     {
       key: "has_unclear",
       label: "CLASIFICACIÓN",
+      help: "Poco clara: el asistente no pudo responder con seguridad en algún turno.",
       width: "20%",
       render: (row) =>
         row.has_unclear ? (
@@ -135,6 +138,7 @@ export default function ConversationsList() {
     {
       key: "actions",
       label: "ACCIONES",
+      help: "Abre la conversación para revisar cada turno.",
       width: "12%",
       render: (row) => (
         <Button
@@ -154,7 +158,7 @@ export default function ConversationsList() {
     <section className="space-y-4 text-[#1F242E]">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-[30px] leading-[41px] font-bold">Conversaciones del asistente</h1>
+          <h1 className="text-[30px] leading-[41px] font-bold">Conversaciones del asistente <HelpTip text="Chats anónimos con el asistente IA, útiles para detectar respuestas a mejorar." className="align-middle" /></h1>
           <p className="mt-2 text-[15px] text-[#6B758A]">
             Auditoría técnica de chats anónimos y seguimiento de conversaciones con respuestas poco claras.
           </p>
@@ -220,6 +224,7 @@ export default function ConversationsList() {
                     </button>
                   );
                 })}
+                <HelpTip text="Filtra según si la conversación tuvo respuestas poco claras." />
               </div>
               <p className="text-xs font-medium text-[#6B758A]">
                 Total en vista: <span className="font-bold text-[#1F242E]">{pageData.totalItems}</span>

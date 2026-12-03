@@ -8,6 +8,7 @@ import { CatalogActionDialog, CatalogEntryDialog } from "./CatalogEntryDialog";
 import { useToast } from "@/components/ui/use-toast";
 import { extractApiErrorText } from "@/shared/services/apiClient";
 import { isMissingPage, readPage } from "@/shared/utils/pagination";
+import HelpTip from "@/shared/components/HelpTip";
 
 const PAGE_SIZE_OPTIONS = [10, 20, 50];
 const PAGE_SIZE_DEFAULT = 20;
@@ -106,6 +107,7 @@ export default function CatalogManager({ resource, permissions, active }) {
           <p className="mt-1 text-sm text-slate-600">{config.description}</p>
         </div>
         {permissions.create && (
+          <span className="flex items-center gap-2">
           <button
             type="button"
             onClick={() => setDialog({ mode: "create" })}
@@ -114,6 +116,8 @@ export default function CatalogManager({ resource, permissions, active }) {
             <Plus className="h-4 w-4" aria-hidden="true" />
             Nuevo
           </button>
+          <HelpTip text="Agrega un nuevo registro a este catálogo." />
+          </span>
         )}
       </header>
 
@@ -144,6 +148,7 @@ export default function CatalogManager({ resource, permissions, active }) {
         >
           {showArchived ? "Ver vigentes" : "Ver archivados"}
         </button>
+        <HelpTip text="Alterna entre registros en uso y registros archivados que puedes restaurar." />
         <label className="flex items-center gap-2 text-sm text-slate-600">
           Mostrar
           <select
@@ -176,11 +181,11 @@ export default function CatalogManager({ resource, permissions, active }) {
           <thead className="bg-slate-100 text-xs font-semibold text-slate-700">
             <tr>
               {config.fields.map((field) => (
-                <th scope="col" key={field.name} className="px-5 py-3.5">{field.label}</th>
+                <th scope="col" key={field.name} className="px-5 py-3.5">{field.label}{field.help && <HelpTip text={field.help} className="ml-1" />}</th>
               ))}
               {showArchived && <th scope="col" className="px-5 py-3.5">Motivo de eliminación</th>}
               {showArchived && <th scope="col" className="px-5 py-3.5">Archivado</th>}
-              {actionsAvailable && <th scope="col" className="px-5 py-3.5 text-right">Acciones</th>}
+              {actionsAvailable && <th scope="col" className="px-5 py-3.5 text-right">Acciones <HelpTip text={showArchived ? "Restaura el registro al catálogo vigente." : "Editar cambia el registro. Archivar lo retira sin borrarlo."} className="ml-1" /></th>}
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
