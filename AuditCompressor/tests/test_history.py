@@ -1,9 +1,10 @@
 import datetime as dt
 import unittest
+from unittest import mock
 
 from app.config import ConfigurationError
 from app.duckdb_session import register_parquet_key
-from app.history import query_history
+from app.history import list_snapshots, query_history
 from app.manifest import SnapshotRange
 from app.snapshots import SnapshotIntegrityError, create_snapshot
 from tests.support import SOURCE, END, START, TEST_KEY, FakeStorage, audit_connection
@@ -54,6 +55,15 @@ class QueryHistoryTests(unittest.TestCase):
         self.assertEqual(first["timestamp"], "2025-01-01T00:00:00.000000+00:00")
         self.assertIsNone(first["changes"])
         self.assertEqual(second["changes"], {"nested": {"a": [1, 2]}})
+
+    def test_lists_snapshots_newest_first_without_downloading(self):
+        with mock.patch("app.history.SnapshotStorage.from_settings", return_value=self.storage):
+            manifests = list_snapshots(mock.Mock(), SOURCE)
+        self.assertEqual(
+            [(manifest.snapshot_id, manifest.row_count) for manifest in manifests],
+            [(SECOND.snapshot_id, 1), (FIRST.snapshot_id, 3)],
+        )
+        self.assertEqual(self.storage.downloaded, [])
 
     def test_range_without_snapshots_is_empty(self):
         page = self.query(END + 2 * DAY, END + 3 * DAY)

@@ -120,6 +120,16 @@ def query_history(
     )
 
 
+def list_snapshots(settings: Settings, source: SourceSettings) -> list[Manifest]:
+    """Snapshots de la fuente, del más reciente al más antiguo. Solo lee manifests."""
+    storage = SnapshotStorage.from_settings(settings.storage)
+    return sorted(
+        list_manifests(storage, source),
+        key=lambda manifest: manifest.range.start,
+        reverse=True,
+    )
+
+
 def read_history(
     settings: Settings,
     source: SourceSettings,

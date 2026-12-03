@@ -205,6 +205,37 @@ class OffloadEndpointTests(EndpointTestCase):
         self.offload.assert_not_called()
 
 
+class SnapshotListEndpointTests(EndpointTestCase):
+    def setUp(self):
+        super().setUp()
+        self.listing = self.patch("list_snapshots", return_value=[MANIFEST])
+
+    def test_lists_every_archived_snapshot_with_its_row_count(self):
+        response = self.client.get("/sources/auditlog/snapshots", headers=HEADERS)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.json()["snapshots"],
+            [{
+                "snapshot_id": MANIFEST.snapshot_id,
+                "start": START.isoformat(),
+                "end": END.isoformat(),
+                "row_count": 3,
+            }],
+        )
+
+    def test_requires_api_key_and_known_source(self):
+        self.assertEqual(self.client.get("/sources/auditlog/snapshots").status_code, 401)
+        self.assertEqual(
+            self.client.get("/sources/desconocida/snapshots", headers=HEADERS).status_code, 404
+        )
+        self.listing.assert_not_called()
+
+    def test_unconfigured_storage_is_503(self):
+        self.listing.side_effect = ConfigurationError("sin S3")
+        response = self.client.get("/sources/auditlog/snapshots", headers=HEADERS)
+        self.assertEqual(response.status_code, 503)
+
+
 class AnomalyEndpointTests(EndpointTestCase):
     SNAPSHOT_ID = MANIFEST.snapshot_id
 

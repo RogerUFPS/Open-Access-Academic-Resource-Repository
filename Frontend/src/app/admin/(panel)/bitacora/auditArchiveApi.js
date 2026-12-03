@@ -24,6 +24,14 @@ export function getArchivedPage(source, { startDate, endDate, page = 1, pageSize
   );
 }
 
+/**
+ * Semestres con registros archivados de la fuente, del más reciente al más antiguo:
+ * [{ label, snapshot_id, start_date, end_date, row_count }]. end_date es exclusivo.
+ */
+export function getArchivedSemesters(source, options = {}) {
+  return apiClient.get(`${ARCHIVE_SOURCES[source].endpoint}semesters/`, {}, options);
+}
+
 /** Semestres ya comprimidos con registros que esperan decisión. */
 export function getAnomalies(options = {}) {
   return apiClient.get("/api/audit/archive-anomalies/", {}, options);
@@ -68,23 +76,6 @@ export function semesterOf(year, month) {
   return month <= 6
     ? { label: `${year}-I`, startDate: isoDate(year, 1, 1), endDate: isoDate(year, 7, 1) }
     : { label: `${year}-II`, startDate: isoDate(year, 7, 1), endDate: isoDate(year + 1, 1, 1) };
-}
-
-/** Los `count` semestres anteriores al actual, del más reciente al más antiguo. */
-export function pastSemesters(count = 8, today = new Date()) {
-  const result = [];
-  let year = today.getFullYear();
-  let firstHalf = today.getMonth() < 6;
-  for (let i = 0; i < count; i += 1) {
-    if (firstHalf) {
-      year -= 1;
-      firstHalf = false;
-    } else {
-      firstHalf = true;
-    }
-    result.push(semesterOf(year, firstHalf ? 1 : 7));
-  }
-  return result;
 }
 
 /** Etiqueta del semestre de un snapshot a partir de su inicio (ISO UTC). */

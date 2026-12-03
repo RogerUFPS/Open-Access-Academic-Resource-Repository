@@ -26,7 +26,7 @@ from .config import (
     UnknownSourceError,
     get_settings,
 )
-from .history import MAX_PAGE_SIZE, read_history
+from .history import MAX_PAGE_SIZE, list_snapshots, read_history
 from .manifest import SNAPSHOT_ID_PATTERN, SnapshotRange
 from .offload import (
     OffloadDisabledError,
@@ -193,6 +193,33 @@ def _anomaly_errors(source: SourceSettings, snapshot_id: str, work):
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, detail=_NOT_CONFIGURED) from exc
     finally:
         _archive_lock.release()
+
+
+@app.get("/sources/{source_name}/snapshots", dependencies=[Depends(require_api_key)])
+def get_snapshots(
+    settings: Annotated[Settings, Depends(get_settings)],
+    source: Annotated[SourceSettings, Depends(get_source)],
+) -> dict[str, Any]:
+    """Semestres archivados (con o sin offload), del más reciente al más antiguo.
+
+    Solo lee los manifests: no descarga ni descifra ningún Parquet.
+    """
+    try:
+        manifests = list_snapshots(settings, source)
+    except ConfigurationError as exc:
+        logger.error("Listado de snapshots no disponible: %s", exc)
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, detail=_NOT_CONFIGURED) from exc
+    return {
+        "snapshots": [
+            {
+                "snapshot_id": manifest.snapshot_id,
+                "start": manifest.range.start.isoformat(),
+                "end": manifest.range.end.isoformat(),
+                "row_count": manifest.row_count,
+            }
+            for manifest in manifests
+        ]
+    }
 
 
 @app.get("/sources/{source_name}/closed-snapshots", dependencies=[Depends(require_api_key)])

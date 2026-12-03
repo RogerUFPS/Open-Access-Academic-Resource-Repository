@@ -2,9 +2,11 @@ import datetime as dt
 import ipaddress
 import math
 import re
+from zoneinfo import ZoneInfo
 
 from auditlog.models import LogEntry
 from auditlog.registry import auditlog
+from django.conf import settings
 from django.contrib.contenttypes.models import ContentType
 from django_filters.rest_framework import DjangoFilterBackend
 from drf_spectacular.utils import extend_schema, extend_schema_view
@@ -31,6 +33,7 @@ from .serializers import (
     ArchiveAnomalySerializer,
     ArchivedAuditPageSerializer,
     ArchivedAuditQuerySerializer,
+    ArchivedSemesterSerializer,
     AuditActionSerializer,
     AuditLogDetailSerializer,
     AuditLogListSerializer,
@@ -283,6 +286,78 @@ class ArchivedAuditLogView(ArchivedAuditView):
 class ArchivedSuperadminEventView(ArchivedAuditView):
     archive_source = "superadmin_events"
     audited_model = SuperadminAuditEvent
+
+
+def archived_semester(snapshot, timezone):
+    """Snapshot de AuditCompressor (UTC) → semestre en fechas locales de la institución."""
+    start = dt.datetime.fromisoformat(snapshot["start"]).astimezone(timezone).date()
+    end = dt.datetime.fromisoformat(snapshot["end"]).astimezone(timezone).date()
+    return {
+        "label": f"{start.year}-{'I' if start.month <= 6 else 'II'}",
+        "snapshot_id": snapshot["snapshot_id"],
+        "start_date": start,
+        "end_date": end,
+        "row_count": int(snapshot["row_count"]),
+    }
+
+
+class ArchivedSemestersView(APIView):
+    """Semestres que tienen registros archivados, para elegir qué consultar.
+
+    Solo lee los manifests (no descarga ni descifra registros), por eso no se
+    registra como acceso en la auditoría: la consulta de registros sí. Mismo
+    permiso que la consulta de su fuente (audit.<recurso>.view).
+    """
+
+    archive_source: str
+
+    def get(self, request):
+        timezone = ZoneInfo(settings.AUDIT_ARCHIVE_TIMEZONE)
+        try:
+            with AuditArchiveClient() as client:
+                snapshots = client.snapshots(self.archive_source)
+        except ArchiveIntegrityError as exc:
+            raise ArchiveIntegrityFailed() from exc
+        except (ArchiveUnavailable, ArchiveConflict) as exc:
+            raise ArchiveServiceUnavailable() from exc
+        semesters = [
+            archived_semester(snapshot, timezone)
+            for snapshot in snapshots
+            if int(snapshot.get("row_count") or 0) > 0  # semestres vacíos no se ofrecen
+        ]
+        semesters.sort(key=lambda semester: semester["start_date"], reverse=True)
+        return Response(ArchivedSemesterSerializer(semesters, many=True).data)
+
+
+_SEMESTERS_SCHEMA = {
+    "tags": ["Auditoría"],
+    "responses": {200: ArchivedSemesterSerializer(many=True), 502: None, 503: None},
+}
+
+
+@extend_schema(
+    summary="Semestres archivados de la auditoría general",
+    description=(
+        "Semestres con registros de auditoría general archivados, del más reciente al más "
+        "antiguo, con start_date/end_date listos para consultar archived-logs. No descarga "
+        "registros. Requiere audit.archived-logs.view."
+    ),
+    **_SEMESTERS_SCHEMA,
+)
+class ArchivedAuditLogSemestersView(ArchivedSemestersView):
+    archive_source = "auditlog"
+
+
+@extend_schema(
+    summary="Semestres archivados de eventos de superadmin",
+    description=(
+        "Semestres con eventos de superadmin archivados, del más reciente al más antiguo. "
+        "No descarga registros. Requiere audit.archived-superadmin-events.view."
+    ),
+    **_SEMESTERS_SCHEMA,
+)
+class ArchivedSuperadminEventSemestersView(ArchivedSemestersView):
+    archive_source = "superadmin_events"
 
 
 # Fuente de AuditCompressor → (consulta de sus registros en la base, serializer).
