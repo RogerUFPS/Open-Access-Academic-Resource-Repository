@@ -9,14 +9,18 @@ const STATES = {
   missing: { label: "Sin URL", className: "bg-gray-100 text-gray-600 border-gray-200" },
 };
 
-export function LinkStatusBadge({ status, label }) {
+// `reason`: motivo de la última comprobación en español (check_reason_display),
+// por ejemplo "Certificado vencido". Vacío cuando no hay observaciones.
+export function LinkStatusBadge({ status, label, reason }) {
   const state = STATES[status ?? "missing"] || STATES.unverified;
   return (
     <span
-      className={`inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full border ${state.className}`}
+      title={reason || undefined}
+      className={`inline-flex flex-wrap items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full border ${state.className}`}
     >
       {label && <span className="font-medium opacity-80">{label}:</span>}
       {state.label}
+      {reason && <span className="font-medium opacity-90">· {reason}</span>}
     </span>
   );
 }

@@ -26,6 +26,9 @@ function sanitizePayload(data) {
   return clean;
 }
 
+// Esperas tras encolar la verificación de enlaces de una revista (ms).
+const LINK_CHECK_POLL_MS = [3000, 3000, 4000, 5000, 5000];
+
 export const journalService = {
   /**
    * List journals (supports ?search=..., pagination, ordering)
@@ -105,13 +108,34 @@ export const journalService = {
   },
 
   /**
-   * Verifica los enlaces de todas las asociaciones de la revista
-   * (POST /api/journals/{id}/check-links/). Responde
-   * { journal, publishable, platforms: [{ relation_id, public_url_status,
-   * journal_url_status, is_serving, ... }] }. Requiere platforms.check_link.
+   * Verifica los enlaces de todas las asociaciones de la revista.
+   *
+   * POST /api/journals/{id}/check-links/ solo encola (202, prioridad 9: se
+   * atiende antes que la cosecha y las rondas automáticas). Después se lee el
+   * estado real en el detalle (GET /api/journals/{id}/), con algunos reintentos
+   * mientras queden URLs sin verificar. Devuelve
+   * { run_id, journal, publishable, platforms: [{ relation_id,
+   * public_url_status, journal_url_status, is_serving, ... }] }.
+   * Requiere platforms.check_link.
    */
   checkJournalLinks: async (id) => {
-    return apiClient.post(`/api/journals/${id}/check-links/`, {});
+    const queued = await apiClient.post(`/api/journals/${id}/check-links/`, {});
+    let detail = null;
+    for (const waitMs of LINK_CHECK_POLL_MS) {
+      await new Promise((resolve) => setTimeout(resolve, waitMs));
+      detail = await apiClient.get(`/api/journals/${id}/`);
+      const pending = (detail?.platforms ?? []).some(
+        (entry) => entry.public_url_status === "unverified" || entry.journal_url_status === "unverified",
+      );
+      if (!pending) break;
+    }
+    const platforms = detail?.platforms ?? [];
+    return {
+      run_id: queued?.run_id ?? null,
+      journal: Number(id),
+      platforms,
+      publishable: platforms.some((entry) => entry.is_serving === true),
+    };
   },
 
   /**

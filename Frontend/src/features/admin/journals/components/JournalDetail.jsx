@@ -602,8 +602,8 @@ export default function JournalDetail({ journalId }) {
                               {resolvePlatformName(entry)}
                             </p>
                             <div className="flex flex-wrap gap-1.5 mt-2">
-                              <LinkStatusBadge label="URL pública" status={entry.public_url_status} />
-                              <LinkStatusBadge label="URL de la revista" status={entry.journal_url_status} />
+                              <LinkStatusBadge label="URL pública" status={entry.public_url_status} reason={entry.public_url_reason} />
+                              <LinkStatusBadge label="URL de la revista" status={entry.journal_url_status} reason={entry.journal_url_reason} />
                               <ServingBadge serving={entry.is_serving === true} />
                             </div>
                           </div>

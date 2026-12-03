@@ -35,7 +35,8 @@ function journalChecklist(journal, platforms) {
 export default function PublishJournalModal({ journal, isOpen, onClose, onSuccess }) {
   const [publishing, setPublishing] = useState(false);
   const [publicationErrors, setPublicationErrors] = useState({ fields: {}, message: null });
-  // Resultado de la última verificación (POST /api/journals/{id}/check-links/).
+  // Estado leído tras encolar la verificación (journalService.checkJournalLinks).
+  // Publicar no espera más: el Backend decide con el último estado guardado.
   const [checkedPlatforms, setCheckedPlatforms] = useState(null);
   const [step, setStep] = useState(null); // null | "checking" | "publishing"
   const viewer = useViewer();
@@ -134,8 +135,8 @@ export default function PublishJournalModal({ journal, isOpen, onClose, onSucces
                 <li key={entry.relation_id ?? entry.platform ?? entry.id} className="text-xs space-y-1">
                   <span className="font-semibold text-gray-800">{entry.name}</span>
                   <div className="flex flex-wrap gap-1.5">
-                    <LinkStatusBadge label="Pública" status={entry.public_url_status} />
-                    <LinkStatusBadge label="Revista" status={entry.journal_url_status} />
+                    <LinkStatusBadge label="Pública" status={entry.public_url_status} reason={entry.public_url_reason} />
+                    <LinkStatusBadge label="Revista" status={entry.journal_url_status} reason={entry.journal_url_reason} />
                     <ServingBadge serving={entry.is_serving === true} />
                   </div>
                 </li>

@@ -69,6 +69,8 @@ function platformRowsFromRecord(platforms) {
       relation_id: p.relation_id ?? null,
       public_url_status: p.public_url_status ?? null,
       journal_url_status: p.journal_url_status ?? null,
+      public_url_reason: p.public_url_reason || "",
+      journal_url_reason: p.journal_url_reason || "",
       is_serving: Boolean(p.is_serving),
       saved: { platform: String(platformId), journal_url: p.journal_url || "" },
     };
@@ -271,6 +273,8 @@ export default function JournalForm({ initialData = null, isEdit = false, publis
           is_public: checked.is_public,
           public_url_status: checked.public_url_status,
           journal_url_status: checked.journal_url_status,
+          public_url_reason: checked.public_url_reason,
+          journal_url_reason: checked.journal_url_reason,
           is_serving: checked.is_serving,
           saved: checked.saved,
         };
@@ -743,8 +747,8 @@ export default function JournalForm({ initialData = null, isEdit = false, publis
                         <div className="flex flex-wrap items-center gap-1.5 mb-4" aria-live="polite">
                           {rowMatchesSaved(row) ? (
                             <>
-                              <LinkStatusBadge label="URL pública" status={row.public_url_status} />
-                              <LinkStatusBadge label="URL de la revista" status={row.journal_url_status} />
+                              <LinkStatusBadge label="URL pública" status={row.public_url_status} reason={row.public_url_reason} />
+                              <LinkStatusBadge label="URL de la revista" status={row.journal_url_status} reason={row.journal_url_reason} />
                               <ServingBadge serving={row.is_serving} />
                             </>
                           ) : (
