@@ -12,6 +12,9 @@ export default function HelpTip({ text, side = "top", className = "", label = "A
   const [open, setOpen] = useState(false);
   const pinned = useRef(false);
   const closeTimer = useRef(null);
+  // Abierto solo por hover: al cerrar no se devuelve el foco al botón,
+  // para no sacar al usuario del campo en el que está escribiendo.
+  const hoverOnly = useRef(false);
 
   if (!text) return null;
 
@@ -21,6 +24,7 @@ export default function HelpTip({ text, side = "top", className = "", label = "A
   };
   const show = () => {
     cancelClose();
+    if (!open) hoverOnly.current = true;
     setOpen(true);
   };
   const hide = () => {
@@ -46,6 +50,7 @@ export default function HelpTip({ text, side = "top", className = "", label = "A
           onClick={(event) => {
             event.preventDefault();
             event.stopPropagation();
+            hoverOnly.current = false;
             pinned.current = !pinned.current || !open;
             setOpen(pinned.current);
           }}
@@ -62,6 +67,9 @@ export default function HelpTip({ text, side = "top", className = "", label = "A
           onMouseEnter={cancelClose}
           onMouseLeave={hide}
           onOpenAutoFocus={(event) => event.preventDefault()}
+          onCloseAutoFocus={(event) => {
+            if (hoverOnly.current) event.preventDefault();
+          }}
           onClick={(event) => event.stopPropagation()}
           className="z-[1000] max-w-64 rounded-lg bg-gray-900 px-3 py-2 text-left text-[11px] font-normal normal-case leading-snug tracking-normal text-white shadow-lg animate-in fade-in zoom-in-90 duration-150"
         >

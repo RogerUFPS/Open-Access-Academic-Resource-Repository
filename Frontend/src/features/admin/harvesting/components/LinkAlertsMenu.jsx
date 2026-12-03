@@ -54,7 +54,8 @@ export default function LinkAlertsMenu({ open, onClose }) {
     if (!open) return undefined;
     panelRef.current?.focus();
     const onKey = (event) => {
-      if (event.key === "Escape") onClose();
+      // Si un popover (p. ej. un HelpTip) ya consumió el Escape, no cerrar el panel.
+      if (event.key === "Escape" && !event.defaultPrevented) onClose();
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);

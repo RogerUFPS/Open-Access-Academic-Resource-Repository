@@ -59,10 +59,10 @@ export default function HarvestExecutions({ rows, onRefresh, busy = false, capti
       return <Badge state={row.state === "completed" && row.records_failed > 0 ? "warning" : state.badge}>{state.label}</Badge>;
     } },
     { key: "started_at", label: "INICIO", width: "19%", muted: true, render: (row) => formatDate(row.started_at) },
-    { key: "duration", label: "DURACIÓN", help: "Tiempo activo de la ejecución, sin contar pausas.", width: "12%", muted: true, render: (row) => (
+    { key: "duration", label: "DURACIÓN", help: "Tiempo activo de la ejecución, sin contar pausas.", width: "15%", muted: true, render: (row) => (
       <span className="whitespace-nowrap tabular-nums" title="Horas:minutos:segundos">{row.duration?.split(".")[0] || "—"}</span>
     ) },
-    { key: "result", label: "RESULTADO", help: "Revistas añadidas, actualizadas y fallidas.", width: "25%", render: (row) => {
+    { key: "result", label: "RESULTADO", help: "Revistas añadidas, actualizadas y fallidas.", width: "22%", render: (row) => {
       const errorMessage = formatHarvestError(row.error_message);
       return (
         <div>
