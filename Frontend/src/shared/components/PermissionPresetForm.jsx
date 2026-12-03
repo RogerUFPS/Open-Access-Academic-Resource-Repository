@@ -7,6 +7,7 @@ import FormField from "@/shared/components/FormField";
 import AccountFeedback from "@/shared/components/AccountFeedback";
 import { useAccountsApi } from "@/shared/components/AccountsProvider";
 import UserPermissionMatrix, { normalizeCatalog, permissionsForCatalog, valueFor, enableRequiredViews, presetPermissionsAreValid } from "@/shared/components/UserPermissionMatrix";
+import HelpTip from "@/shared/components/HelpTip";
 
 const listUrl = "/admin/usuarios?vista=presets";
 const primary = "!h-[42px] !border-[#7f1218] !bg-[#7f1218] hover:!bg-[#6a0f14]";
@@ -94,7 +95,7 @@ export default function PermissionPresetForm({ presetId }) {
 
   return <section className="space-y-3 text-[#1F242E]">
     <header>
-      <h1 className="text-[30px] leading-[41px] font-bold">{editing ? "Editar preset" : "Crear preset"}</h1>
+      <h1 className="text-[30px] leading-[41px] font-bold">{editing ? "Editar preset" : "Crear preset"} <HelpTip text="Marca los permisos que incluirá esta plantilla." className="align-middle" /></h1>
       <p className="mt-3 text-[15px] text-[#6B758A]">{editing ? `Define los permisos del preset ${data?.preset?.name || "seleccionado"} para aplicarlos a usuarios administrativos.` : "Asigna un nombre al nuevo preset y selecciona los permisos que incluirá."}</p>
     </header>
     {error && <AccountFeedback error={error} sessionRequired={sessionRequired} retry={!data ? () => setRefresh((value) => value + 1) : undefined} />}
@@ -102,7 +103,7 @@ export default function PermissionPresetForm({ presetId }) {
     {data && <form onSubmit={save} className="space-y-3" aria-busy={busy}>
       <div className="grid min-h-[92px] grid-cols-[52px_minmax(0,1fr)] items-center gap-3.5 rounded-[10px] bg-white px-[18px] py-4 sm:grid-cols-[52px_minmax(0,1fr)_auto]">
         <span aria-hidden="true" className="flex size-[52px] items-center justify-center rounded-full bg-[#7f1218] font-bold text-white">PR</span>
-        <FormField compact id="preset-name" label="Nombre del preset *" placeholder="Escriba el nombre del preset" required value={name} disabled={!editable || busy} onChange={(event) => setName(event.target.value)} />
+        <FormField compact id="preset-name" label="Nombre del preset *" help="Nombre descriptivo, p. ej. Editor de revistas." placeholder="Escriba el nombre del preset" required value={name} disabled={!editable || busy} onChange={(event) => setName(event.target.value)} />
         <div className="col-span-2 flex items-center justify-between gap-2 sm:col-span-1 sm:items-end sm:flex-col">
           <span className={`rounded-full px-3 py-1 text-xs font-semibold ${!editing || data.preset?.is_active === false ? "bg-[#EEF0F3] text-[#68707C]" : "bg-[#E8FAF0] text-[#0F8C45]"}`}>{!editing ? "Nuevo" : data.preset.is_active === false ? "Inactivo" : "Activo"}</span>
           <p aria-live="polite" className="text-[13px] font-semibold">{count} de {rules.length} permisos {editing ? "del preset" : "seleccionados"}</p>
@@ -111,6 +112,7 @@ export default function PermissionPresetForm({ presetId }) {
       <UserPermissionMatrix catalog={data.catalog} isChecked={isChecked} isInherited={() => false} disabled={!editable || busy} onChange={(entry, enabled) => update([entry], enabled)} />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Button variant="outline" className={outline} disabled={!editable || busy || !rules.length} onClick={() => update(rules, !allSelected)}>{allSelected ? "Quitar selección" : "Seleccionar todos"}</Button>
+        <HelpTip text="Marca o desmarca todos los permisos del preset." className="-ml-1 mr-auto" />
         <div className="flex gap-3">
           {busy ? <Button variant="outline" className={outline} disabled>Cancelar</Button> : <Button href={listUrl} variant="outline" className={outline}>Cancelar</Button>}
           <Button type="submit" className={`${primary} min-w-40`} disabled={!editable || busy || !name.trim()}>{busy ? "Guardando…" : editing ? "Guardar preset" : "Crear preset"}</Button>
