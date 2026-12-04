@@ -180,6 +180,16 @@ class SuperadminEventSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
 
+class ArchivedSemesterSerializer(serializers.Serializer):
+    """Semestre con registros archivados, listo para consultar con start_date/end_date."""
+
+    label = serializers.CharField(help_text="Etiqueta del semestre, p. ej. 2026-I.")
+    snapshot_id = serializers.CharField()
+    start_date = serializers.DateField(help_text="Primer día (zona de la institución).")
+    end_date = serializers.DateField(help_text="Día siguiente al último (fin exclusivo).")
+    row_count = serializers.IntegerField(help_text="Registros archivados en el semestre.")
+
+
 class ArchiveAnomalySerializer(serializers.Serializer):
     """Semestre ya comprimido con registros que esperan decisión."""
 

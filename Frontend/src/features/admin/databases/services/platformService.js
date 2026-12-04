@@ -2,6 +2,8 @@ import { apiClient, deleteMultipart, uploadMultipart } from "@/shared/services/a
 import { extractResults, fetchAllPages } from "@/shared/services/catalogService";
 
 const LINK_CHECK_LOGS_ENDPOINT = "/api/platforms/link-check-logs/";
+// Esperas tras encolar la verificación de una URL (ms): prioridad 9, suele bastar la primera.
+const LINK_CHECK_POLL_MS = [2000, 2000, 3000, 4000, 5000, 6000];
 
 const FORBIDDEN_FIELDS = [
   "status",
@@ -142,14 +144,37 @@ export const platformService = {
   },
 
   /**
-   * Check / Register public URL (POST /api/platforms/{id}/check-link/)
-   * If url is provided and non-empty, send { url }. If empty or null, send empty body {}.
+   * Registra (si se envía) y verifica la URL pública (POST /api/platforms/{id}/check-link/).
+   *
+   * El endpoint solo encola (202 { run_id }, prioridad 9). Luego se consulta el
+   * LinkCheckLog vigente hasta que lo haya producido esa ronda (check_run ===
+   * run_id). Devuelve ese registro ({ verification_status, ... }); si la cola
+   * tarda más que la espera, devuelve el último estado conocido con
+   * `pending: true`.
    */
   checkLink: async (id, url = null) => {
     const cleanUrl = typeof url === "string" ? url.trim() : null;
     const body = cleanUrl ? { url: cleanUrl } : {};
-    return apiClient.post(`/api/platforms/${id}/check-link/`, body);
+    const queued = await apiClient.post(`/api/platforms/${id}/check-link/`, body);
+    let latest = null;
+    for (const waitMs of LINK_CHECK_POLL_MS) {
+      await new Promise((resolve) => setTimeout(resolve, waitMs));
+      const page = await apiClient.get(LINK_CHECK_LOGS_ENDPOINT, {
+        platform: id, journal_platform__isnull: "true", current: "true", page_size: 1,
+      });
+      latest = extractResults(page)[0] ?? null;
+      if (latest && latest.check_run === queued?.run_id) return latest;
+    }
+    return { ...(latest ?? { verification_status: "unverified" }), pending: true };
   },
+
+  /**
+   * Encola la verificación de TODOS los enlaces de la plataforma: URL pública y
+   * URL de cada revista asociada (POST /api/platforms/{id}/check-links/,
+   * 202 { run_id }, prioridad 5). No espera: los resultados llegan al historial
+   * y a /admin/alertas a medida que el worker los procesa.
+   */
+  checkAllLinks: async (id) => apiClient.post(`/api/platforms/${id}/check-links/`, {}),
 
   /**
    * Get valid syntax options (GET /api/platforms/valid-sintaxis/)

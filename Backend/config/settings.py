@@ -1,6 +1,7 @@
 import os
 
 from celery.schedules import crontab
+from kombu import Exchange, Queue
 from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
 
@@ -55,6 +56,20 @@ CELERY_BROKER_URL = os.getenv(
     "amqp://harvest:harvest@rabbitmq:5672//",
 )
 CELERY_TASK_DEFAULT_QUEUE = "harvesting"
+# `harvesting` admite prioridad (0–10, mayor = antes): cosecha y verificación
+# automática salen con 1; la verificación de enlaces pedida a mano, con 5 o 9
+# (apps/platforms/link_queue.py). Las colas del agente no cambian.
+# Cambiar los argumentos de una cola existente exige recrearla en RabbitMQ
+# (Backend/docs/MONITOREO_ENLACES.md §12, despliegue).
+CELERY_TASK_QUEUES = (
+    Queue(
+        "harvesting", Exchange("harvesting"), routing_key="harvesting",
+        queue_arguments={"x-max-priority": 10},
+    ),
+    Queue("agent", Exchange("agent"), routing_key="agent"),
+    Queue("agent-control", Exchange("agent-control"), routing_key="agent-control"),
+)
+CELERY_TASK_DEFAULT_PRIORITY = 1
 CELERY_TASK_ROUTES = {
     "apps.agent.process_turn": {"queue": "agent"},
     "apps.agent.advance_switch": {"queue": "agent-control"},
@@ -96,7 +111,6 @@ CELERY_BEAT_SCHEDULE = {
 }
 SCHEDULER_API_URL = os.getenv("SCHEDULER_API_URL", "http://backend:8000")
 SCHEDULER_API_TOKEN = os.getenv("SCHEDULER_API_TOKEN", "")
-LINK_CHECK_BATCH_SIZE = max(1, int(os.getenv("LINK_CHECK_BATCH_SIZE", "50")))
 AGENT_SNAPSHOT_CACHE_SECONDS = max(
     0, int(os.getenv("AGENT_SNAPSHOT_CACHE_SECONDS", "300"))
 )

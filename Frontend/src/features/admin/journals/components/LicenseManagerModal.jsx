@@ -15,6 +15,7 @@ import {
   FileText,
   CheckCircle2,
 } from "lucide-react";
+import HelpTip from "@/shared/components/HelpTip";
 
 // El contenido se monta solo mientras el modal está abierto: cada apertura
 // arranca con el formulario limpio, sin reiniciar estado dentro de un efecto.
@@ -210,7 +211,7 @@ function LicenseManagerDialog({ onClose, onLicensesUpdated }) {
         {/* Create License Input */}
         <form onSubmit={handleCreate} className="mt-4 shrink-0">
           <label className="text-[11px] font-bold text-gray-700 uppercase tracking-wide block mb-1.5">
-            Nueva Licencia
+            Nueva Licencia <HelpTip text="Escribe el nombre de la licencia y pulsa Crear para añadirla al catálogo." className="ml-1" />
           </label>
           <div className="flex items-center gap-2">
             <Input
@@ -240,7 +241,7 @@ function LicenseManagerDialog({ onClose, onLicensesUpdated }) {
         <div className="mt-5 flex-1 overflow-y-auto pr-1 space-y-2 min-h-48 border-t border-gray-100 pt-4">
           <div className="flex items-center justify-between text-[11px] font-bold text-gray-400 uppercase tracking-wide px-2">
             <span>Nombre de la Licencia</span>
-            <span>Acciones</span>
+            <span>Acciones <HelpTip text="Editar cambia el nombre en todas las revistas. Eliminar la quita del catálogo." className="ml-1" /></span>
           </div>
 
           {loading ? (
@@ -358,6 +359,7 @@ function LicenseManagerDialog({ onClose, onLicensesUpdated }) {
               <label htmlFor="license-delete-explanation" className="text-xs font-semibold text-gray-700">
                 Explicación / Motivo de eliminación
               </label>
+              <HelpTip text="Motivo que queda registrado en la bitácora. Es obligatorio." className="ml-1.5" />
               <textarea
                 id="license-delete-explanation"
                 rows={3}

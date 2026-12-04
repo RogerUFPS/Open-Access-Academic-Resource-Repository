@@ -3,6 +3,7 @@
 import { AlertCircle, Check, CheckCircle2, Circle, XCircle } from "lucide-react";
 import { capitalizeWords } from "@/lib/utils";
 import { errorSummary } from "@/shared/utils/formErrors";
+import HelpTip from "@/shared/components/HelpTip";
 
 export const fieldErrorId = (field) => `${field}-error`;
 export const fieldAnchorId = (field) => `field-${field}`;
@@ -24,7 +25,7 @@ export function FieldError({ field, message }) {
 }
 
 /** Tarjeta de sección con título, descripción y separación visual. */
-export function FormSection({ id, number, title, description, aside, children }) {
+export function FormSection({ id, number, title, description, help, aside, children }) {
   const titleId = `${id}-title`;
   return (
     <section
@@ -40,6 +41,7 @@ export function FormSection({ id, number, title, description, aside, children })
               </span>
             )}
             {title}
+            {help && <HelpTip text={help} />}
           </h2>
           {description && <p className="text-[11px] text-gray-500 mt-0.5">{description}</p>}
         </div>
@@ -95,13 +97,16 @@ export function FormErrorSummary({ message, fieldErrors }) {
 }
 
 /** Lista de requisitos de publicación con su estado. */
-export function PublishChecklist({ items, title = "Requisitos para publicar", description }) {
+export function PublishChecklist({ items, title = "Requisitos para publicar", description, help = "Condiciones que deben cumplirse para poder publicar el registro en el portal público." }) {
   const done = items.filter((item) => item.done).length;
   const complete = done === items.length;
   return (
     <div className="rounded-2xl border border-gray-200 bg-white p-4 shadow-2xs space-y-3">
       <div className="flex items-center justify-between gap-2">
-        <h3 className="text-xs font-bold uppercase tracking-wide text-gray-700">{title}</h3>
+        <h3 className="text-xs font-bold uppercase tracking-wide text-gray-700 flex items-center gap-1.5">
+          {title}
+          {help && <HelpTip text={help} />}
+        </h3>
         <span
           className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
             complete ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"
@@ -123,6 +128,7 @@ export function PublishChecklist({ items, title = "Requisitos para publicar", de
             )}
             <span className="min-w-0">
               <span className={item.done ? "text-gray-800" : "text-gray-600"}>{item.label}</span>
+              {item.help && <HelpTip text={item.help} className="ml-1" />}
               <span className="sr-only">{item.done ? " (cumplido)" : " (pendiente)"}</span>
               {item.hint && <span className="block text-[10px] text-gray-500">{item.hint}</span>}
             </span>
@@ -134,7 +140,7 @@ export function PublishChecklist({ items, title = "Requisitos para publicar", de
 }
 
 /** Selector múltiple en cuadrícula para catálogos cortos. */
-export function CatalogCheckboxGrid({ field, label, items, selected, onToggle, renderLabel, error, required = false }) {
+export function CatalogCheckboxGrid({ field, label, help, items, selected, onToggle, renderLabel, error, required = false }) {
   const labelId = `${field}-label`;
   return (
     <div
@@ -145,6 +151,7 @@ export function CatalogCheckboxGrid({ field, label, items, selected, onToggle, r
         <span id={labelId} className="text-[11px] font-bold text-gray-700 uppercase tracking-wider block">
           {label}
           {required && <span className="text-[#C8102E]"> *</span>}
+          {help && <HelpTip text={help} className="ml-1.5" />}
         </span>
         <span className="text-[10px] bg-slate-100 text-slate-600 font-semibold px-2 py-0.5 rounded-full">
           {selected.length} seleccionados

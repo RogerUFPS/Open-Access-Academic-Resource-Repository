@@ -18,6 +18,7 @@ import {
   getConversationDetail,
   hasAgentPermission,
 } from "@/features/admin/agent/agentAdminService";
+import HelpTip from "@/shared/components/HelpTip";
 
 const TURN_STATUS_META = {
   completed: { label: "Completado", state: "success" },
@@ -86,7 +87,7 @@ export default function ConversationDetail({ conversationId }) {
             Volver a conversaciones
           </Button>
           <div>
-            <h1 className="text-[28px] leading-[36px] font-bold">Detalle de conversación</h1>
+            <h1 className="text-[28px] leading-[36px] font-bold">Detalle de conversación <HelpTip text="Cada turno muestra la pregunta, la respuesta del asistente y su estado." className="align-middle" /></h1>
             <p className="mt-1 font-mono text-xs text-[#6B758A]">ID: {conversationId}</p>
           </div>
         </div>

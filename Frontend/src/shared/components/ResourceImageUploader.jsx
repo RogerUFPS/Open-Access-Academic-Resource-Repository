@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { AlertTriangle, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { extractApiErrorText } from "@/shared/services/apiClient";
+import HelpTip from "@/shared/components/HelpTip";
 
 const MAX_SIZE = 5 * 1024 * 1024;
 const ACCEPTED_TYPES = ["image/jpeg", "image/png", "image/gif", "image/webp"];
@@ -239,6 +240,7 @@ export function ResourceImageUploader({
               Eliminar
             </button>
           )}
+          <HelpTip text="Formatos JPG, PNG, GIF o WEBP. La imagen se muestra en el portal público." className="ml-2" />
           {selectedFile && <p className="mt-2 truncate text-slate-600">{selectedFile.name} · {(selectedFile.size / 1024 / 1024).toFixed(2)} MB</p>}
           {uploading && <p className="mt-2 text-slate-500">Subiendo imagen…</p>}
         </div>

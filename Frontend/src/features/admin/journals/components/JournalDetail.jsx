@@ -29,6 +29,7 @@ import {
   FileText,
   Lock,
 } from "lucide-react";
+import HelpTip from "@/shared/components/HelpTip";
 
 function renderStatusBadge(journal) {
   if (journal?.active) {
@@ -387,9 +388,10 @@ export default function JournalDetail({ journalId }) {
               <Edit3 className="w-3.5 h-3.5 text-gray-600" />
               Editar
             </Button>
-          </Link>
+          </Link><HelpTip text={"Modifica los datos de la revista. Si está activa, queda inactiva hasta publicarla de nuevo."} className="-ml-1" />
 
           {!journal.active && (
+            <>
             <Button
               onClick={() => setPublishModalOpen(true)}
               disabled={actionBusy}
@@ -398,6 +400,8 @@ export default function JournalDetail({ journalId }) {
               <CheckCircle2 className="w-3.5 h-3.5" />
               Publicar
             </Button>
+            <HelpTip text="Revisa los requisitos, asigna licencias y hace visible la revista en el portal." className="-ml-1" />
+            </>
           )}
 
           {journal.active && (
@@ -411,7 +415,7 @@ export default function JournalDetail({ journalId }) {
               >
                 <FileText className="w-3.5 h-3.5 text-purple-600" />
                 Actualizar Licencias
-              </Button>
+              </Button><HelpTip text={"Cambia las licencias asignadas sin despublicar la revista."} className="-ml-1" />
 
               <Button
                 onClick={handleDeactivate}
@@ -420,7 +424,7 @@ export default function JournalDetail({ journalId }) {
               >
                 <Ban className="w-3.5 h-3.5" />
                 Desactivar
-              </Button>
+              </Button><HelpTip text={"Retira la revista del portal sin eliminarla."} className="-ml-1" />
             </>
           )}
         </div>
@@ -433,6 +437,7 @@ export default function JournalDetail({ journalId }) {
               <CardTitle className="text-base font-bold text-gray-900 flex items-center gap-2">
                 <Globe className="w-4 h-4 text-[#7f1218]" />
                 Información General
+                <HelpTip text="Datos básicos de identificación de la revista." />
               </CardTitle>
             </CardHeader>
             <CardContent className="pt-6 space-y-4">
@@ -486,7 +491,7 @@ export default function JournalDetail({ journalId }) {
                 </div>
 
                 <div>
-                  <span className="text-xs uppercase tracking-wide text-gray-500 font-semibold block">APC</span>
+                  <span className="text-xs uppercase tracking-wide text-gray-500 font-semibold block">APC <HelpTip text="Cobro a los autores por publicar (Article Processing Charge)." className="ml-1" /></span>
                   <div className="mt-1.5 p-2.5 bg-slate-50 border border-slate-100 rounded-lg flex items-center">
                     <span
                       className={`inline-block px-2.5 py-1 rounded-md text-xs font-semibold ${
@@ -502,7 +507,7 @@ export default function JournalDetail({ journalId }) {
 
                 <div>
                   <span className="text-xs uppercase tracking-wide text-gray-500 font-semibold block">
-                    Licencias
+                    Licencias <HelpTip text="Licencias de uso del contenido de la revista." className="ml-1" />
                   </span>
                   <div className="mt-1.5 p-2.5 bg-slate-50 border border-slate-100 rounded-lg">
                     {Array.isArray(journal.licenses) && journal.licenses.length > 0 ? (
@@ -554,6 +559,7 @@ export default function JournalDetail({ journalId }) {
                 <CardTitle className="text-base font-bold text-gray-900 flex items-center gap-2">
                   <Database className="w-4 h-4 text-[#7f1218]" />
                   Indexación / Bases de Datos
+                  <HelpTip text="Plataformas donde está alojada la revista y estado de sus enlaces." />
                 </CardTitle>
                 {canCheckLinks && associatedPlatforms.length > 0 && (
                   <Button
@@ -602,8 +608,8 @@ export default function JournalDetail({ journalId }) {
                               {resolvePlatformName(entry)}
                             </p>
                             <div className="flex flex-wrap gap-1.5 mt-2">
-                              <LinkStatusBadge label="URL pública" status={entry.public_url_status} />
-                              <LinkStatusBadge label="URL de la revista" status={entry.journal_url_status} />
+                              <LinkStatusBadge label="URL pública" status={entry.public_url_status} reason={entry.public_url_reason} />
+                              <LinkStatusBadge label="URL de la revista" status={entry.journal_url_status} reason={entry.journal_url_reason} />
                               <ServingBadge serving={entry.is_serving === true} />
                             </div>
                           </div>
@@ -641,7 +647,7 @@ export default function JournalDetail({ journalId }) {
                         {entry.journal_url && (
                           <div>
                             <span className="text-xs uppercase tracking-wide text-gray-500 font-semibold block">
-                              URL de la revista (contextual)
+                              URL de la revista (contextual) <HelpTip text="Enlace directo a la revista dentro de esta plataforma." className="ml-1" />
                             </span>
                             <div className="mt-1.5 p-3 bg-blue-50 border border-blue-200/80 rounded-lg flex items-center justify-between gap-2">
                               <div className="flex items-center gap-2 truncate">
@@ -703,12 +709,13 @@ export default function JournalDetail({ journalId }) {
               <CardTitle className="text-base font-bold text-gray-900 flex items-center gap-2">
                 <Building2 className="w-4 h-4 text-emerald-600" />
                 Clasificación y Relaciones
+                <HelpTip text="Datos usados como filtros en la búsqueda del portal." />
               </CardTitle>
             </CardHeader>
             <CardContent className="pt-6 space-y-4">
               <div>
                 <span className="text-xs uppercase tracking-wide text-gray-500 font-semibold block">
-                  Áreas de Conocimiento (automáticas)
+                  Áreas de Conocimiento (automáticas) <HelpTip text="Se calculan a partir de los programas académicos." className="ml-1" />
                 </span>
                 <div className="mt-1.5 p-2.5 bg-slate-50 border border-slate-100 rounded-lg">
                   {journal.knowledge_areas && journal.knowledge_areas.length > 0 ? (
@@ -738,7 +745,7 @@ export default function JournalDetail({ journalId }) {
 
               <div>
                 <span className="text-xs uppercase tracking-wide text-gray-500 font-semibold block">
-                  Programas Académicos
+                  Programas Académicos <HelpTip text="Programas de la universidad a los que sirve la revista." className="ml-1" />
                 </span>
                 <div className="mt-1.5 p-2.5 bg-slate-50 border border-slate-100 rounded-lg">
                   {journal.academic_programs && journal.academic_programs.length > 0 ? (
@@ -824,6 +831,7 @@ export default function JournalDetail({ journalId }) {
               <CardTitle className="text-base font-bold text-gray-900 flex items-center gap-2">
                 <UserCheck className="w-4 h-4 text-purple-600" />
                 Auditoría y Trazabilidad
+                <HelpTip text="Quién creó, publicó y modificó por última vez el registro." />
               </CardTitle>
             </CardHeader>
             <CardContent className="pt-6 space-y-3">

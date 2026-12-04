@@ -226,22 +226,24 @@ export async function getConfirmedIdsOnPage(rows, signal) {
 }
 
 /**
- * Plataformas de "todos los resultados filtrados" (menos las exclusiones).
+ * Enlaces (IDs) y plataformas de "todos los resultados filtrados" (menos las exclusiones).
  * Solo se ejecuta cuando el usuario selecciona todo: recorre las páginas del
  * filtro en el servidor porque la API no ofrece un resumen de selección.
  */
 export async function getFilteredPlatformIds(query, excludedIds, signal) {
   const excluded = new Set(excludedIds.map(String));
   const platformIds = new Set();
-  let count = 0;
+  const linkIds = [];
   for (let pageNumber = 1; ; pageNumber += 1) {
     const page = await list("/api/platforms/link-check-logs/", { ...query, page: pageNumber, page_size: 100 }, signal);
     page.results.forEach((row) => {
       if (excluded.has(String(row.id))) return;
-      count += 1;
+      linkIds.push(row.id);
       platformIds.add(String(typeof row.platform === "object" ? row.platform?.id : row.platform));
     });
-    if (!page.next || page.results.length === 0) return { count, platformIds: [...platformIds] };
+    if (!page.next || page.results.length === 0) {
+      return { count: linkIds.length, platformIds: [...platformIds], linkIds };
+    }
   }
 }
 
@@ -314,17 +316,9 @@ export function getHarvestSources(platforms) {
   return platforms.filter((platform) => platform.is_harvestable === true);
 }
 
-function checkPlatformLink(platformId, url, mutateAction) {
-  return request(`/api/platforms/${platformId}/check-link/`, {
-    method: "POST",
-    body: url === undefined ? {} : { url },
-  }, mutateAction);
-}
-
-// Verifica la URL general y todas las relaciones Journal–Platform vigentes (síncrono, 200).
-function checkPlatformLinks(platformId, mutateAction) {
-  return request(`/api/platforms/${platformId}/check-links/`, { method: "POST" }, mutateAction);
-}
+// Toda verificación de enlaces es asíncrona: responde 202 { run_id, task_id, mode, priority }
+// y el resultado aparece en /api/platforms/link-check-logs/ cuando el worker termina.
+// Verificar una plataforma completa se hace desde su ficha (platformService.checkAllLinks).
 
 // Encola la verificación global de enlaces vigentes (202: solo confirma el encolado).
 function checkAllLinksAsync(mutateAction) {
@@ -334,6 +328,16 @@ function checkAllLinksAsync(mutateAction) {
 // Encola reintentos de enlaces vigentes con 1–4 fallos consecutivos (202).
 function checkFailedLinksAsync(mutateAction) {
   return request("/api/platforms/check-failed-links/", { method: "POST" }, mutateAction);
+}
+
+// Encola solo las caídas confirmadas vigentes (5+ fallos) para ver si se recuperaron (202).
+function checkConfirmedLinksAsync(mutateAction) {
+  return request("/api/platforms/check-confirmed-links/", { method: "POST" }, mutateAction);
+}
+
+// Encola exactamente los enlaces seleccionados (IDs de LinkCheckLog vigentes, prioridad 9).
+function checkSelectedLinks(ids, mutateAction) {
+  return request("/api/platforms/link-check-logs/check/", { method: "POST", body: { ids } }, mutateAction);
 }
 
 function createSchedule(payload, mutateAction) {
@@ -386,10 +390,10 @@ function resumeHarvest(id, mutateAction) {
 
 export function createHarvestingApi(mutateAction) {
   return {
-    checkPlatformLink: (id, url) => checkPlatformLink(id, url, mutateAction),
-    checkPlatformLinks: (id) => checkPlatformLinks(id, mutateAction),
     checkAllLinksAsync: () => checkAllLinksAsync(mutateAction),
     checkFailedLinksAsync: () => checkFailedLinksAsync(mutateAction),
+    checkConfirmedLinksAsync: () => checkConfirmedLinksAsync(mutateAction),
+    checkSelectedLinks: (ids) => checkSelectedLinks(ids, mutateAction),
     createSchedule: (payload) => createSchedule(payload, mutateAction),
     updateScheduleFilters: (id, filters) => updateScheduleFilters(id, filters, mutateAction),
     deactivateSchedule: (id, explanation) => deactivateSchedule(id, explanation, mutateAction),

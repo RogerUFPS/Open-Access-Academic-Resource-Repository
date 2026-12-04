@@ -7,6 +7,7 @@ import UserPresetSelector from "@/shared/components/UserPresetSelector";
 import UserPermissionMatrix, { normalizeCatalog, permissionsForCatalog, valueFor, enableRequiredViews, presetPermissionsAreValid } from "@/shared/components/UserPermissionMatrix";
 import { hasAccountPermission } from "@/shared/services/apiClient";
 import { useAccountsApi } from "@/shared/components/AccountsProvider";
+import HelpTip from "@/shared/components/HelpTip";
 
 function inheritedPermissions(user) {
   const result = {};
@@ -176,7 +177,7 @@ export default function UserPermissions({ userId, initialUser, onDone }) {
   return (
     <section className="space-y-3 text-[#1F242E]">
       <header>
-        <h1 className="text-[30px] leading-[41px] font-bold">Permisos de usuario</h1>
+        <h1 className="text-[30px] leading-[41px] font-bold">Permisos de usuario <HelpTip text="Marca las acciones que este usuario puede realizar en cada sección." className="align-middle" /></h1>
         <p className="mt-3 text-[15px] text-[#6B758A]">Configura los accesos individuales de {displayName} según sus responsabilidades.</p>
       </header>
       {notice && <p role="status" className="rounded-lg bg-[#E8FAF0] p-3 text-sm text-[#0F8C45]">{notice}</p>}
@@ -202,7 +203,9 @@ export default function UserPermissions({ userId, initialUser, onDone }) {
         <UserPermissionMatrix catalog={data.catalog} isChecked={isChecked} isInherited={isInherited} disabled={!editable || busy} onChange={(entry, enabled) => updateRules([entry], enabled)} />
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Button variant="outline" className="!h-[42px] !border-[#7f1218] !text-[#7f1218]" disabled={!editable || busy || !editableRules.length} onClick={() => updateRules(editableRules, !allSelected)}>{allSelected ? "Quitar selección" : "Seleccionar todos"}</Button>
-          <div className="flex gap-3">
+          <HelpTip text="Marca o desmarca todos los permisos editables." className="-ml-1 mr-auto" />
+          <div className="flex items-center gap-3">
+            <HelpTip text="Guardar aplica los permisos marcados. Heredado: viene de un preset. Necesario: requerido por otra acción." />
             {onDone ? <Button variant="outline" disabled={busy} onClick={onDone}>Volver a usuarios</Button> : <Button variant="outline" className="!h-[42px] !border-[#7f1218] !text-[#7f1218]" href="/admin/usuarios">Cancelar</Button>}
             <Button type="submit" className="!h-[42px] !border-[#7f1218] !bg-[#7f1218] hover:!bg-[#6a0f14]" disabled={!editable || busy || !rules.length}>{busy ? "Guardando…" : "Guardar permisos"}</Button>
           </div>

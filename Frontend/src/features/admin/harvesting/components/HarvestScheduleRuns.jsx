@@ -7,6 +7,7 @@ import { getScheduleHarvests, IMMEDIATE_HARVEST_ENABLED, SCHEDULE_HARVESTS_PAGE_
 import { isMissingPage, readPage } from "@/shared/utils/pagination";
 import HarvestExecutions from "./HarvestExecutions";
 import { useHarvestingApi } from "./HarvestingProvider";
+import HelpTip from "@/shared/components/HelpTip";
 
 export default function HarvestScheduleRuns({ scheduleId, revision, busy }) {
   const { runDueSchedules } = useHarvestingApi();
@@ -76,7 +77,7 @@ export default function HarvestScheduleRuns({ scheduleId, revision, busy }) {
   return (
     <section className="flex flex-col gap-3.5 rounded-xl border border-[#DCE0E5] bg-white p-5" aria-labelledby="created-runs-title" aria-busy={loading || busy || executing}>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id="created-runs-title" className="text-[21px] leading-7 font-semibold min-[541px]:text-2xl min-[541px]:leading-8">Ejecuciones de la programación #{scheduleId}</h2>
+        <h2 id="created-runs-title" className="text-[21px] leading-7 font-semibold min-[541px]:text-2xl min-[541px]:leading-8">Ejecuciones de la programación #{scheduleId} <HelpTip text="Estado de las ejecuciones generadas por esta programación." className="ml-1" /></h2>
         <Button variant="quiet" size="small" disabled={!IMMEDIATE_HARVEST_ENABLED || loading || busy || executing} title={IMMEDIATE_HARVEST_ENABLED ? undefined : "Disponible en un próximo sprint"} onClick={updateExecutions}>{executing ? "Ejecutando…" : "Actualizar ejecuciones"}</Button>
       </div>
       <p className="text-xs text-[#68707C]">Estado actualizado cada 5 minutos. También se actualiza inmediatamente al cambiar ejecuciones o al solicitar una ejecución manual.</p>

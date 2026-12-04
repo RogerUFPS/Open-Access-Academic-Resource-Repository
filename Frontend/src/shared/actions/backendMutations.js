@@ -41,6 +41,8 @@ const ALLOWED_HARVEST_MUTATIONS = [
   ["POST", /^\/api\/platforms\/\d+\/check-links\/$/],
   ["POST", /^\/api\/platforms\/check-links-async\/$/],
   ["POST", /^\/api\/platforms\/check-failed-links\/$/],
+  ["POST", /^\/api\/platforms\/check-confirmed-links\/$/],
+  ["POST", /^\/api\/platforms\/link-check-logs\/check\/$/],
 ];
 
 const ALLOWED_AGENT_MUTATIONS = [
@@ -183,8 +185,8 @@ export async function mutateHarvest(path, method, body) {
   if (typeof path !== "string" || !ALLOWED_HARVEST_MUTATIONS.some(([verb, pattern]) => verb === method && pattern.test(path))) {
     return { status: 400, data: { detail: "La operación de cosecha solicitada no es válida." } };
   }
-  // check-links de una plataforma es síncrono y puede comprobar muchas URLs.
-  const longRunning = path === "/api/harvesting/schedules/run-due/" || path.endsWith("/resume/") || /^\/api\/platforms\/\d+\/check-links\/$/.test(path);
+  // Las verificaciones de enlaces solo encolan (202): no son operaciones largas.
+  const longRunning = path === "/api/harvesting/schedules/run-due/" || path.endsWith("/resume/");
   return mutateBackend(path, method, body, longRunning ? null : 90000);
 }
 

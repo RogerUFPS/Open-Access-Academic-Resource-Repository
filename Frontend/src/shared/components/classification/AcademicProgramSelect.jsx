@@ -6,6 +6,7 @@ import { capitalizeWords } from "@/lib/utils";
 import { academicProgramService } from "@/shared/services/catalogService";
 import { FieldError, fieldAnchorId, fieldErrorId } from "@/shared/components/forms/FormParts";
 import OriginBadge from "./OriginBadge";
+import HelpTip from "@/shared/components/HelpTip";
 
 const SEARCH_DEBOUNCE_MS = 350;
 
@@ -163,6 +164,7 @@ export default function AcademicProgramSelect({
           {required && <span className="text-[#C8102E]"> *</span>}
           {optional && <span className="normal-case font-medium text-gray-400"> (opcional)</span>}
         </label>
+        <HelpTip text="Busca y selecciona los programas de la universidad relacionados. De ellos se derivan las áreas." className="mr-auto" />
         <span className="text-[10px] bg-slate-100 text-slate-600 font-semibold px-2 py-0.5 rounded-full">
           {total} seleccionados
         </span>

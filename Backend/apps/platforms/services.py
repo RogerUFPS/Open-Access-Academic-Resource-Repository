@@ -1,6 +1,7 @@
 import ipaddress
 import socket
-from typing import cast
+import time
+from typing import NamedTuple, cast
 from urllib.parse import urlsplit
 
 import httpx
@@ -12,7 +13,14 @@ from rest_framework.exceptions import ValidationError
 from . import models
 
 
-LINK_CHECK_TIMEOUT_SECONDS = 10.0
+# Un servidor vivo completa la conexión (TCP + TLS) en 1-2 s: más de 10 s
+# indica que está caído o bloquea. Ya conectado, se esperan hasta 30 s el
+# primer byte de la respuesta (OJS lentos). Solo se leen las cabeceras.
+LINK_CHECK_CONNECT_TIMEOUT_SECONDS = 10.0
+LINK_CHECK_RESPONSE_TIMEOUT_SECONDS = 30.0
+# Un único reintento ante errores de red o timeouts, tras una pausa corta.
+LINK_CHECK_RETRY_DELAY_SECONDS = 2.0
+LINK_CHECK_USER_AGENT = "RABD-LinkChecker/1.0"
 LINK_FAILURE_THRESHOLD = 5
 SYNTAX_SIMILARITY_LIMIT = 5
 SYNTAX_SIMILARITY_THRESHOLD = 70
@@ -590,42 +598,109 @@ def validate_safe_http_url(
 _validate_safe_http_url = validate_safe_http_url
 
 
+class LinkCheckOutcome(NamedTuple):
+    """Resultado de una petición de comprobación."""
+
+    status_code: int | None
+    is_active: bool
+    reason: str = ""
+
+
+CheckReason = models.LinkCheckLog.CheckReason
+
+# Motivo de OpenSSL → motivo legible. El orden importa: se usa el primero que aparece.
+_CERTIFICATE_REASONS = (
+    ("Hostname mismatch", CheckReason.CERTIFICATE_HOSTNAME),
+    ("certificate has expired", CheckReason.CERTIFICATE_EXPIRED),
+    ("self-signed certificate", CheckReason.CERTIFICATE_SELF_SIGNED),
+    ("self signed certificate", CheckReason.CERTIFICATE_SELF_SIGNED),
+)
+# Cadena incompleta: falta el certificado intermedio. Los navegadores lo
+# descargan solos (AIA) y abren el sitio; Python no.
+_INCOMPLETE_CHAIN = "unable to get local issuer certificate"
+_DNS_ERRORS = (
+    "Name or service not known",
+    "Temporary failure in name resolution",
+    "nodename nor servname",
+    "getaddrinfo failed",
+    "No address associated with hostname",
+)
+
+
+def _request_status(url: str, *, verify: bool = True) -> int:
+    """Código HTTP de un GET sin seguir redirecciones ni descargar el cuerpo."""
+    timeout = httpx.Timeout(
+        LINK_CHECK_RESPONSE_TIMEOUT_SECONDS,
+        connect=LINK_CHECK_CONNECT_TIMEOUT_SECONDS,
+    )
+    with httpx.Client(timeout=timeout, follow_redirects=False, verify=verify) as client:
+        with client.stream("GET", url, headers={"User-Agent": LINK_CHECK_USER_AGENT}) as response:
+            return response.status_code
+
+
+def _status_outcome(status_code: int, reason: str = "") -> LinkCheckOutcome:
+    active = _is_successful_link_status(status_code)
+    return LinkCheckOutcome(
+        status_code,
+        active,
+        reason if active else CheckReason.HTTP_ERROR,
+    )
+
+
+def _network_reason(exc: Exception) -> str:
+    if isinstance(exc, httpx.ConnectTimeout):
+        return CheckReason.CONNECT_TIMEOUT
+    if isinstance(exc, httpx.TimeoutException):
+        return CheckReason.READ_TIMEOUT
+    message = str(exc)
+    if any(text in message for text in _DNS_ERRORS):
+        return CheckReason.DNS_ERROR
+    return CheckReason.CONNECTION_ERROR
+
+
 def _perform_link_check(
     url: str,
-) -> tuple[int | None, bool]:
+) -> LinkCheckOutcome:
     """
     Ejecuta la petición HTTP para comprobar la disponibilidad
-    de un enlace.
+    de un enlace y explica el resultado.
 
     No sigue redirecciones automáticamente. Una respuesta 3xx
     ya demuestra que el servidor respondió y evita consultar
     destinos de redirección no validados.
+
+    - Certificado con la cadena incompleta: se repite sin validar la cadena
+      y decide el código HTTP, como hace un navegador. Un certificado de otro
+      dominio, vencido o autofirmado sigue siendo un fallo.
+    - Timeout o error de red: un reintento antes de contar el fallo.
     """
-
-    try:
-        with httpx.Client(
-            timeout=LINK_CHECK_TIMEOUT_SECONDS,
-            follow_redirects=False,
-        ) as client:
-            with client.stream(
-                "GET",
-                url,
-                headers={
-                    "User-Agent": "RABD-LinkChecker/1.0",
-                },
-            ) as response:
-                status_code = response.status_code
-
-        return (
-            status_code,
-            _is_successful_link_status(status_code),
-        )
-
-    except (
-        httpx.HTTPError,
-        Exception,
-    ):
-        return None, False
+    for attempt in range(2):
+        try:
+            return _status_outcome(_request_status(url))
+        except httpx.ConnectError as exc:
+            message = str(exc)
+            if "CERTIFICATE_VERIFY_FAILED" in message:
+                if _INCOMPLETE_CHAIN in message:
+                    try:
+                        return _status_outcome(
+                            _request_status(url, verify=False),
+                            CheckReason.INCOMPLETE_CERTIFICATE,
+                        )
+                    except httpx.HTTPError as retry_exc:
+                        return LinkCheckOutcome(None, False, _network_reason(retry_exc))
+                reason = next(
+                    (value for text, value in _CERTIFICATE_REASONS if text in message),
+                    CheckReason.CERTIFICATE_INVALID,
+                )
+                return LinkCheckOutcome(None, False, reason)
+            failure = exc
+        except httpx.HTTPError as exc:
+            failure = exc
+        except Exception:
+            return LinkCheckOutcome(None, False, CheckReason.CONNECTION_ERROR)
+        if attempt == 0:
+            time.sleep(LINK_CHECK_RETRY_DELAY_SECONDS)
+    return LinkCheckOutcome(None, False, _network_reason(failure))
 
 
 @transaction.atomic
@@ -747,18 +822,18 @@ def reactivate_platform(
     return platform
 
 
-def check_platform_link(
+def prepare_platform_link_check(
     *,
     platform: models.Platform,
     user,
     url: str | None = None,
 ) -> models.LinkCheckLog:
     """
-    Verifica la disponibilidad de la URL pública de una plataforma
-    y registra el resultado en LinkCheckLog.
+    Registra (si se envía) la URL pública de una plataforma y devuelve su
+    registro vigente, que es el que se pondrá en la cola de verificación.
 
     ``base_api_url`` representa la API utilizada para cosecha y no
-    se utiliza como URL pública. Si no se suministra ``url``, se utiliza
+    se utiliza como URL pública. Si no se suministra ``url``, se verifica
     la URL del último registro del historial.
     """
 
@@ -781,7 +856,10 @@ def check_platform_link(
             url=str(url).strip(),
             user=user,
         )
-    return check_link_context(platform=platform_snapshot, user=user)
+    current = latest_platform_link_log(platform_snapshot)
+    if current is None:
+        raise ValidationError({"url": "La plataforma no tiene una URL pública registrada."})
+    return current
 
 
 def check_link_context(
@@ -790,7 +868,7 @@ def check_link_context(
     user,
     journal_platform=None,
     expected_log_id=None,
-    check_batch_id=None,
+    check_run_id=None,
 ) -> models.LinkCheckLog:
     """Verifica la URL vigente de un contexto Platform o Journal-Platform."""
     if platform.is_deleted:
@@ -815,9 +893,13 @@ def check_link_context(
         _validate_safe_http_url(resolved_url)
     except ValidationError:
         # Bloquear un destino inseguro también registra una comprobación fallida.
-        status_code, is_active = None, False
+        outcome = LinkCheckOutcome(None, False, CheckReason.BLOCKED_DESTINATION)
     else:
-        status_code, is_active = _perform_link_check(resolved_url)
+        outcome = LinkCheckOutcome(*_perform_link_check(resolved_url))
+    status_code, is_active = outcome.status_code, outcome.is_active
+    check_reason = outcome.reason
+    if not is_active and not check_reason:
+        check_reason = CheckReason.HTTP_ERROR if status_code else CheckReason.CONNECTION_ERROR
     checked_at = timezone.now()
     with transaction.atomic():
         # HTTP ya terminó. Serializar sobre el recurso estable evita incrementos
@@ -859,10 +941,11 @@ def check_link_context(
             http_status_code=status_code,
             is_active=is_active,
             last_check=checked_at,
+            check_reason=check_reason,
             failure_notified_at=None if is_active else current.failure_notified_at,
             # La procedencia pertenece a este evento, no al anterior. El
             # contador y la marca del incidente sí se leen del estado vigente.
-            check_batch_id=check_batch_id,
+            check_run_id=check_run_id,
             created_by=user,
         )
 
@@ -904,81 +987,3 @@ def confirmed_link_failures():
         last_check__isnull=False, is_active=False,
         fail_count__gte=LINK_FAILURE_THRESHOLD,
     )
-
-
-def check_platform_links(*, platform: models.Platform, user) -> dict:
-    """Verifica secuencialmente todas las URLs vigentes de una Platform."""
-    if platform.is_deleted:
-        raise ValidationError({"detail": "No se puede verificar una plataforma eliminada."})
-    contexts = [("platform", None)]
-    contexts.extend(
-        ("journal", link)
-        for link in platform.journal_links.filter(journal__deleted_at__isnull=True)
-    )
-    results = []
-    for context_type, journal_platform in contexts:
-        try:
-            log = check_link_context(
-                platform=platform,
-                journal_platform=journal_platform,
-                user=user,
-            )
-            result = {
-                "type": context_type,
-                "journal": getattr(journal_platform, "journal_id", None),
-                "journal_platform": getattr(journal_platform, "pk", None),
-                **models_to_link_result(log),
-            }
-        except Exception as exc:
-            result = {
-                "type": context_type,
-                "journal": getattr(journal_platform, "journal_id", None),
-                "journal_platform": getattr(journal_platform, "pk", None),
-                "url": None,
-                "is_active": False,
-                "http_status_code": None,
-                "last_check": None,
-                "verification_status": "unverified",
-                "error": str(exc),
-            }
-        results.append(result)
-    return {
-        "platform": platform.pk,
-        "checked": len(results),
-        "available": sum(item["is_active"] for item in results),
-        "failed": sum(not item["is_active"] for item in results),
-        "results": results,
-    }
-
-
-def check_all_current_links(*, user) -> None:
-    """Verifica cada URL vigente sin envolver las peticiones en una transacción global."""
-    platforms = models.Platform.objects.order_by("pk")
-    for platform in platforms:
-        contexts = [None]
-        contexts.extend(
-            platform.journal_links.filter(
-                journal__deleted_at__isnull=True,
-            ).select_related("journal")
-        )
-        for journal_platform in contexts:
-            try:
-                check_link_context(
-                    platform=platform,
-                    journal_platform=journal_platform,
-                    user=user,
-                )
-            except Exception:
-                # Cada contexto es independiente: una URL inválida o ausente no
-                # impide comprobar las restantes.
-                continue
-
-
-def models_to_link_result(log: models.LinkCheckLog) -> dict:
-    return {
-        "url": log.url,
-        "is_active": log.is_active,
-        "http_status_code": log.http_status_code,
-        "last_check": log.last_check,
-        "verification_status": link_verification_status(log),
-    }

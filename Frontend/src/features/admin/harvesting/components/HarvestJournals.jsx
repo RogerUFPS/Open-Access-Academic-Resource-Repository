@@ -10,17 +10,18 @@ import Notice from "@/shared/components/Notice";
 import { formatDate, getHarvest, getHarvestJournals, HARVEST_JOURNALS_PAGE_SIZE } from "@/features/admin/harvesting/harvesting";
 import { capitalizeWords } from "@/shared/utils/formatText";
 import { clampPage, sanitizePageValue } from "@/shared/utils/pagination";
+import HelpTip from "@/shared/components/HelpTip";
 
 const columns = [
   { key: "title", label: "REVISTA", width: "34%", render: (row) => <span className="break-words font-semibold">{capitalizeWords(row.title)}</span> },
   { key: "issn", label: "ISSN", width: "14%", muted: true, render: (row) => row.issn || "—" },
   { key: "created_at", label: "FECHA DE REGISTRO", width: "22%", muted: true, render: (row) => row.created_at ? formatDate(row.created_at) : "—" },
-  { key: "status", label: "ESTADO", width: "14%", render: (row) => (
+  { key: "status", label: "ESTADO", help: "Si la revista ya está publicada o sigue pendiente de revisión.", width: "14%", render: (row) => (
     <Badge state={row.active ? "success" : row.validated_at ? "info" : "warning"}>
       {row.active ? "Activa" : row.validated_at ? "Desactivada" : "Pendiente"}
     </Badge>
   ) },
-  { key: "actions", label: "ACCIONES", width: "16%", render: (row) => (
+  { key: "actions", label: "ACCIONES", help: "Abre la revista para revisarla, completarla y publicarla.", width: "16%", render: (row) => (
     <Button href={`/admin/revistas/${row.id}`} variant="quiet" size="small" aria-label={`Ver detalle de ${row.title}`}>
       Ver detalle
     </Button>
@@ -86,7 +87,7 @@ export default function HarvestJournals({ harvestId }) {
       <p className="text-[#68707C]">Revistas nuevas creadas por esta ejecución. Las revistas actualizadas no se incluyen.</p>
       <section className="flex flex-col gap-3.5 rounded-xl border border-[#DCE0E5] bg-white p-5" aria-labelledby="harvest-journals-title" aria-busy={loading}>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 id="harvest-journals-title" className="text-[21px] leading-7 font-semibold">Revistas cosechadas</h2>
+          <h2 id="harvest-journals-title" className="text-[21px] leading-7 font-semibold">Revistas cosechadas <HelpTip text="Revistas creadas o actualizadas por esta ejecución." className="ml-1" /></h2>
           <Button variant="quiet" size="small" disabled={loading} onClick={refresh}>Actualizar</Button>
         </div>
         {loading && <Notice live>Cargando revistas…</Notice>}

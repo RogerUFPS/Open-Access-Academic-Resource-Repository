@@ -10,6 +10,7 @@ import { buildJournalChecklist, isChecklistComplete } from "@/shared/utils/publi
 import { LinkStatusBadge, ServingBadge } from "@/shared/components/LinkStatusBadge";
 import { canDo, useViewer } from "@/shared/hooks/useViewer";
 import { CheckCircle2, X, AlertCircle } from "lucide-react";
+import HelpTip from "@/shared/components/HelpTip";
 
 function journalChecklist(journal, platforms) {
   return buildJournalChecklist({
@@ -35,7 +36,8 @@ function journalChecklist(journal, platforms) {
 export default function PublishJournalModal({ journal, isOpen, onClose, onSuccess }) {
   const [publishing, setPublishing] = useState(false);
   const [publicationErrors, setPublicationErrors] = useState({ fields: {}, message: null });
-  // Resultado de la última verificación (POST /api/journals/{id}/check-links/).
+  // Estado leído tras encolar la verificación (journalService.checkJournalLinks).
+  // Publicar no espera más: el Backend decide con el último estado guardado.
   const [checkedPlatforms, setCheckedPlatforms] = useState(null);
   const [step, setStep] = useState(null); // null | "checking" | "publishing"
   const viewer = useViewer();
@@ -128,14 +130,14 @@ export default function PublishJournalModal({ journal, isOpen, onClose, onSucces
 
         {platforms.length > 0 && (
           <div className="mt-4 rounded-2xl border border-gray-200 p-3 space-y-2">
-            <p className="text-xs font-bold uppercase tracking-wide text-gray-700">Enlaces por plataforma</p>
+            <p className="text-xs font-bold uppercase tracking-wide text-gray-700">Enlaces por plataforma <HelpTip text="Estado de la URL pública y de la URL de la revista en cada plataforma." className="ml-1" /></p>
             <ul className="space-y-2">
               {platforms.map((entry) => (
                 <li key={entry.relation_id ?? entry.platform ?? entry.id} className="text-xs space-y-1">
                   <span className="font-semibold text-gray-800">{entry.name}</span>
                   <div className="flex flex-wrap gap-1.5">
-                    <LinkStatusBadge label="Pública" status={entry.public_url_status} />
-                    <LinkStatusBadge label="Revista" status={entry.journal_url_status} />
+                    <LinkStatusBadge label="Pública" status={entry.public_url_status} reason={entry.public_url_reason} />
+                    <LinkStatusBadge label="Revista" status={entry.journal_url_status} reason={entry.journal_url_reason} />
                     <ServingBadge serving={entry.is_serving === true} />
                   </div>
                 </li>
@@ -171,7 +173,8 @@ export default function PublishJournalModal({ journal, isOpen, onClose, onSucces
           </div>
         )}
 
-        <div className="mt-6 flex justify-end gap-3">
+        <div className="mt-6 flex items-center justify-end gap-3">
+          <HelpTip text="Publicar verifica los enlaces y, si todo está correcto, activa la revista en el portal." className="mr-auto" />
           <Button type="button" variant="outline" onClick={handleClose} disabled={publishing}>
             Cancelar
           </Button>

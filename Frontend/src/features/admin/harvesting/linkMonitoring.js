@@ -209,8 +209,3 @@ export function selectionCount(selection, total) {
 export function isEverythingSelected(selection, total) {
   return total > 0 && selectionCount(selection, total) === total;
 }
-
-/** Plataformas de una selección explícita (sin consultar al servidor). */
-export function explicitPlatformIds(selection) {
-  return selection.mode === "ids" ? [...new Set(selection.items.values())] : [];
-}

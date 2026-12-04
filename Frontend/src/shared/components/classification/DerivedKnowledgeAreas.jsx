@@ -3,6 +3,7 @@
 import { AlertTriangle, Lock, RefreshCw } from "lucide-react";
 import { capitalizeWords } from "@/lib/utils";
 import OriginBadge from "./OriginBadge";
+import HelpTip from "@/shared/components/HelpTip";
 
 /**
  * Áreas del conocimiento derivadas: chips bloqueados, sin botón de quitar.
@@ -23,6 +24,7 @@ export default function DerivedKnowledgeAreas({
         <span id={labelId} className="text-[11px] font-bold text-gray-700 uppercase tracking-wider flex items-center gap-1.5">
           <Lock className="w-3 h-3 text-gray-500" aria-hidden="true" />
           Áreas del conocimiento (automáticas)
+          <HelpTip text="Se calculan solas a partir de los programas académicos seleccionados." />
         </span>
         {!loading && !error && (
           <span className="text-[10px] bg-slate-100 text-slate-600 font-semibold px-2 py-0.5 rounded-full">

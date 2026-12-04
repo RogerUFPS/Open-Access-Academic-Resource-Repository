@@ -1,12 +1,14 @@
 from unittest.mock import patch
 
+from django.utils import timezone
 from rest_framework.test import APITestCase
 
 from apps.account.models import User
 from apps.core.testing import satisfy_superadmin_mfa
 from apps.journal.models import Journal, SharedJournalPlatform
 from apps.platforms.models import LinkCheckLog, Platform
-from apps.platforms.services import register_link_url
+from apps.platforms.services import current_link_logs, register_link_url
+from apps.platforms.testing import accept_link_check_requests, run_link_check_round
 
 
 class PlatformStructuralLinksTests(APITestCase):
@@ -55,18 +57,27 @@ class PlatformStructuralLinksTests(APITestCase):
         link = SharedJournalPlatform.objects.create(
             journal=journal, platform=platform, created_by=self.user
         )
-        register_link_url(
+        general = register_link_url(
             platform=platform, url="https://8.8.8.8/platform", user=self.user
+        )
+        # Verificar la plataforma completa exige su URL general disponible.
+        LinkCheckLog.objects.filter(pk=general.pk).update(
+            last_check=timezone.now(), is_active=True,
         )
         register_link_url(
             platform=platform, journal_platform=link,
             url="https://8.8.8.8/journal", user=self.user,
         )
 
-        response = self.client.post(
-            f"/api/platforms/{platform.pk}/check-links/", {}, format="json"
-        )
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.data["checked"], 2)
-        self.assertEqual(response.data["available"], 2)
-        self.assertEqual(response.data["failed"], 0)
+        with accept_link_check_requests():
+            response = self.client.post(
+                f"/api/platforms/{platform.pk}/check-links/", {}, format="json"
+            )
+        self.assertEqual(response.status_code, 202)
+        self.assertEqual(response.data["mode"], "platform")
+        run_link_check_round(response.data["run_id"])
+        # Vigente de cada contexto (general + revista), producido por esta ronda.
+        current = current_link_logs().filter(platform=platform)
+        self.assertEqual(current.count(), 2)
+        self.assertTrue(all(log.is_active for log in current))
+        self.assertTrue(all(log.check_run_id == response.data["run_id"] for log in current))

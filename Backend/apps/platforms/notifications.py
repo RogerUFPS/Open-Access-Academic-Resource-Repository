@@ -8,7 +8,6 @@ from django.core.validators import validate_email
 from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
-from kombu.exceptions import OperationalError
 
 from apps.account import email
 from apps.account.internal_accounts import INTERNAL_USER_CODES
@@ -74,10 +73,14 @@ def failure_summary_html(logs, total):
         kind = "Journal" if relation else "Platform"
         journal = f" — {escape(relation.journal.title)}" if relation else ""
         checked = timezone.localtime(log.last_check).isoformat()
+        reason = log.get_check_reason_display()
+        if log.http_status_code:
+            reason = f"{reason} (HTTP {log.http_status_code})"
         rows.append(
             f"<li>{escape(log.platform.name)} — {kind}{journal}<br>"
             f"{escape(log.url)}<br>Última comprobación: {escape(checked)}; "
-            f"fallos consecutivos: {log.fail_count}</li>"
+            f"fallos consecutivos: {log.fail_count}"
+            f"{f'<br>Motivo: {escape(reason)}' if reason else ''}</li>"
         )
     remaining = total - len(rows)
     html = f"<p>Se detectaron {total} enlaces con fallos confirmados.</p><ul>{''.join(rows)}</ul>"
@@ -99,30 +102,9 @@ def pending_failure_notifications():
     return services.confirmed_link_failures().filter(
         failure_notified_at__isnull=True,
     ).filter(
-        Q(check_batch__isnull=True) | Q(check_batch__run__finished_at__isnull=False),
+        # No adelantar resultados de una ronda que todavía no termina.
+        Q(check_run__isnull=True) | Q(check_run__finished_at__isnull=False),
     )
-
-
-def enqueue_pending_link_failure_notification():
-    """Solicita un resumen tras el commit de una operación manual completa.
-
-    El chequeo de candidatos también ocurre después del commit. No se envía
-    correo aquí ni se convierte un fallo del broker en un fallo del checker.
-    """
-    def publish_if_pending():
-        if not pending_failure_notifications().exists():
-            return
-        # Importación diferida: tasks utiliza el notificador de este módulo.
-        from .tasks import notify_link_failures
-
-        try:
-            notify_link_failures.delay()
-        except OperationalError:
-            logger.warning(
-                "No se pudo encolar el resumen de enlaces; los incidentes siguen pendientes",
-            )
-
-    transaction.on_commit(publish_if_pending, robust=True)
 
 
 def notify_confirmed_failures():

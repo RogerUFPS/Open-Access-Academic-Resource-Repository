@@ -187,6 +187,26 @@ class Platform(AuditableModel):
 
 
 class LinkCheckLog(AuditableModel):
+    class CheckReason(models.TextChoices):
+        """Motivo legible del resultado de una comprobación.
+
+        Vacío cuando el enlace respondió sin observaciones o aún no se
+        verificó. ``INCOMPLETE_CERTIFICATE`` es la única observación de un
+        enlace disponible: el resto explica por qué no lo está.
+        """
+
+        INCOMPLETE_CERTIFICATE = "incomplete_certificate", "Certificado incompleto (el navegador lo acepta)"
+        HTTP_ERROR = "http_error", "El servidor respondió con error"
+        CERTIFICATE_HOSTNAME = "certificate_hostname", "Certificado no válido para este dominio"
+        CERTIFICATE_EXPIRED = "certificate_expired", "Certificado vencido"
+        CERTIFICATE_SELF_SIGNED = "certificate_self_signed", "Certificado autofirmado"
+        CERTIFICATE_INVALID = "certificate_invalid", "Certificado no válido"
+        CONNECT_TIMEOUT = "connect_timeout", "El servidor no respondió a la conexión"
+        READ_TIMEOUT = "read_timeout", "El servidor tardó demasiado en responder"
+        DNS_ERROR = "dns_error", "El dominio no existe o no se pudo resolver"
+        CONNECTION_ERROR = "connection_error", "No se pudo conectar con el servidor"
+        BLOCKED_DESTINATION = "blocked_destination", "Destino no permitido (red privada o local)"
+
     platform = models.ForeignKey(
         Platform,
         on_delete=models.PROTECT,
@@ -218,9 +238,18 @@ class LinkCheckLog(AuditableModel):
         )
     )
     last_check = models.DateTimeField(null=True, blank=True)
+    check_reason = models.CharField(
+        max_length=32,
+        choices=CheckReason.choices,
+        blank=True,
+        default="",
+        help_text="Motivo del resultado de la comprobación (vacío si no hay observaciones).",
+    )
     failure_notified_at = models.DateTimeField(null=True, blank=True)
-    check_batch = models.ForeignKey(
-        "LinkCheckBatch", on_delete=models.SET_NULL, null=True, blank=True,
+    # Ronda que produjo este evento. Sirve para no notificar resultados de una
+    # ronda que todavía no termina; null en eventos anteriores a la cola.
+    check_run = models.ForeignKey(
+        "LinkCheckRun", on_delete=models.SET_NULL, null=True, blank=True,
         related_name="results",
     )
 
@@ -284,9 +313,43 @@ class LinkCheckLog(AuditableModel):
 # ==============================================================================
 
 class LinkCheckRun(models.Model):
-    """Coordinación persistente sin depender de un result backend de Celery."""
+    """Una solicitud de verificación (manual o de Beat) y su alcance.
 
-    mode = models.CharField(max_length=10, choices=[("all", "Total"), ("failed", "Reintentos")])
+    La ronda solo planifica: anota sus enlaces en ``LinkCheckQueueItem`` y
+    termina cuando ya no le queda ninguno pendiente. Coordinación persistente
+    sin depender de un result backend de Celery.
+    """
+
+    class Mode(models.TextChoices):
+        ALL = "all", "Total"
+        FAILED = "failed", "Reintentos (1–4 fallos)"
+        CONFIRMED = "confirmed", "Caídas confirmadas"
+        PLATFORM = "platform", "Una plataforma"
+        JOURNAL = "journal", "Una revista"
+        LINKS = "links", "Enlaces seleccionados"
+
+    # Alcances globales: una sola ronda activa por modo (se reutiliza).
+    GLOBAL_MODES = (Mode.ALL, Mode.FAILED, Mode.CONFIRMED)
+
+    mode = models.CharField(max_length=10, choices=Mode.choices)
+    priority = models.PositiveSmallIntegerField(
+        default=1,
+        help_text="Prioridad en la cola: 9 manual específica, 5 manual masiva, 1 automática.",
+    )
+    platform = models.ForeignKey(
+        Platform, on_delete=models.CASCADE, null=True, blank=True,
+        related_name="link_check_runs",
+        help_text="Alcance de una ronda 'platform'.",
+    )
+    journal = models.ForeignKey(
+        "journal.Journal", on_delete=models.CASCADE, null=True, blank=True,
+        related_name="link_check_runs",
+        help_text="Alcance de una ronda 'journal'.",
+    )
+    link_ids = models.JSONField(
+        default=list, blank=True,
+        help_text="Alcance de una ronda 'links': IDs de LinkCheckLog vigentes.",
+    )
     requested_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
     idempotency_key = models.CharField(max_length=255, null=True, blank=True, unique=True)
     dispatch_task_id = models.CharField(max_length=255, blank=True)
@@ -298,8 +361,48 @@ class LinkCheckRun(models.Model):
         constraints = [
             models.UniqueConstraint(
                 fields=["mode"],
-                condition=models.Q(finished_at__isnull=True),
-                name="unique_active_link_check_run_per_mode",
+                condition=(
+                    models.Q(finished_at__isnull=True)
+                    & models.Q(mode__in=["all", "failed", "confirmed"])
+                ),
+                name="unique_active_global_link_check_run",
+            ),
+        ]
+
+
+class LinkCheckQueueItem(models.Model):
+    """Enlace pendiente de verificar: la fuente de verdad de la cola.
+
+    Un contexto (URL general de una Platform o URL de una revista en una
+    Platform) aparece como máximo una vez. Cada fila tiene un mensaje en
+    RabbitMQ con su misma prioridad; si se sube la prioridad se publica otro y
+    el anterior se descarta al llegar (su prioridad ya no coincide).
+    """
+
+    platform = models.ForeignKey(Platform, on_delete=models.CASCADE, related_name="+")
+    journal_platform = models.ForeignKey(
+        "journal.SharedJournalPlatform", on_delete=models.CASCADE,
+        null=True, blank=True, related_name="+",
+    )
+    run = models.ForeignKey(LinkCheckRun, on_delete=models.CASCADE, related_name="queue_items")
+    priority = models.PositiveSmallIntegerField()
+    requested_at = models.DateTimeField(auto_now_add=True)
+    claimed_at = models.DateTimeField(
+        null=True, blank=True,
+        help_text="Un worker lo está verificando desde este momento.",
+    )
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["platform"],
+                condition=models.Q(journal_platform__isnull=True),
+                name="unique_queued_platform_link",
+            ),
+            models.UniqueConstraint(
+                fields=["journal_platform"],
+                condition=models.Q(journal_platform__isnull=False),
+                name="unique_queued_journal_link",
             ),
         ]
 
@@ -314,7 +417,7 @@ class LinkCheckRequest(models.Model):
 
     requested_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
     idempotency_key = models.CharField(max_length=255)
-    mode = models.CharField(max_length=10, choices=[("all", "Total"), ("failed", "Reintentos")])
+    mode = models.CharField(max_length=10, choices=LinkCheckRun.Mode.choices)
     run = models.ForeignKey(LinkCheckRun, on_delete=models.PROTECT, related_name="requests")
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -325,13 +428,6 @@ class LinkCheckRequest(models.Model):
                 name="unique_link_check_request_key_per_user",
             ),
         ]
-
-
-class LinkCheckBatch(models.Model):
-    run = models.ForeignKey(LinkCheckRun, on_delete=models.CASCADE, related_name="batches")
-    # IDs de eventos vigentes al planificar. Si cambian, el worker los omite.
-    link_ids = models.JSONField(default=list)
-    completed_at = models.DateTimeField(null=True, blank=True)
 
 
 # ==============================================================================
