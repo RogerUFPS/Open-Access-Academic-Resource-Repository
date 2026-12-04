@@ -3,6 +3,7 @@ const VARIANTS = {
   neutral: "min-h-16 rounded-lg bg-[#EEF0F3] p-3.5",
   error: "min-h-[72px] rounded-[10px] bg-[#FFE1E3] p-4 text-base leading-[26px] text-[#820A1F]",
   success: "min-h-16 rounded-lg bg-[#DDF5E7] p-3.5 text-[#17643A]",
+  warning: "min-h-16 rounded-lg bg-[#FFF3CD] p-3.5 text-[#664D03]",
 };
 
 export default function Notice({ children, variant = "neutral", live = false }) {

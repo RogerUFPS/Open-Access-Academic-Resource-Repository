@@ -152,6 +152,7 @@ function AdminLayoutContent({ children, userName }) {
       title: "INTELIGENCIA",
       items: [
         { name: "Módulo de IA", href: "/admin/modulo-ia", icon: Cpu },
+        { name: "Ejemplos del agente", href: "/admin/ejemplos-agente", icon: Book },
         { name: "Chats", href: "/admin/chats", icon: MessageSquare },
       ]
     },

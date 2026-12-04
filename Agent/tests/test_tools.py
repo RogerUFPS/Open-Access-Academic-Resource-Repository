@@ -193,17 +193,18 @@ class ResponseContractTests(unittest.TestCase):
 class ModelConfigurationTests(unittest.TestCase):
     def test_requests_only_accept_model_served_by_replica(self):
         from biblioteca_agent.contracts import QueryRequest
+        from biblioteca_agent.model import model
 
         self.assertEqual(
             QueryRequest(prompt="buscar sobre educación").model_name,
             "qwen",
         )
-        self.assertEqual(
-            QueryRequest(
-                prompt="buscar sobre educación", model_name="qwen3:8b"
-            ).model_name,
-            "qwen3:8b",
-        )
+        for name in model.public_names:
+            with self.subTest(model_name=name):
+                self.assertEqual(
+                    QueryRequest(prompt="buscar sobre educación", model_name=name).model_name,
+                    name,
+                )
         with self.assertRaises(ValueError):
             QueryRequest(prompt="buscar sobre educación", model_name="llama")
 
@@ -271,7 +272,9 @@ class InferenceAdapterTests(unittest.IsolatedAsyncioTestCase):
         result = await runtime.classify("buscar sobre educación", {"filtros": []})
 
         self.assertEqual(result.tipo, "buscar_literatura")
-        self.assertEqual(create.await_args_list[0].kwargs["model"], "biblioteca-qwen3-8b")
+        from biblioteca_agent.model import model
+
+        self.assertEqual(create.await_args_list[0].kwargs["model"], model.served_model)
         self.assertEqual(create.await_count, 1)
         self.assertEqual(create.await_args.kwargs["tool_choice"]["function"]["name"], "classify_intent")
 

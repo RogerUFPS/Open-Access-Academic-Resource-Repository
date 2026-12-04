@@ -44,6 +44,8 @@ const ALLOWED_HARVEST_MUTATIONS = [
 ];
 
 const ALLOWED_AGENT_MUTATIONS = [
+  ["POST", /^\/api\/agent\/rag-examples\/$/],
+  ["POST", /^\/api\/agent\/rag-examples\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/(revisions|approve|confirm|suspend|retire)\/$/],
   ["POST", /^\/api\/agent\/models\/switch\/$/],
   ["POST", /^\/api\/agent\/models\/cancel\/$/],
 ];

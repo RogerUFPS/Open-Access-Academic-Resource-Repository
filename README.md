@@ -35,7 +35,7 @@ ejecutar los comandos desde la raíz del repositorio.
 | [Backend](Backend/) | Django >=5.1, Django REST Framework, API y Celery |
 | [Agent](Agent/) | FastAPI, llama.cpp CPU/OpenBLAS, YAKE y RAG SQLite FTS5 |
 | [AuditCompressor](AuditCompressor/) | FastAPI, DuckDB 2.0.1, Parquet y S3 |
-| [Postgres](Postgres/) | PostgreSQL 18 por defecto y script de copia remota |
+| [Postgres](Postgres/) | PostgreSQL 18 Alpine con pgvector y script de copia remota |
 | [RabbitMQ](RabbitMQ/) | Broker RabbitMQ 3.13 con persistencia |
 | [RustFS](RustFS/) | Almacenamiento compatible con S3 |
 
@@ -45,6 +45,16 @@ consume `harvesting`, `agent-worker` consume `agent` y `agent-control` consume
 `llama` en una red separada; solo se carga un modelo a la vez. El backend entrega
 snapshots del catálogo publicado. AuditCompressor accede directamente a
 PostgreSQL y RustFS para archivar y consultar auditoría.
+
+La base del RAG supervisado incorpora migraciones y permisos independientes de
+propuesta/aprobación; aún no se conecta a las respuestas del agente. Ver
+[esquema y verificación de la etapa 2](Backend/docs/rag_etapa_2.md), incluidos los
+requisitos de pgvector y la reconstrucción de imágenes en instalaciones existentes.
+La [etapa 3](Backend/docs/rag_etapa_3.md) añade la carga idempotente de borradores
+durante `backend-init` y su suspensión selectiva por cambios del catálogo. La
+aprobación sigue siendo humana; el agente mantiene por ahora su recuperación actual.
+La [etapa 4](Backend/docs/rag_etapa_4.md) incorpora el panel de ejemplos, versiones,
+permisos de propuesta/revisión e historial, sin conectar aún la recuperación vectorial.
 
 ## Preparación local
 

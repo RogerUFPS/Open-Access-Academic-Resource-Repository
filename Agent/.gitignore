@@ -3,6 +3,8 @@ references/
 .env
 docs/*
 !docs/mejoras_clasificacion.md
+!docs/plan_mejoras_agente.md
+!docs/linea_base_etapa_1.md
 .venv/
 **/__pycache__/
 *.py[cod]

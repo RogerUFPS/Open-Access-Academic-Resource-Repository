@@ -124,7 +124,7 @@ services:
       postgres:
         condition: service_healthy
     env_file: *backend-env
-    command: ["sh", "-c", "python manage.py migrate --noinput && python manage.py bootstrap_superadmin"]
+    command: ["sh", "-c", "python manage.py migrate --noinput && python manage.py seed_rag_examples && python manage.py bootstrap_superadmin"]
 
   rabbitmq:
     <<: *service
@@ -209,14 +209,14 @@ services:
     command: ["celery", "-A", "project", "worker", "--loglevel=WARNING",
               "--queues=agent-control", "--concurrency=1", "--hostname=agent-control@%h"]
 
-  audit-compressor:
-    <<: *service
-    build: ./AuditCompressor
-    image: audit-compressor
-    pull_policy: never
-    env_file:
-      - path: ./AuditCompressor/.env
-        required: false
+#  audit-compressor:
+#    <<: *service
+#    build: ./AuditCompressor
+#    image: audit-compressor
+#    pull_policy: never
+#    env_file:
+#      - path: ./AuditCompressor/.env
+#        required: false
 
   frontend:
     <<: *service
@@ -233,7 +233,8 @@ services:
 
   postgres:
     <<: *service
-    image: ${LOCAL_POSTGRES_IMAGE:-postgres:18-alpine}
+    build: ./Postgres
+    image: ${LOCAL_POSTGRES_IMAGE:-biblioteca-postgres:18-pgvector}
     env_file: ./Postgres/.env
     cap_add:
       - CHOWN
