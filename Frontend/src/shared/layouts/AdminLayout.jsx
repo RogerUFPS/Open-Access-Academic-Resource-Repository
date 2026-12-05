@@ -14,7 +14,7 @@ import {
   Users, 
   Cpu, 
   Tag, 
-  Boxes,
+  Settings,
   MessageSquare, 
   LogOut, 
   Menu, 
@@ -144,7 +144,6 @@ function AdminLayoutContent({ children, userName }) {
         { name: "Recursos", href: "/admin/bases-de-datos", icon: Book, matches: ["/admin/revistas"] },
         { name: "Cosecha", href: "/admin/cosecha", icon: RefreshCw },
         { name: "Clasificación", href: "/admin/areas-conocimiento", icon: Tag, matches: ["/admin/programas-academicos"] },
-        { name: "Catálogos", href: "/admin/catalogo", icon: Boxes },
       ]
     },
     
@@ -160,6 +159,7 @@ function AdminLayoutContent({ children, userName }) {
     {
       title: "ADMINISTRACIÓN",
       items: [
+        { name: "Configuración", href: "/admin/catalogo", icon: Settings },
         { name: "Bitácora", href: "/admin/bitacora", icon: Clock },
         { name: "Administrativos", href: "/admin/usuarios", icon: Users },
       ]

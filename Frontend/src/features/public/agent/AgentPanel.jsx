@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import {
   AlertCircle,
@@ -22,6 +22,10 @@ import {
   describeChatError,
   generateClientMessageId,
   getAllMessages,
+  getChatSessions,
+  getServerChatSessions,
+  subscribeChatSessions,
+  selectChatSession,
   getTurn,
   isTurnPending,
   loadChatSession,
@@ -48,6 +52,8 @@ function formatElapsed(seconds) {
 
 export default function AgentPanel({ compact = false, onClose = null, expandHref = "/asistente" }) {
   const [session, setSession] = useState(null);
+  const chats = useSyncExternalStore(subscribeChatSessions, getChatSessions, getServerChatSessions);
+  const [historySelection, setHistorySelection] = useState(0);
   const [turns, setTurns] = useState([]);
   const [hydrating, setHydrating] = useState(true);
   const [draft, setDraft] = useState("");
@@ -63,7 +69,7 @@ export default function AgentPanel({ compact = false, onClose = null, expandHref
   const scrollEndRef = useRef(null);
   const textareaRef = useRef(null);
 
-  // Hidrata la conversación guardada en sessionStorage al montar (solo navegador).
+  // Recupera el chat seleccionado y reanuda su turno pendiente al volver a él.
   useEffect(() => {
     const controller = new AbortController();
 
@@ -127,7 +133,7 @@ export default function AgentPanel({ compact = false, onClose = null, expandHref
 
     restoreHistory();
     return () => controller.abort();
-  }, []);
+  }, [historySelection]);
 
   // Polling con backoff (2s hasta 10s) respetando Retry-After mientras el turno esté queued o running.
   useEffect(() => {
@@ -227,8 +233,11 @@ export default function AgentPanel({ compact = false, onClose = null, expandHref
     }
   }
 
-  function handleResetConversation() {
-    clearChatSession();
+  function handleSelectConversation(id = null) {
+    selectChatSession(id);
+    setDraft("");
+    setHydrating(Boolean(id));
+    setHistorySelection((value) => value + 1);
     draftMessageIdRef.current = null;
     setSession(null);
     setTurns([]);
@@ -271,6 +280,7 @@ export default function AgentPanel({ compact = false, onClose = null, expandHref
           id: String(created.id),
           access_token: String(created.access_token),
           pendingTurnId: null,
+          title: prompt.slice(0, 90),
         };
         saveChatSession(currentSession);
         setSession(currentSession);
@@ -377,18 +387,16 @@ export default function AgentPanel({ compact = false, onClose = null, expandHref
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
-          {turns.length > 0 && (
-            <button
+          <button
               type="button"
-              onClick={handleResetConversation}
-              disabled={submitting}
+              onClick={() => handleSelectConversation()}
+              disabled={submitting || hydrating}
               title="Iniciar una nueva conversación"
               className="inline-flex items-center gap-1.5 rounded-md border border-white/25 bg-white/10 px-2.5 py-1.5 text-xs font-semibold text-white transition hover:bg-white/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:opacity-50"
             >
               <MessageSquarePlus className="h-3.5 w-3.5" aria-hidden="true" />
               <span className={compact ? "sr-only sm:not-sr-only" : ""}>Nuevo chat</span>
-            </button>
-          )}
+          </button>
           {compact && expandHref && (
             <Link
               href={expandHref}
@@ -412,6 +420,29 @@ export default function AgentPanel({ compact = false, onClose = null, expandHref
           )}
         </div>
       </header>
+
+      {chats.length > 0 && (
+        <div className="border-b border-[#e7dfd9] bg-white px-4 py-3 sm:px-5">
+          <label className="flex items-center gap-3 text-xs font-semibold text-[#5c5252]">
+            <span>Mis chats ({chats.length})</span>
+            <select
+              aria-label="Cambiar de conversación"
+              value={session?.id ?? ""}
+              disabled={submitting || hydrating}
+              onChange={(event) => handleSelectConversation(event.target.value || null)}
+              className="min-w-0 flex-1 rounded-lg border border-[#dcd3cc] bg-[#faf7f4] px-2 py-2 text-sm text-[#1f1a1a] disabled:opacity-50"
+            >
+              <option value="">Nueva conversación</option>
+              {chats.map((chat) => (
+                <option key={chat.id} value={chat.id}>
+                  {chat.title}{chat.pendingTurnId ? " · En proceso" : ""}
+                </option>
+              ))}
+            </select>
+          </label>
+          <p className="mt-1.5 text-[11px] text-[#5c5252]">Historial temporal: disponible hasta recargar o salir del sitio.</p>
+        </div>
+      )}
 
       {/* Historial de mensajes */}
       <div

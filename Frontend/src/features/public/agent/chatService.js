@@ -1,7 +1,6 @@
 import { parseRetryAfter } from "@/shared/services/apiClient";
 
 export const PUBLIC_CHAT_BASE = "/api/agent/chat/conversations/";
-export const CHAT_STORAGE_KEY = "ufps_agent_chat_session_v1";
 export const PROMPT_MIN_LENGTH = 3;
 export const PROMPT_MAX_LENGTH = 4000;
 export const POLL_INITIAL_MS = 2000;
@@ -68,50 +67,62 @@ export function computeNextPollDelayMs(attempt = 0, retryAfterSeconds = null) {
   return Math.min(POLL_MAX_MS, Math.max(POLL_INITIAL_MS, POLL_BACKOFF_SCHEDULE_MS[index]));
 }
 
-export function loadChatSession(storage = typeof window !== "undefined" ? window.sessionStorage : null) {
-  if (!storage) return null;
-  try {
-    const raw = storage.getItem(CHAT_STORAGE_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw);
-    if (!parsed || typeof parsed !== "object" || !parsed.id || !parsed.access_token) {
-      return null;
-    }
-    return {
-      id: String(parsed.id),
-      access_token: String(parsed.access_token),
-      pendingTurnId: parsed.pendingTurnId ? String(parsed.pendingTurnId) : null,
-      updatedAt: parsed.updatedAt || null,
-    };
-  } catch {
-    return null;
-  }
+// Solo memoria de esta página: sobrevive al cierre del widget y a la navegación
+// interna, pero desaparece al recargar o abandonar el sitio. No persiste tokens.
+let chatSessions = [];
+let selectedChatId = null;
+const chatListeners = new Set();
+const EMPTY_CHAT_SESSIONS = [];
+
+function notifyChats() {
+  for (const listener of chatListeners) listener();
 }
 
-export function saveChatSession(session, storage = typeof window !== "undefined" ? window.sessionStorage : null) {
-  if (!storage || !session?.id || !session?.access_token) return;
-  try {
-    storage.setItem(
-      CHAT_STORAGE_KEY,
-      JSON.stringify({
-        id: String(session.id),
-        access_token: String(session.access_token),
-        pendingTurnId: session.pendingTurnId ? String(session.pendingTurnId) : null,
-        updatedAt: new Date().toISOString(),
-      }),
-    );
-  } catch {
-    // Private browsing or storage quota limits should not break the active chat in memory.
-  }
+export function subscribeChatSessions(listener) {
+  chatListeners.add(listener);
+  return () => chatListeners.delete(listener);
 }
 
-export function clearChatSession(storage = typeof window !== "undefined" ? window.sessionStorage : null) {
-  if (!storage) return;
-  try {
-    storage.removeItem(CHAT_STORAGE_KEY);
-  } catch {
-    // Ignore storage removal errors.
-  }
+export function getChatSessions() {
+  return chatSessions;
+}
+
+export function getServerChatSessions() {
+  return EMPTY_CHAT_SESSIONS;
+}
+
+export function loadChatSession() {
+  return chatSessions.find((session) => session.id === selectedChatId) ?? null;
+}
+
+export function selectChatSession(id) {
+  selectedChatId = id == null ? null : String(id);
+}
+
+export function saveChatSession(session) {
+  if (!session?.id || !session?.access_token) return;
+  const id = String(session.id);
+  const previous = chatSessions.find((item) => item.id === id);
+  const saved = {
+    ...previous,
+    ...session,
+    id,
+    access_token: String(session.access_token),
+    pendingTurnId: session.pendingTurnId ? String(session.pendingTurnId) : null,
+    title: previous?.title || session.title || "Nueva conversación",
+  };
+  chatSessions = previous
+    ? chatSessions.map((item) => item.id === id ? saved : item)
+    : [...chatSessions, saved];
+  selectedChatId = id;
+  notifyChats();
+}
+
+// Un 404 retira únicamente la conversación que dejó de estar disponible.
+export function clearChatSession() {
+  chatSessions = chatSessions.filter((session) => session.id !== selectedChatId);
+  selectedChatId = null;
+  notifyChats();
 }
 
 function extractErrorCode(data) {

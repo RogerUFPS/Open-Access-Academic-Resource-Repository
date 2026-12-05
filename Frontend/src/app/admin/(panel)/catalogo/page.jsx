@@ -60,7 +60,7 @@ export default function CatalogsPage() {
       <main className="w-full">
         <header>
           <div>
-            <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Catálogos <HelpTip text="Listas de opciones que se usan al clasificar plataformas y revistas." className="align-middle" /></h1>
+            <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Configuración <HelpTip text="Define las opciones compartidas que permiten clasificar y filtrar las plataformas y revistas del sistema." className="align-middle" /></h1>
             <p className="mt-1 text-sm text-slate-600">Gestiona las instituciones, idiomas y países del repositorio.</p>
           </div>
         </header>
@@ -88,7 +88,7 @@ export default function CatalogsPage() {
 
         {status === "ready" && visibleResources.length > 0 && (
           <>
-            <div role="tablist" aria-label="Catálogos disponibles" className="mt-7 flex flex-wrap gap-1 border-b border-slate-200">
+            <div role="tablist" aria-label="Opciones de configuración" className="mt-7 flex flex-wrap gap-1 border-b border-slate-200">
               {visibleResources.map((resource) => (
                 <button
                   key={resource}

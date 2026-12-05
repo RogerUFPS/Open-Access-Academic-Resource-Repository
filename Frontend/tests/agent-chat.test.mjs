@@ -239,3 +239,38 @@ test("analytics range validation enforces limit 1-100 and since <= until", () =>
   assert.equal(adminService.validateAnalyticsRange({ limit: 101 }).valid, false);
   assert.equal(adminService.validateAnalyticsRange({ limit: 20, since: "2026-12-31", until: "2026-01-01" }).valid, false);
 });
+
+test("new chat preserves earlier conversations, titles, tokens and pending turns independently", () => {
+  const { saveChatSession, selectChatSession, loadChatSession, getChatSessions, clearChatSession } = chatService;
+  saveChatSession({ id: "history-a", access_token: "token-a", title: "Bioplásticos", pendingTurnId: "turn-a" });
+  selectChatSession(null);
+  assert.equal(loadChatSession(), null);
+  assert.equal(getChatSessions().length, 1);
+  saveChatSession({ id: "history-b", access_token: "token-b", title: "Energía", pendingTurnId: "turn-b" });
+  selectChatSession("history-a");
+  assert.equal(loadChatSession().access_token, "token-a");
+  assert.equal(loadChatSession().pendingTurnId, "turn-a");
+  saveChatSession({ id: "history-a", access_token: "token-a", pendingTurnId: null });
+  assert.equal(loadChatSession().title, "Bioplásticos");
+  selectChatSession("history-b");
+  assert.equal(loadChatSession().pendingTurnId, "turn-b");
+  clearChatSession(); // Una conversación expirada no debe borrar las demás.
+  assert.deepEqual(getChatSessions().map((chat) => chat.id), ["history-a"]);
+  selectChatSession("history-a");
+  clearChatSession();
+});
+
+test("chat history notifies mounted views and a fresh page has no stored conversations", async () => {
+  let updates = 0;
+  const unsubscribe = chatService.subscribeChatSessions(() => { updates += 1; });
+  chatService.saveChatSession({ id: "temporary", access_token: "private-token", title: "Temporal" });
+  assert.equal(updates, 1);
+  assert.equal(chatService.loadChatSession().id, "temporary");
+  const freshPage = await import("../src/features/public/agent/chatService.js?new-page");
+  assert.deepEqual(freshPage.getChatSessions(), []);
+  assert.equal(freshPage.loadChatSession(), null);
+  assert.deepEqual(chatService.getServerChatSessions(), []);
+  unsubscribe();
+  chatService.clearChatSession();
+  assert.equal(updates, 1);
+});
