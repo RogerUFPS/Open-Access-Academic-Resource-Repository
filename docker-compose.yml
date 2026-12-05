@@ -229,14 +229,14 @@ services:
     command: ["celery", "-A", "project", "worker", "--loglevel=WARNING",
               "--queues=agent-control", "--concurrency=1", "--hostname=agent-control@%h"]
 
-#  audit-compressor:
-#    <<: *service
-#    build: ./AuditCompressor
-#    image: audit-compressor
-#    pull_policy: never
-#    env_file:
-#      - path: ./AuditCompressor/.env
-#        required: false
+  audit-compressor:
+    <<: *service
+    build: ./AuditCompressor
+    image: audit-compressor
+    pull_policy: never
+    env_file:
+      - path: ./AuditCompressor/.env
+        required: false
 
   frontend:
     <<: *service
