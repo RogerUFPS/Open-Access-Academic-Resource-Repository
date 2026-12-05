@@ -25,6 +25,8 @@ COPY deploy/models /app/deploy/models
 COPY deploy/start_router.py /app/start_router.py
 ENTRYPOINT ["python3", "/app/start_router.py"]
 
+# Antes de embeddings: incluso el constructor clásico puede construir solo la
+# API sin instalar PyTorch en una etapa intermedia que no utiliza.
 FROM python:3.11-slim AS api
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -34,10 +36,10 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+COPY pyproject.toml .
+RUN pip install --no-cache-dir '.[api]'
 
-COPY src ./src
+COPY src/biblioteca_agent ./src/biblioteca_agent
 COPY scripts ./scripts
 COPY resources ./resources
 COPY SKILL.md ./SKILL.md
@@ -55,3 +57,21 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
     CMD ["python", "-c", "import os, urllib.request; urllib.request.urlopen('http://127.0.0.1:' + os.getenv('PORT', '8000') + '/health', timeout=3)"]
 
 CMD ["sh", "-c", "exec uvicorn biblioteca_agent.api:app --host 0.0.0.0 --port ${PORT} --workers 1"]
+
+FROM python:3.11-slim AS embeddings
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PYTHONPATH=/app/src HF_HOME=/models/e5
+WORKDIR /app
+COPY pyproject.toml .
+RUN pip install --no-cache-dir torch==2.8.0 --index-url https://download.pytorch.org/whl/cpu \
+    && pip install --no-cache-dir '.[embeddings]'
+COPY src/biblioteca_embeddings ./src/biblioteca_embeddings
+RUN useradd --system --uid 10001 --home /app encoder \
+    && mkdir -p /models/e5 && chown -R encoder:encoder /models /app
+USER 10001
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+    CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+CMD ["uvicorn", "biblioteca_embeddings.api:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1", "--no-access-log"]
+
+# Conservar la API como imagen predeterminada al construir sin --target.
+# Compose selecciona explícitamente api y evita recorrer embeddings.
+FROM api AS default

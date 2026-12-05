@@ -5,6 +5,7 @@ from django.utils import timezone
 from rest_framework.test import APITestCase
 
 from apps.account.models import User
+from apps.core.testing import archive_seeded_journals_and_platforms
 from apps.catalog.models import (
     AcademicProgram,
     KnowledgeArea,
@@ -31,6 +32,7 @@ from ..views import SNAPSHOT_CACHE_KEY
 class AgentPublicSnapshotTests(APITestCase):
     @classmethod
     def setUpTestData(cls):
+        archive_seeded_journals_and_platforms()
         cls.system = User.objects.get(code=0)
         cls.area = KnowledgeArea.objects.create(
             name="Inteligencia Artificial Agente",
@@ -121,7 +123,7 @@ class AgentPublicSnapshotTests(APITestCase):
         self.assertEqual(response.data["schema_version"], 1)
         self.assertIn("public", response["Cache-Control"])
         self.assertTrue(response["ETag"])
-        # Las migraciones también siembran una plataforma pública DOAJ.
+        # La fixture incluye una plataforma pública y otra en borrador.
         platforms = {item["id"]: item for item in response.data["plataformas"]}
         self.assertIn(self.platform.id, platforms)
         self.assertNotIn(self.draft_platform.id, platforms)

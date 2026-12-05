@@ -76,6 +76,12 @@ class AgentResultSerializer(serializers.Serializer):
     filtros_no_aplicados = UnappliedSerializer(many=True)
 
     def validate(self, data):
+        counts = {}
+        for search in data["busquedas"]:
+            key = search["plataforma_id"]
+            counts[key] = counts.get(key, 0) + 1
+            if counts[key] > 3:
+                raise serializers.ValidationError("Máximo tres cadenas por plataforma, incluida la orientación general.")
         if data["estado"] == "ok" and (data["mensaje"] is not None or not data["programas_seleccionados"] or not data["busquedas"]):
             raise serializers.ValidationError("Recomendación incompleta.")
         if data["estado"] != "ok" and not data["mensaje"]:

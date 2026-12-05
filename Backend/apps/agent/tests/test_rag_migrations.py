@@ -36,8 +36,10 @@ class RagMigrationTests(SuperadminEventsFlushMixin, TransactionTestCase):
             with connection.cursor() as cursor:
                 cursor.execute("SELECT EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'vector')")
                 self.assertTrue(cursor.fetchone()[0])  # Revertir el módulo no elimina pgvector.
-        # project_state incluye las demás apps sin deshacer sus migraciones.
-        state = executor.loader.project_state([node for node in leaves if node[0] != "agent"] + previous)
+        # Una migración de otra app puede depender de agent y revertirse junto
+        # con ella: representar el esquema realmente aplicado, no sus hojas.
+        loader = MigrationExecutor(connection).loader
+        state = loader.project_state(list(loader.applied_migrations))
         User = state.apps.get_model("account", "User")
         Program = state.apps.get_model("catalog", "AcademicProgram")
         Journal = state.apps.get_model("journal", "Journal")
@@ -58,7 +60,7 @@ class RagMigrationTests(SuperadminEventsFlushMixin, TransactionTestCase):
         self.assertEqual(Link.objects.get(pk=link.pk).academic_program_id, program.pk)
         self.assertEqual(ChatTurn.objects.get(pk=turn.pk).model_name, "llama")
         self.assertEqual(User.objects.get(pk=user.pk).permissions, {"agent": {"models": {"view": True}}})
-        self.assertEqual(RagExample.objects.count(), 0)  # No se publican ni siembran ejemplos aún.
+        self.assertEqual(RagExample.objects.count(), 0)  # El corpus se importa fuera de las migraciones.
         if connection.vendor == "postgresql":
             with connection.cursor() as cursor:
                 cursor.execute("SELECT extversion FROM pg_extension WHERE extname = 'vector'")
@@ -73,8 +75,11 @@ class RagMigrationTests(SuperadminEventsFlushMixin, TransactionTestCase):
         previous = [("agent", "0004_rag_schema")]
         self.addCleanup(lambda: MigrationExecutor(connection).migrate(leaves))
         executor.migrate(previous)
-        state = executor.loader.project_state([node for node in leaves if node[0] != "agent"] + previous)
+        loader = MigrationExecutor(connection).loader
+        state = loader.project_state(list(loader.applied_migrations))
         User = state.apps.get_model("account", "User")
+        # TransactionTestCase vacía las semillas entre ambos casos.
+        User.objects.get_or_create(code=0, defaults={"email": "migration-system@example.com"})
         Example = state.apps.get_model("agent", "RagExample")
         Revision = state.apps.get_model("agent", "RagRevision")
         Dependency = state.apps.get_model("agent", "RagDependency")

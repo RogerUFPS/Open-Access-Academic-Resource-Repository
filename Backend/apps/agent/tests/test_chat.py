@@ -26,13 +26,42 @@ class AnonymousChatTests(APITestCase):
     def test_worker_passes_structured_state_to_next_turn(self):
         first = self.submit()
         state = {'version': 1, 'tema': 'inteligencia artificial', 'idioma': 'es',
-                 'programas': [12], 'programas_excluidos': [], 'filtros': [], 'catalog_digest': None}
+                 'programas': [12], 'programas_excluidos': [], 'filtros': [], 'catalog_digest': None,
+                 'busqueda_id': 's_' + 'a'*32, 'rondas_aclaracion': 2, 'aclaracion_pendiente': True,
+                 'preguntas_realizadas': ['¿Qué desea modelar?', '¿Con qué finalidad?'],
+                 'aspectos_preguntados': ['objeto', 'proposito'],
+                 'interpretaciones_pendientes': ['modelos matemáticos'], 'aclaracion_cerrada': False}
         finish_turn(first.data['id'], GOOD, {'estado_consulta': state, 'tema': state['tema']})
         second = self.submit('Y en inglés')
         with patch('apps.agent.tasks.AgentClient') as client, patch('apps.agent.views.cached_public_snapshot', return_value=(SNAPSHOT, 'digest')):
             client.return_value.__enter__.return_value.query.return_value = {'respuesta': GOOD, 'analisis': {}, 'modelo': 'qwen'}
             process_turn.run(second.data['id'])
             self.assertEqual(client.return_value.__enter__.return_value.query.call_args.kwargs['previous_state'], state)
+
+    def test_worker_only_recovers_state_from_same_chat_and_skips_failed_turn(self):
+        first = self.submit('Investigo modelos')
+        state = {'version': 1, 'tema': 'modelos', 'busqueda_id': 's_' + 'b'*32,
+                 'rondas_aclaracion': 1, 'aclaracion_pendiente': True,
+                 'preguntas_realizadas': ['¿Qué objeto desea modelar?']}
+        question = {**GOOD, 'estado': 'informacion_insuficiente', 'mensaje': '¿Qué objeto desea modelar?',
+                    'programas_seleccionados': [], 'busquedas': []}
+        finish_turn(first.data['id'], question, {'estado_consulta': state, 'tema': 'modelos'})
+        other = Conversation.objects.create(access_digest='f'*64)
+        ChatTurn.objects.create(conversation=other, client_message_id=uuid.uuid4(), sequence=1,
+            prompt='Otra conversación', prompt_key='f'*64, model_name='qwen', status='completed',
+            response=question, analysis={'estado_consulta': {**state, 'tema': 'cáncer', 'rondas_aclaracion': 2}})
+        failed = self.submit('Sistemas urbanos')
+        from apps.agent.services import error_response
+        finish_turn(failed.data['id'], error_response())
+        next_turn = self.submit('La movilidad urbana')
+        with patch('apps.agent.tasks.AgentClient') as client, patch('apps.agent.views.cached_public_snapshot', return_value=(SNAPSHOT, 'digest')):
+            query = client.return_value.__enter__.return_value.query
+            query.return_value = {'respuesta': GOOD, 'analisis': {}, 'modelo': 'qwen'}
+            process_turn.run(next_turn.data['id'])
+            self.assertEqual(query.call_args.kwargs['previous_state'], state)
+        history = self.client.get(self.url, HTTP_X_CHAT_TOKEN=self.token)
+        self.assertNotIn('estado_consulta', str(history.data))
+        self.assertNotIn('busqueda_id', str(history.data))
 
     def setUp(self):
         self.publisher = patch("apps.agent.services.enqueue_turn").start()

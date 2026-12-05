@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools==80.9.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "biblioteca-agent-runtime"
+version = "1.0.0"
+description = "Dependencias de los servicios privados del agente de Biblioteca"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi==0.115.12",
+    "pydantic==2.11.4",
+    "uvicorn==0.34.2",
+]
+
+[project.optional-dependencies]
+api = [
+    "httpx==0.28.1",
+    "openai==3.55.1",
+    "uvicorn[standard]==0.34.2",
+    "yake==0.4.8",
+]
+embeddings = [
+    "torch==2.8.0",
+    "sentence-transformers==5.1.2",
+    "transformers==4.57.3",
+    "huggingface-hub==0.36.0",
+]
+
+# Manifiesto de dependencias: Docker copia el código de cada servicio en /app/src.
+# No empaquetar recursos ni instalar una segunda copia del código en site-packages.
+[tool.setuptools]
+packages = []

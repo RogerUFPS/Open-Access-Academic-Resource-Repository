@@ -1,0 +1,225 @@
+"""Planes extractivos y equivalentes revisados; sin autoridad sobre el catálogo.
+
+Una propuesta del LLM no es evidencia de equivalencia. Solo se admite dentro
+de una familia explícita en el idioma del usuario. Similitud E5, títulos y
+ejemplos RAG nunca habilitan términos nuevos en este módulo.
+"""
+from dataclasses import dataclass
+from functools import lru_cache
+from itertools import product
+import json
+import re
+
+from .config import RESOURCES_DIR
+from .search import build_topic_query
+from .text import query_text
+
+GENERAL_SYNTAX = {'operadores': {'AND': True, 'OR': True, 'NOT': False}, 'parentesis': True}
+NEGATION = re.compile(r'\b(?:sin|no|not|without|excepto|except|excluding|excluyendo|sem|nao)\b')
+DISJUNCTION = re.compile(r'\s+(?:o|or|ou)\s+')
+CONNECTOR = re.compile(r'\s+(?:mediante|a traves de|por meio de|using|through|via|con|with|com|en|in|em|para|for|y|and|e)\s+')
+
+
+def safe_proposals(value):
+    """Una sugerencia auxiliar mal formada no invalida una intención válida."""
+    if not isinstance(value, list):
+        return []
+    return [row for row in value[:8] if isinstance(row, dict) and set(row) == {'original', 'equivalente'}
+            and all(isinstance(term, str) and 0 < len(term) <= 200 for term in row.values())]
+
+
+@lru_cache(maxsize=1)
+def vocabulary():
+    data = json.loads((RESOURCES_DIR / 'search/equivalents-v1.json').read_text(encoding='utf-8'))
+    families = []
+    seen = set()
+    for row in data['families']:
+        terms = tuple(dict.fromkeys(query_text(term) for term in row['terms']))
+        if (row['language'] not in {'es', 'en', 'pt'} or not row['basis'].strip()
+                or len(terms) < 2 or any(not term for term in terms)):
+            raise ValueError('Familia de equivalentes inválida.')
+        for term in terms:
+            if (row['language'], term) in seen:
+                raise ValueError('Un término no puede pertenecer a familias diferentes.')
+            seen.add((row['language'], term))
+        families.append({**row, 'terms': terms})
+    return data['version'], tuple(families)
+
+
+def matches(text, language):
+    found = []
+    for family in vocabulary()[1]:
+        if family['language'] != language:
+            continue
+        for term in family['terms']:
+            for match in re.finditer(r'(?<!\w)' + re.escape(term) + r'(?!\w)', text):
+                found.append((match.start(), match.end(), family, term))
+    # Preferir expresiones completas; nunca expandir una subcadena accidental.
+    selected = []
+    for item in sorted(found, key=lambda row: (-(row[1]-row[0]), row[0])):
+        if not any(item[0] < other[1] and other[0] < item[1] for other in selected):
+            selected.append(item)
+    return sorted(selected, key=lambda row: row[0])
+
+
+@dataclass(frozen=True)
+class Group:
+    originals: tuple[str, ...]
+    options: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class TopicPlan:
+    topic: str
+    groups: tuple[Group, ...]
+    opaque: bool = False
+    reason: str = ''
+    provenance: tuple[tuple[str, str, str], ...] = ()
+    rejected: tuple[tuple[str, str], ...] = ()
+
+    def audit(self):
+        return {'version': vocabulary()[0], 'tema_original': self.topic,
+                'grupos': [{'originales': list(group.originals), 'alternativas': list(group.options)} for group in self.groups],
+                'conservado_como_texto': self.opaque, 'motivo': self.reason,
+                'equivalencias': [{'original': a, 'equivalente': b, 'familia': c} for a, b, c in self.provenance],
+                'propuestas_descartadas': [{'termino': a, 'motivo': b} for a, b in self.rejected]}
+
+
+def _split(text, language):
+    protected = matches(text, language)
+    boundaries = [match for match in CONNECTOR.finditer(text)
+                  if not any(start < match.end() and match.start() < end for start, end, _, _ in protected)]
+    parts, end = [], 0
+    for match in boundaries[:7]:
+        parts.append(text[end:match.start()].strip())
+        end = match.end()
+    parts.append(text[end:].strip())
+    return [part for part in parts if part]
+
+
+def _expand(text, language):
+    alternatives, evidence = [text], []
+    for start, end, family, term in matches(text, language):
+        for equivalent in family['terms']:
+            if equivalent != term:
+                candidate = text[:start] + equivalent + text[end:]
+                if candidate not in alternatives and len(alternatives) < 4:
+                    alternatives.append(candidate)
+                    evidence.append((term, equivalent, family['id']))
+    return alternatives, evidence
+
+
+def plan_topic(topic, concepts=(), *, language='es', proposals=(), keywords=()):
+    topic = query_text(topic)
+    if not topic:
+        raise ValueError('El plan requiere un tema.')
+    rejected = []
+    for proposal in proposals[:8]:
+        original = query_text(proposal.get('original', ''))
+        equivalent = query_text(proposal.get('equivalente', ''))
+        grounded = bool(original and re.search(r'(?<!\w)' + re.escape(original) + r'(?!\w)', topic))
+        reviewed = any(original in family['terms'] and equivalent in family['terms']
+                       for family in vocabulary()[1] if family['language'] == language)
+        if not grounded or not reviewed:
+            rejected.append((equivalent[:200], 'fuente_no_literal' if not grounded else 'sin_equivalencia_revisada_en_el_idioma'))
+    if NEGATION.search(topic):
+        return TopicPlan(topic, (Group((topic,), (topic,)),), True, 'negacion_conservada_sin_NOT', rejected=tuple(rejected))
+    # No decidir precedencia de una disyunción cuyo contexto ya cambió antes
+    # del primer OR, ni de una mezcla AND/OR que el usuario no agrupó.
+    disjunctions = list(DISJUNCTION.finditer(topic))
+    first_connector = CONNECTOR.search(topic)
+    if disjunctions and (re.search(r'\b(?:y|and|e)\b', topic)
+                         or first_connector and first_connector.start() < disjunctions[0].start()):
+        return TopicPlan(topic, (Group((topic,), (topic,)),), True, 'alcance_disyuntivo_no_verificable', rejected=tuple(rejected))
+    if disjunctions:
+        chunks = _split(topic, language)
+    else:
+        literal = build_topic_query(topic, concepts, keywords, GENERAL_SYNTAX)
+        chunks = literal.split(' AND ')
+        # El clasificador puede separar palabras de un concepto compuesto.
+        # No convertir una familia revisada en fragmentos sin significado.
+        broken_family = any(not any(re.search(r'(?<!\w)' + re.escape(term) + r'(?!\w)', chunk)
+                                        for chunk in chunks)
+                            for _, _, _, term in matches(topic, language))
+        if len(chunks) == 1 or broken_family:
+            chunks = _split(topic, language)
+    groups, provenance = [], []
+    for chunk in chunks:
+        originals = tuple(dict.fromkeys(part.strip() for part in DISJUNCTION.split(chunk) if part.strip()))
+        options = list(originals)
+        for original in originals:
+            variants, evidence = _expand(original, language)
+            options.extend(variant for variant in variants if variant not in options)
+            provenance.extend(evidence)
+        groups.append(Group(originals, tuple(options)))
+    return TopicPlan(topic, tuple(groups), provenance=tuple(provenance), rejected=tuple(rejected))
+
+
+def render_plan(plan, syntax, *, limit=3):
+    """No truncar alternativas del usuario para hacer sitio a sinónimos."""
+    limit = max(1, min(3, limit))
+    if plan.opaque:
+        return [plan.topic]
+    operators = syntax.get('operadores', {})
+    joiner = ' AND ' if operators.get('AND') else ' '
+    if operators.get('OR') and syntax.get('parentesis'):
+        chain = joiner.join('(' + ' OR '.join(group.options) + ')' if len(group.options) > 1
+                            else group.options[0] for group in plan.groups)
+        if len(chain) > 7800:
+            # Reservar espacio para filtros sin cortar conceptos originales.
+            chain = joiner.join('(' + ' OR '.join(group.originals) + ')' if len(group.originals) > 1
+                                else group.originals[0] for group in plan.groups)
+        return [chain]
+    required = 1
+    for group in plan.groups:
+        required *= len(group.originals)
+    if required > limit:
+        return [plan.topic]  # Conservar todo el alcance; avisar del límite.
+    combinations = list(product(*(group.originals for group in plan.groups)))
+    base = combinations[0]
+    # Variar grupos diferentes antes de gastar el cupo en combinaciones.
+    for index, group in enumerate(plan.groups):
+        for option in group.options:
+            candidate = base[:index] + (option,) + base[index+1:]
+            if candidate not in combinations:
+                combinations.append(candidate)
+    return list(dict.fromkeys(joiner.join(parts) for parts in combinations))[:limit]
+
+
+def plan_notes(plan, syntax):
+    notes = []
+    if plan.reason == 'negacion_conservada_sin_NOT':
+        notes.append('La negación temática se conserva como texto; no se garantiza su aplicación como exclusión del buscador.')
+    elif plan.opaque:
+        notes.append('Se conserva el texto porque no se puede verificar el alcance de las alternativas sin asumir una precedencia.')
+    required = 1
+    for group in plan.groups:
+        required *= len(group.originals)
+    grouped = syntax.get('operadores', {}).get('OR') and syntax.get('parentesis')
+    if required > 3 and not grouped:
+        notes.append('Las alternativas originales exceden tres combinaciones; se conserva el tema completo sin garantizar interpretación booleana.')
+    if len(plan.groups) > 1 and not syntax.get('operadores', {}).get('AND'):
+        notes.append('La plataforma no declara AND; se conservan los conceptos como texto sin garantizar su intersección.')
+    return ' '.join(notes)
+
+
+def interpretation_topics(topic, interpretations):
+    """Supuestos separados únicamente tras cerrar aclaraciones; nunca cobertura.
+
+    Exigir todas las palabras de contenido evita sustituir el tema por un
+    sentido que pierda población, propósito o modificadores ya conocidos.
+    """
+    topic = query_text(topic)
+    if NEGATION.search(topic):
+        return [(topic, '')]
+    noise = set('de del la el las los en para por y e con sobre al a un una and or in for of the with on em o ou'.split())
+    required = set(topic.split()) - noise
+    result = []
+    for interpretation in interpretations[:3]:
+        candidate = query_text(interpretation)
+        if (not candidate or len(candidate) > 300 or NEGATION.search(candidate)
+                or not required or not required <= set(candidate.split())):
+            continue
+        if candidate not in {row[0] for row in result}:
+            result.append((candidate, interpretation))
+    return result or [(topic, '')]

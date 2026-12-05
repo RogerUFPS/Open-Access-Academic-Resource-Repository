@@ -85,6 +85,9 @@ CELERY_WORKER_PREFETCH_MULTIPLIER = 1
 CELERY_ENABLE_UTC = True
 CELERY_TIMEZONE = "UTC"
 CELERY_BEAT_SCHEDULE = {
+    "rag-reconcile-every-2m": {
+        "task": "apps.agent.reconcile_rag", "schedule": 120.0,
+    },
     "agent-reconcile-every-30s": {
         "task": "apps.agent.reconcile", "schedule": 30.0,
     },
@@ -119,6 +122,16 @@ if AGENT_DEFAULT_MODEL not in {"qwen", "glm", "llama"}:
     raise ImproperlyConfigured("AGENT_DEFAULT_MODEL debe ser qwen, glm o llama.")
 AGENT_URL = os.getenv("AGENT_URL", "http://biblioteca-agent:8000").strip()
 AGENT_SERVICE_API_KEY = os.getenv("AGENT_SERVICE_API_KEY", "")
+RAG_ENABLED = env_bool("RAG_ENABLED", True)
+RAG_ENCODER_URL = os.getenv("RAG_ENCODER_URL", "http://agent-embeddings:8000")
+RAG_QUERY_TIMEOUT_SECONDS = max(0.1, float(os.getenv("RAG_QUERY_TIMEOUT_SECONDS", "3")))
+RAG_INDEX_TIMEOUT_SECONDS = max(1, float(os.getenv("RAG_INDEX_TIMEOUT_SECONDS", "60")))
+RAG_BOOTSTRAP_TIMEOUT_SECONDS = max(1, float(os.getenv("RAG_BOOTSTRAP_TIMEOUT_SECONDS", "900")))
+# Perfil calibrado con fixtures ES/EN y comprobado con consultas PT separadas.
+RAG_MIN_SIMILARITY = float(os.getenv("RAG_MIN_SIMILARITY", "0.879637"))
+RAG_MAX_SIMILARITY_GAP = float(os.getenv("RAG_MAX_SIMILARITY_GAP", "0.006665"))
+if not 0 <= RAG_MIN_SIMILARITY <= 1 or not 0 <= RAG_MAX_SIMILARITY_GAP <= 1:
+    raise ImproperlyConfigured("Los límites de similitud RAG deben estar entre 0 y 1.")
 AGENT_TIMEOUT_SECONDS = max(60, int(os.getenv("AGENT_TIMEOUT_SECONDS", "5400")))
 AGENT_MAX_PENDING = max(1, int(os.getenv("AGENT_MAX_PENDING", "64")))
 

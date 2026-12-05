@@ -1,4 +1,7 @@
-"""Constructor conservador: conceptos verificados y capacidades del catálogo."""
+"""Extracción conservadora de grupos literales antes de planificar variantes.
+
+La salida final por plataforma corresponde a query_planning.render_plan.
+"""
 import re
 
 from .text import normalize_text, query_text
@@ -62,13 +65,3 @@ def build_topic_query(topic, concepts, keywords, syntax, destinations=()):
     if not query.strip() or query.endswith(" AND"):
         raise ValueError("Cadena temática inválida")
     return query
-
-
-def query_notes(topic, syntax):
-    if re.search(r'\b(?:sin|no|not|without|excepto|except)\b', query_text(topic)):
-        return ' La negación temática se conserva como texto; no se garantiza su aplicación como exclusión del buscador.'
-    if re.search(r'\b(?:o|or|ou)\b', query_text(topic)) and (
-            not syntax['operadores'].get('OR') or not syntax.get('parentesis')
-            or re.search(r'\b(?:y|and|e)\b', query_text(topic))):
-        return ' Las alternativas se conservan como texto; no se garantiza su interpretación booleana en esta plataforma.'
-    return ''

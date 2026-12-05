@@ -1,4 +1,4 @@
-"""Persistencia del RAG supervisado; todavía no participa en las consultas."""
+"""Persistencia y trazabilidad del RAG supervisado."""
 import hashlib
 import json
 import math

@@ -1,7 +1,7 @@
 """Evalúa los tres perfiles GGUF ligeros secuencialmente en Docker CPU.
 
 No escribe en la DB ni conserva chats. Reutiliza el cliente/validador Backend,
-el snapshot público y los mismos casos para ambas cuantizaciones.
+el snapshot público y los mismos casos para los tres perfiles.
 Los plazos amplios permiten medir hosts lentos sin reducir contexto ni esquemas.
 """
 import argparse
@@ -36,7 +36,7 @@ def memory():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--snapshot', type=Path, default=ROOT / 'data/evaluacion-20-2026-11-27/catalogo.json')
+    parser.add_argument('--snapshot', type=Path, required=True, help='Snapshot público actual para los tres perfiles.')
     parser.add_argument('--output', type=Path)
     parser.add_argument('--variant', action='append', metavar='ID=PERFIL.env',
                         help='Ejecutar solo estos perfiles; por defecto Qwen, Qwen3 y Qwen3.5 Q4_K_M.')
@@ -59,7 +59,7 @@ def main():
     output.mkdir(parents=True, exist_ok=True)
     snapshot = args.snapshot.resolve()
     if not snapshot.is_file():
-        raise SystemExit('Falta el snapshot público para comparar ambas variantes')
+        raise SystemExit('Falta el snapshot público para comparar los perfiles')
     override = output / 'compose.evaluation.json'
     benchmark_env = output / 'benchmark.env'
     benchmark_env.write_text('AGENT_INFERENCE_TIMEOUT_SECONDS=14400\n'

@@ -60,6 +60,8 @@ def approve_revision(*, actor, revision, reason=""):
     example.full_clean()
     example.save(update_fields=["active_revision", "status", "review_reason", "updated_at"])
     RagReviewEvent.objects.create(example=example, revision=revision, actor=actor, action="approved", reason=reason.strip())
+    from .rag_tasks import schedule_index
+    transaction.on_commit(lambda: schedule_index(revision.pk))
     return revision
 
 

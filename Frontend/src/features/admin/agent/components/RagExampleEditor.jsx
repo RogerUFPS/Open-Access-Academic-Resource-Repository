@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import Button from "@/shared/components/Button";
 import AccountFeedback from "@/shared/components/AccountFeedback";
 import { queryKeys } from "@/shared/query/queryKeys";
+import { RagDependencyCard, RagField, RagHelp } from "./RagUi";
 import { DEPENDENCY_KINDS, getRagPage, proposalBody, ragForm, RAG_STAGES } from "../ragAdminService";
 
 const input = "w-full rounded-lg border border-[#CCD4E0] bg-white px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-[#7f1218]";
@@ -20,13 +21,14 @@ function DependencyPicker({ rows, onChange, disabled }) {
   });
   return <fieldset className="space-y-3 rounded-lg border border-[#DCE0E5] p-4" disabled={disabled}>
     <legend className="px-1 font-semibold">Dependencias del catálogo</legend>
+    <div className="flex items-center gap-2 text-sm text-slate-500">Vínculos que requieren revisión si el catálogo cambia<RagHelp topic="dependencies" label="Dependencias del catálogo" /></div>
     <p className="text-sm text-[#68707C]">Seleccione las entidades o relaciones que fundamentan el ejemplo. Se incorporarán también sus extremos relacionados.</p>
     <div className="grid gap-3 md:grid-cols-2">
-      <label className="text-sm">Tipo<select className={input} value={kind} onChange={(e) => { setKind(e.target.value); setPage(1); }}>
+      <RagField label="Tipo de dependencia" topic="dependencies">{(id) => <select id={id} className={input} value={kind} onChange={(e) => { setKind(e.target.value); setPage(1); }}>
         {Object.entries(DEPENDENCY_KINDS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-      </select></label>
-      <label className="text-sm">Buscar en el catálogo<input type="search" className={input} value={search} maxLength={200}
-        onChange={(e) => { setSearch(e.target.value); setPage(1); }} /></label>
+      </select>}</RagField>
+      <RagField label="Buscar en el catálogo">{(id) => <input id={id} type="search" className={input} value={search} maxLength={200}
+        onChange={(e) => { setSearch(e.target.value); setPage(1); }} />}</RagField>
     </div>
     {options.isError ? <AccountFeedback error={options.error} retry={options.refetch} /> : options.isPending
       ? <p role="status">Cargando opciones…</p>
@@ -45,11 +47,9 @@ function DependencyPicker({ rows, onChange, disabled }) {
         <Button size="small" variant="quiet" disabled={page >= options.data.totalPages} onClick={() => setPage(page + 1)}>Más opciones</Button>
       </div></>}
     <p className="text-sm font-semibold">Seleccionadas ({rows.length})</p>
-    <ul className="space-y-2">{rows.map((row, index) => <li key={`${row.kind}-${row.object_id ?? row.source_key}`}
-      className="flex items-center justify-between gap-3 text-sm">
-      <span>{DEPENDENCY_KINDS[row.kind]}: {row.label || "Referencia no resuelta"}</span>
-      <Button size="small" variant="quiet" onClick={() => onChange(rows.filter((_, i) => i !== index))}>Quitar</Button>
-    </li>)}</ul>
+    <ul className="grid max-h-72 gap-2 overflow-y-auto sm:grid-cols-2">{rows.map((row, index) => <RagDependencyCard key={`${row.kind}-${row.object_id ?? row.source_key}`} row={row}>
+      <Button size="small" variant="quiet" aria-label={`Quitar ${row.label || "referencia no resuelta"}`} onClick={() => onChange(rows.filter((_, i) => i !== index))}>Quitar</Button>
+    </RagDependencyCard>)}</ul>
   </fieldset>;
 }
 
@@ -58,39 +58,48 @@ export default function RagExampleEditor({ example, revision, onSave, onCancel, 
   // Mantener la versión que el autor vio al abrir el editor, aunque la caché se actualice.
   const [expectedRevision] = useState(example?.latest_revision_id);
   const set = (field, value) => setForm((current) => ({ ...current, [field]: value }));
-  return <form className="space-y-4 rounded-xl border border-[#DCE0E5] bg-white p-5" onSubmit={(event) => {
+  return <form className="space-y-6" onSubmit={(event) => {
     event.preventDefault();
     onSave(proposalBody(form, revision, expectedRevision));
   }}>
-    <h2 className="text-xl font-bold">{example ? "Proponer otra versión" : "Nuevo ejemplo"}</h2>
-    <p className="text-sm text-[#68707C]">Guardar crea una propuesta pendiente. Una versión aprobada anterior continuará vigente mientras siga siendo válida.</p>
-    <fieldset disabled={pending} className="space-y-4">
-      <div className="grid gap-3 md:grid-cols-3">
-        <label className="text-sm">Fase del diálogo<select className={input} value={form.stage} onChange={(e) => set("stage", e.target.value)}>
+    <p className="rounded-xl border border-sky-200 bg-sky-50 p-3 text-sm text-sky-900">Guardar crea una propuesta pendiente de revisión. {example ? "La versión aprobada anterior sigue vigente mientras sea válida." : "Su aprobación se realiza después de revisar el ejemplo."}</p>
+    <fieldset disabled={pending} className="space-y-5">
+      <legend className="mb-3 text-sm font-semibold text-slate-900">Cuándo sirve este ejemplo</legend>
+      <div className="grid gap-4 rounded-xl border border-slate-200 bg-white p-4 md:grid-cols-3">
+        <RagField label="Fase del diálogo" topic="stage">{(id) => <select id={id} className={input} value={form.stage} onChange={(e) => set("stage", e.target.value)}>
           {Object.entries(RAG_STAGES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
-        </select></label>
-        <label className="text-sm">Idioma<select className={input} value={form.language} onChange={(e) => set("language", e.target.value)}>
+        </select>}</RagField>
+        <RagField label="Idioma" topic="language">{(id) => <select id={id} className={input} value={form.language} onChange={(e) => set("language", e.target.value)}>
           <option value="es">Español</option><option value="en">Inglés</option><option value="pt">Portugués</option>
-        </select></label>
-        <label className="text-sm">Alcance<select className={input} value={form.scope} onChange={(e) => set("scope", e.target.value)}>
+        </select>}</RagField>
+        <RagField label="Alcance" topic="scope">{(id) => <select id={id} className={input} value={form.scope} onChange={(e) => set("scope", e.target.value)}>
           <option value="general">Guía general</option><option value="catalog">Depende del catálogo</option>
-        </select></label>
+        </select>}</RagField>
       </div>
-      <label className="block text-sm">Mensaje del usuario<textarea required maxLength={8000} rows={3} className={input}
-        value={form.user_message} onChange={(e) => set("user_message", e.target.value)} /></label>
-      <label className="block text-sm">Contexto previo (opcional)<textarea rows={2} className={input}
-        value={form.contextText} onChange={(e) => set("contextText", e.target.value)} /></label>
-      <label className="block text-sm">Respuesta esperada<textarea required rows={4} maxLength={12000} className={input}
-        value={form.responseText} onChange={(e) => set("responseText", e.target.value)} /></label>
-      <label className="block text-sm">Guía de comportamiento<textarea required rows={3} maxLength={12000} className={input}
-        value={form.guidance} onChange={(e) => set("guidance", e.target.value)} /></label>
+      <div className="grid gap-4 md:grid-cols-2">
+        <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-4">
+          <h3 className="text-sm font-semibold text-slate-900">La consulta</h3>
+          <RagField label="Mensaje del usuario" topic="message">{(id) => <textarea id={id} required maxLength={8000} rows={4} className={input}
+            placeholder="Escriba un mensaje representativo de un usuario." value={form.user_message} onChange={(e) => set("user_message", e.target.value)} />}</RagField>
+          <RagField label="Contexto previo (opcional)" topic="context">{(id) => <textarea id={id} rows={3} className={input}
+            placeholder="Información ya aclarada antes de este mensaje." value={form.contextText} onChange={(e) => set("contextText", e.target.value)} />}</RagField>
+        </div>
+        <div className="space-y-4 rounded-xl border border-emerald-200 bg-white p-4">
+          <h3 className="text-sm font-semibold text-emerald-900">La respuesta de referencia</h3>
+          <RagField label="Respuesta esperada" topic="response">{(id) => <textarea id={id} required rows={4} maxLength={12000} className={input}
+            placeholder="¿Qué debería responder el agente en este caso?" value={form.responseText} onChange={(e) => set("responseText", e.target.value)} />}</RagField>
+          <RagField label="Guía de comportamiento" topic="guidance">{(id) => <textarea id={id} required rows={3} maxLength={12000} className={input}
+            placeholder="Explique qué debe conservar, preguntar o evitar." value={form.guidance} onChange={(e) => set("guidance", e.target.value)} />}</RagField>
+        </div>
+      </div>
       {form.scope === "catalog" ? <DependencyPicker rows={form.dependencies} disabled={pending}
         onChange={(value) => set("dependencies", value)} />
-        : <p className="text-sm text-[#68707C]">Una guía general no se apoya en revistas, plataformas ni relaciones editoriales concretas.</p>}
+        : <div className="flex items-center gap-2 rounded-xl border border-dashed border-slate-300 p-4 text-sm text-slate-500">Esta guía general no necesita dependencias del catálogo.<RagHelp topic="scope" label="Guía general" /></div>}
     </fieldset>
     {error && <AccountFeedback error={error} />}
-    <div className="flex gap-3"><Button type="submit" disabled={pending || (form.scope === "catalog" && !form.dependencies.length)}>
-      {pending ? "Guardando…" : "Guardar propuesta"}</Button>
-      <Button variant="quiet" disabled={pending} onClick={onCancel}>Cancelar edición</Button></div>
+    <div className="flex flex-wrap justify-end gap-3 border-t border-slate-200 pt-4">
+      <Button variant="quiet" disabled={pending} onClick={onCancel}>Cancelar edición</Button>
+      <Button type="submit" disabled={pending || (form.scope === "catalog" && !form.dependencies.length)}>
+        {pending ? "Guardando…" : "Guardar propuesta"}</Button></div>
   </form>;
 }

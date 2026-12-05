@@ -1,8 +1,8 @@
 # Administración de ejemplos del agente
 
 Etapa 4 del [plan](../../Agent/docs/plan_mejoras_agente.md). Integra los servicios
-de revisión existentes con la API y el panel. El RAG vectorial aún no participa
-en las respuestas del asistente.
+de revisión existentes con la API y el panel. La recuperación vectorial se
+incorpora posteriormente en la [etapa 5](rag_etapa_5.md).
 
 ## Panel
 
@@ -15,6 +15,20 @@ menú del panel, permite:
 - Elegir dependencias por nombre, con búsqueda y paginación del catálogo.
 - Revisar problemas de publicación, referencias ausentes y huellas desactualizadas.
 - Aprobar una versión concreta, confirmar vigencia, suspender o retirar con los permisos correspondientes.
+
+La lista permanece como punto de entrada. «Nuevo ejemplo» y «Ver ejemplo» abren
+ventanas emergentes; el detalle se organiza en las pestañas Contenido,
+Dependencias y Revisión. La versión vigente y la versión consultada se distinguen
+en la cabecera. El historial se abre desde el detalle en otra ventana, sin perder
+el ejemplo que se estaba consultando.
+
+Las dependencias se agrupan por tipo y admiten búsqueda local. Cada referencia
+se muestra en una tarjeta redondeada: azul para clasificación académica, ámbar
+para revistas/editoriales, verde para plataformas/sintaxis, violeta para
+relaciones y gris para otros datos. El texto identifica siempre el tipo; el
+color no indica aprobación ni sustituye los avisos de referencias ausentes.
+Las ayudas «?» explican el significado de los campos, su propósito y sus límites
+dentro del sistema, reutilizando el componente de ayuda del panel.
 
 La edición usa campos de mensaje, contexto, respuesta esperada y guía; no exige
 escribir JSON ni identificadores del catálogo. Cuando contexto y respuesta no
@@ -108,9 +122,18 @@ La prueba de navegador usa datos sintéticos y pasa por las Server Actions con
 sesión y CSRF reales. Las pruebas de permisos de la API comprueban además que
 un lector o proponente no puede tomar decisiones por acceder directamente a una URL.
 Los recuentos de ejecuciones focalizadas y completas se solapan y no se suman.
+La revisión visual posterior de esta etapa pasó siete pruebas focalizadas del
+cliente/Server Actions, ESLint y una nueva compilación de producción. En Chromium
+con API y sesión temporales se comprobaron las ventanas de creación/detalle,
+el historial anidado, ayudas, pestañas, creación/aprobación/corrección, conservación
+de la aprobación anterior, tarjetas y búsqueda de dependencias, selección y
+retirada de referencias, cierre con Escape y retorno del foco. Se revisaron
+capturas de escritorio y de móvil de 390 px, sin errores de JavaScript ni
+desbordamiento horizontal. Esta revisión modifica solo la presentación del
+Frontend; conserva los contratos y permisos de la API ya verificados.
 Las pruebas utilizan servicios y cuentas temporales; no modifican la base activa.
 Esta etapa no requiere otra migración de esquema, pero el despliegue debe contar
 con las migraciones y las imágenes de las etapas 2 y 3.
 
-SQLite FTS5 se conserva hasta que la etapa 5 sustituya la recuperación actual;
-su retirada sigue siendo una condición obligatoria de ese cambio.
+La retirada del recuperador SQLite FTS5 y su sustitución se documentan en la
+[etapa 5](rag_etapa_5.md).

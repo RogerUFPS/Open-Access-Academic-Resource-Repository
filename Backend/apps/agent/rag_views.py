@@ -30,12 +30,14 @@ def person(user):
 
 
 def example_data(example):
+    from .rag_retrieval import eligible_embeddings
     latest = example.revisions.order_by("-number").values("id", "number").first()
     return {
         "id": str(example.pk), "key": example.key, "status": example.status,
         "active_revision_id": example.active_revision_id,
         "latest_revision_id": latest["id"] if latest else None,
         "latest_revision_number": latest["number"] if latest else None,
+        "embedding_ready": eligible_embeddings().filter(revision_id=example.active_revision_id).exists(),
         "review_reason": example.review_reason, "seed_source": example.seed_source,
         "created_by": person(example.created_by), "created_at": example.created_at, "updated_at": example.updated_at,
     }

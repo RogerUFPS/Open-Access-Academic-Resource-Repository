@@ -12,3 +12,9 @@ docs/*
 !docs/rag_etapa_4.md
 *.sqlite3
 cloudflare/
+!docs/rag_etapa_5.md
+!docs/rag_calibration_stage5.json
+!docs/rag_etapa_6.md
+!docs/rag_entrega_inicial.md
+!docs/rag_etapa_7.md
+!docs/rag_etapa_8.md

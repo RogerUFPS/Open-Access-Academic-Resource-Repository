@@ -333,7 +333,7 @@ def key_from_public_url(url: str | None) -> str | None:
 
 def delete_image(key: str | None) -> bool:
     """Elimina una imagen de RustFS. Es una operación de mejor esfuerzo."""
-    if not key:
+    if not key or key == "delivery/v1/temp.png":
         return False
 
     try:

@@ -1,7 +1,7 @@
 {
   "version": 1,
   "tipo": "especificacion_de_negocio_no_ejecutable",
-  "uso": "Aceptación de mejoras futuras; no cargar en RAG ni ejecutar con evaluation/run.py. Las condiciones del catálogo son fixtures requeridas, no afirmaciones sobre producción.",
+  "uso": "Aceptación del plan de mejoras; no cargar en RAG ni ejecutar con evaluation/run.py. Las condiciones del catálogo son fixtures requeridas, no afirmaciones sobre producción.",
   "casos": [
     {
       "id": "A01", "reglas": ["R01", "R04", "R06"],

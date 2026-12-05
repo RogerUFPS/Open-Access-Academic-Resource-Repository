@@ -14,13 +14,6 @@ RESOURCES_DIR = PROJECT_ROOT / "resources"
 SCRIPTS_DIR = PROJECT_ROOT / "scripts"
 
 
-def _boolean(name: str, default: bool) -> bool:
-    value = os.getenv(name)
-    if value is None:
-        return default
-    return value.casefold() in {"1", "true", "yes"}
-
-
 def _csv(name: str) -> tuple[str, ...]:
     return tuple(value.strip() for value in os.getenv(name, "").split(",") if value.strip())
 
@@ -59,8 +52,6 @@ class Settings:
     script_timeout_seconds: int
     inference_max_tokens: int
     inference_request_timeout_seconds: int
-    auto_index_rag: bool
-    rag_path: Path
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -82,10 +73,6 @@ class Settings:
             inference_max_tokens=max(128, int(os.getenv("AGENT_MAX_TOKENS", "384"))),
             inference_request_timeout_seconds=max(
                 30, int(os.getenv("AGENT_INFERENCE_TIMEOUT_SECONDS", "1800"))
-            ),
-            auto_index_rag=_boolean("AUTO_INDEX_RAG", True),
-            rag_path=Path(
-                os.getenv("RAG_DB_PATH", str(PROJECT_ROOT / "data" / "rag.sqlite3"))
             ),
         )
 

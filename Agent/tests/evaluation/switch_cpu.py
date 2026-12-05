@@ -15,7 +15,7 @@ PROJECT = ROOT.parent
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, default=ROOT / "data/validacion-cambio-modelo")
-    parser.add_argument("--snapshot", type=Path, default=ROOT / "data/evaluacion-20-2026-11-27/catalogo.json")
+    parser.add_argument("--snapshot", type=Path, required=True, help="Snapshot público actual para validar los modelos.")
     parser.add_argument("--url", default="http://127.0.0.1:8001")
     args = parser.parse_args()
     output = args.output.resolve()

@@ -89,7 +89,7 @@ async def health_details():
         "model": model.name,
         "max_concurrency": settings.max_concurrency,
         "active_requests": runtime.active_requests,
-        "rag_documents": await asyncio.to_thread(runtime.rag.count),
+        "rag_source": "backend_pgvector",
     }
 
 
