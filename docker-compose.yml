@@ -24,6 +24,16 @@ x-service: &service
     - services
 
 services:
+  agent-embeddings:
+    <<: *service
+    build:
+      context: ./Agent
+      target: embeddings
+    image: biblioteca-agent-embeddings:local
+    env_file: ./Agent/.env
+    volumes:
+      - agent-embeddings-cache:/models/e5
+
   # Agente CPU incluido en el arranque general, con pesos locales persistentes.
   agent-api:
     <<: *service
@@ -84,6 +94,8 @@ services:
     volumes:
       - ./Agent/tests:/app/tests:ro
       - ./Agent/deploy/models:/app/deploy/models:ro
+      # Código del encoder para sus pruebas con dobles, sin instalar PyTorch en la API.
+      - ./Agent/src/biblioteca_embeddings:/app/src/biblioteca_embeddings:ro
     networks: [agent-inference]
 
   agent-smoke:
@@ -123,8 +135,12 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      rustfs-init:
+        condition: service_completed_successfully
+      agent-embeddings:
+        condition: service_started
     env_file: *backend-env
-    command: ["sh", "-c", "python manage.py migrate --noinput && python manage.py bootstrap_superadmin"]
+    command: ["sh", "-c", "python manage.py migrate --noinput && python manage.py install_delivery_assets && python manage.py prepare_delivery_rag && python manage.py bootstrap_superadmin"]
 
   rabbitmq:
     <<: *service
@@ -164,6 +180,8 @@ services:
     image: harvest-backend
     pull_policy: never
     depends_on:
+      backend-init:
+        condition: service_completed_successfully
       rabbitmq:
         condition: service_healthy
     env_file: *backend-env
@@ -175,6 +193,8 @@ services:
     image: harvest-backend
     pull_policy: never
     depends_on:
+      backend-init:
+        condition: service_completed_successfully
       rabbitmq:
         condition: service_healthy
     env_file: *backend-env
@@ -233,7 +253,8 @@ services:
 
   postgres:
     <<: *service
-    image: ${LOCAL_POSTGRES_IMAGE:-postgres:18-alpine}
+    build: ./Postgres
+    image: ${LOCAL_POSTGRES_IMAGE:-biblioteca-postgres:18-pgvector}
     env_file: ./Postgres/.env
     cap_add:
       - CHOWN
@@ -294,6 +315,7 @@ networks:
     driver: bridge
 
 volumes:
+  agent-embeddings-cache:
   llama-cache:
     # Reutilizar los pesos y el estado del antiguo Compose independiente.
     name: ${AGENT_MODELS_VOLUME:-biblioteca-agent_llama-cache}

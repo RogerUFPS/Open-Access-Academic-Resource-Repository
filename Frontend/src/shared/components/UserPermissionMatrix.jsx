@@ -15,6 +15,7 @@ const LABELS = {
   schedules: "Programaciones", events: "Eventos", harvests: "Cosechas",
   users: "Usuarios", presets: "Presets", permissions: "Permisos",
   models: "Modelos de IA", conversations: "Conversaciones", analytics: "Analítica del asistente",
+  "rag-examples": "Ejemplos del agente", propose: "Proponer", approve: "Aprobar y revisar",
   view: "Ver", create: "Crear", update: "Editar", delete: "Eliminar", restore: "Restaurar",
   publish: "Publicar", deactivate: "Desactivar", mark_obsolete: "Marcar obsoleta",
   reactivate: "Reactivar", check_link: "Verificar enlace", run_due: "Ejecutar pendientes",

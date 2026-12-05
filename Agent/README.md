@@ -1,7 +1,7 @@
 # Agente de Biblioteca
 
-Servicio privado FastAPI + llama.cpp en CPU, herramientas Python, YAKE y RAG
-SQLite FTS5. El Backend sigue siendo la entrada pública y sincroniza el catálogo
+Servicio privado FastAPI + llama.cpp en CPU, herramientas Python, YAKE y
+recuperación supervisada en PostgreSQL/pgvector y embeddings E5 compartidos. El Backend sigue siendo la entrada pública y sincroniza el catálogo
 real mediante snapshots privados. Se conservan los prompts, la política
 disciplinar, el modo `stable`, los contratos y la orquestación del agente.
 
@@ -25,7 +25,28 @@ Se añade el plugin OpenBLAS compilado con el mismo commit del servidor para
 acelerar prefill en CPU. La construcción usa dos etapas: los compiladores no
 forman parte de la imagen final. `LLAMA_ARG_THREADS_BATCH` controla los hilos de prefill, incluido BLAS (4 por
 defecto). El único [Compose](../docker-compose.yml) construye y conecta ambos
-servicios mediante los targets `api` e `inference` del mismo Dockerfile.
+servicios mediante los targets `api` e `inference` del mismo Dockerfile. El target
+`embeddings` sirve E5 en `agent-embeddings`, con una sola instancia CPU y pesos
+persistentes. Las revisiones aprobadas y su recuperación pertenecen al Backend;
+la API del agente recibe como máximo tres ejemplos por solicitud. No mantiene
+un índice local ni carga ejemplos desde archivos. Ver la
+[etapa 5](../Backend/docs/rag_etapa_5.md).
+
+La aclaración temprana conserva el estado por búsqueda de cada chat, con un
+máximo de dos rondas y sin repetir preguntas. Una consulta nueva reinicia ese
+ciclo. El contrato público se mantiene; ver el alcance y las comprobaciones de
+la [etapa 6](../Backend/docs/rag_etapa_6.md).
+
+La [etapa 7](../Backend/docs/rag_etapa_7.md) planifica grupos conceptuales y
+variantes mediante un [vocabulario revisable](resources/search/equivalents-v1.json)
+separado del RAG. Las propuestas del generador sin respaldo conservan el
+original; no se usa similitud como prueba de equivalencia. Se generan hasta
+tres cadenas por plataforma según sus operadores y agrupación declarados,
+con orientación general cuando la cobertura sea parcial o insuficiente.
+
+La [etapa 8](../Backend/docs/rag_etapa_8.md) documenta la validación final del
+chat, las respuestas reales, los tiempos y la memoria en CPU, junto con las
+limitaciones observadas y la limpieza del servicio.
 
 El agente forma parte del arranque general: `docker compose up -d` levanta también
 `agent-api` y `llama`, sin activar perfiles. El servidor de inferencia no publica
@@ -109,6 +130,15 @@ reanuda el servicio mediante `/v1/control/resume`. `/health` indica vida del pro
 
 ## Verificación
 
+Las dependencias de los dos servicios Python se mantienen en un único
+[pyproject.toml](pyproject.toml): `api` instala el cliente generativo y YAKE;
+`embeddings` instala Sentence Transformers y PyTorch CPU. Docker selecciona el
+grupo correspondiente. No se instala PyTorch en la API ni se carga E5 dentro
+del agente. Para desarrollo, usar `pip install '.[api]'` desde esta carpeta;
+el código se ejecuta con `PYTHONPATH=src`. Para el encoder, instalar primero
+`torch==2.8.0` desde `https://download.pytorch.org/whl/cpu` y después
+`pip install '.[embeddings]'`, como hace el Dockerfile.
+
 ```bash
 docker compose --env-file Agent/.env --profile test run --build --rm --no-deps agent-tests
 ```
@@ -123,25 +153,43 @@ docker compose --env-file Agent/.env run --build --rm agent-smoke
 También puede ejecutarse el script desde el host con las dependencias instaladas
 y la URL y clave privadas.
 
+La [verificación final](tests/evaluation/final_integration.py) comprueba las
+vistas del chat, la persistencia de turnos, el cliente real, E5 y llama.cpp.
+Requiere una base **temporal** migrada y preparada con `prepare_delivery_rag`;
+crea conversaciones y no debe ejecutarse sobre datos de usuarios. Desde
+`Backend/`, con la conexión y las URLs de los servicios de prueba configuradas:
+
+```bash
+python ../Agent/tests/evaluation/final_integration.py --live \
+  --database-name biblioteca_validation --output /tmp/agent-final.jsonl \
+  --clarification
+```
+
+El archivo de salida debe ser nuevo. Guarda cada payload antes de comprobarlo,
+incluido su análisis privado, y conserva el estado realmente persistido para
+los seguimientos. `--clarification` añade tres turnos para verificar el límite
+de dos rondas con el generador real. El proceso invoca el trabajador directamente;
+la entrega por RabbitMQ y la interfaz del navegador requieren su propio despliegue.
+`--skip-search` permite repetir catálogo y aclaraciones cuando ya se conserva la
+evidencia de la búsqueda y sus filtros; el registro indica explícitamente que
+esa ejecución parcial no volvió a probar la búsqueda inicial.
+
 Con el agente del Compose principal ya levantado, la prueba de sustitución
 real se lanza desde la raíz del repositorio:
 
 ```bash
-python3 Agent/tests/evaluation/switch_cpu.py
+python3 Agent/tests/evaluation/switch_cpu.py --snapshot /ruta/al/catalogo-publico.json
 ```
 
 Usa el cliente del Backend, ejecuta una consulta en Qwen y otra en Qwen3.5, restaura
 Qwen y comprueba los contratos. Registra los PID, el máximo de modelos residentes
 y que la API y el router no se reinicien en `data/validacion-cambio-modelo`.
-Requiere el snapshot local de la evaluación; `--snapshot` permite indicar otro.
+Requiere indicar un snapshot público con `--snapshot`.
 No escribe chats ni modifica la base de datos. La primera ejecución descarga los
 pesos de Qwen3.5 y puede tardar considerablemente en CPU.
 Ver [smoke_cpu.py](tests/smoke_cpu.py) para sus argumentos. Sin catálogo explícito
 el servicio no usa datos artificiales de producción. Los catálogos de pruebas
 solo se usan al invocar las pruebas.
-
-Los registros anteriores de Modal en documentación histórica se conservan como
-evidencia; el adaptador de despliegue se eliminó del código operativo.
 
 ## Comprobación breve de los tres modelos
 

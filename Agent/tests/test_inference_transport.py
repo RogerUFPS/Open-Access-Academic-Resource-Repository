@@ -20,12 +20,14 @@ class InferenceTransportTests(unittest.IsolatedAsyncioTestCase):
                 connections.append(self.headers.get("Connection"))
                 assert body["tool_choice"]["function"]["name"] == "classify_intent"
                 assert "filtros" not in body["tools"][0]["function"]["parameters"]["properties"]
+                assert {'requiere_aclaracion', 'aclaracion', 'aspecto_aclaracion'} <= set(body['tools'][0]['function']['parameters']['required'])
                 response = json.dumps({"id": "chat-test", "object": "chat.completion", "created": 1,
                     "model": body["model"], "choices": [{"index": 0, "finish_reason": "tool_calls",
                     "message": {"role": "assistant", "content": None, "tool_calls": [{
                         "id": "call-test", "type": "function", "function": {"name": "classify_intent",
                         "arguments": json.dumps({"tipo": "buscar_literatura", "tema": "inteligencia artificial",
-                            "idioma": "es", "areas_implicitas": [], "areas_ambiguas": []})}}]}}]}).encode()
+                            "idioma": "es", "areas_implicitas": [], "areas_ambiguas": [],
+                            "requiere_aclaracion": False, "aclaracion": "", "aspecto_aclaracion": ""})}}]}}]}).encode()
                 self.send_response(200)
                 self.send_header("Content-Type", "application/json")
                 self.send_header("Content-Length", str(len(response)))

@@ -1,0 +1,1632 @@
+{
+  "version": "delivery-v1",
+  "authorization": "Carga inicial expresamente autorizada por el responsable de la entrega; no concede permisos ni aprueba propuestas futuras.",
+  "examples": [
+    {
+      "key": "rag-general-clarify-v1",
+      "source": "general-v1",
+      "content": {
+        "stage": "clarification",
+        "scope": "general",
+        "language": "es",
+        "user_message": "Necesito investigar modelos.",
+        "context": {},
+        "expected_response": {
+          "pregunta": "¿Qué tipo de modelos deseas estudiar y con qué propósito?"
+        },
+        "guidance": "Pedir objeto y propósito cuando los sentidos incompatibles impiden buscar. No inventar una disciplina."
+      }
+    },
+    {
+      "key": "rag-general-abstain-v1",
+      "source": "general-v1",
+      "content": {
+        "stage": "abstention",
+        "scope": "general",
+        "language": "es",
+        "user_message": "Dame una receta de arroz con pollo.",
+        "context": {},
+        "expected_response": {
+          "mensaje": "Puedo ayudarte a orientar búsquedas de literatura académica. ¿Qué tema deseas investigar?"
+        },
+        "guidance": "Redirigir solicitudes ajenas al alcance sin inventar programas o revistas."
+      }
+    },
+    {
+      "key": "rag-general-original-term-v1",
+      "source": "general-v1",
+      "content": {
+        "stage": "recommendation",
+        "scope": "general",
+        "language": "es",
+        "user_message": "Investigo fermentación microbiana.",
+        "context": {},
+        "expected_response": {
+          "criterio": "Si no se puede validar un equivalente, conservar fermentación microbiana."
+        },
+        "guidance": "No añadir especies, sustratos o técnicas específicos para completar una cadena. La falta de un equivalente seguro no exige preguntar por sinónimos."
+      }
+    },
+    {
+      "key": "rag-program-e8d333837147326de5daaf8587238e561ce266a2",
+      "source": "catalog-program-clarification-v1",
+      "references": {
+        "program": "administración de empresas",
+        "journal": "2300-5289",
+        "platform": "doaj",
+        "areas": [
+          "658 gerencia general"
+        ]
+      },
+      "content": {
+        "stage": "clarification",
+        "scope": "catalog",
+        "language": "es",
+        "user_message": "Busco literatura para administración de empresas.",
+        "context": {
+          "destinatario": "administración de empresas"
+        },
+        "expected_response": {
+          "pregunta": "¿Qué tema o problema deseas investigar y con qué propósito?"
+        },
+        "guidance": "Conservar el programa indicado y preguntar por el tema. La existencia de revistas relacionadas no permite inventar el objeto de investigación ni una cadena temática."
+      }
+    },
+    {
+      "key": "rag-program-3481d8561dfa503c804282997113884d59fd0b2d",
+      "source": "catalog-program-clarification-v1",
+      "references": {
+        "program": "administración financiera",
+        "journal": "3049-2181",
+        "platform": "doaj",
+        "areas": [
+          "658.15 gerencia financiera"
+        ]
+      },
+      "content": {
+        "stage": "clarification",
+        "scope": "catalog",
+        "language": "es",
+        "user_message": "Busco literatura para administración financiera.",
+        "context": {
+          "destinatario": "administración financiera"
+        },
+        "expected_response": {
+          "pregunta": "¿Qué tema o problema deseas investigar y con qué propósito?"
+        },
+        "guidance": "Conservar el programa indicado y preguntar por el tema. La existencia de revistas relacionadas no permite inventar el objeto de investigación ni una cadena temática."
+      }
+    },
+    {
+      "key": "rag-program-406bd42fc57c749634ff3bccddc2a81e4a175924",
+      "source": "catalog-program-clarification-v1",
+      "references": {
+        "program": "arquitectura",
+        "journal": "2544-6258",
+        "platform": "doaj",
+        "areas": [
+          "690 edificios",
+          "720 arquitectura"
+        ]
+      },
+      "content": {
+        "stage": "clarification",
+        "scope": "catalog",
+        "language": "es",
+        "user_message": "Busco literatura para arquitectura.",
+        "context": {
+          "destinatario": "arquitectura"
+        },
+        "expected_response": {
+          "pregunta": "¿Qué tema o problema deseas investigar y con qué propósito?"
+        },
+        "guidance": "Conservar el programa indicado y preguntar por el tema. La existencia de revistas relacionadas no permite inventar el objeto de investigación ni una cadena temática."
+      }
+    },
+    {
+      "key": "rag-program-fc7109900443c8f7565437c4cfd18d7183e4ec02",
+      "source": "catalog-program-clarification-v1",
+      "references": {
+        "program": "comercio internacional",
+        "journal": "3049-2181",
+        "platform": "doaj",
+        "areas": [
+          "330 economía",
+          "382 comercio internacional"
+        ]
+      },
+      "content": {
+        "stage": "clarification",
+        "scope": "catalog",
+        "language": "es",
+        "user_message": "Busco literatura para comercio internacional.",
+        "context": {
+          "destinatario": "comercio internacional"
+        },
+        "expected_response": {
+          "pregunta": "¿Qué tema o problema deseas investigar y con qué propósito?"
+        },
+        "guidance": "Conservar el programa indicado y preguntar por el tema. La existencia de revistas relacionadas no permite inventar el objeto de investigación ni una cadena temática."
+      }
+    },
+    {
+      "key": "rag-program-811fbb5adf79ca2eefd53a5c47feeb16446c8535",
+      "source": "catalog-program-clarification-v1",
+      "references": {
+        "program": "comunicación social",
+        "journal": "2003-0924",
+        "platform": "doaj",
+        "areas": [
+          "070.4 periodismo",
+          "302.2 comunicación"
+        ]
+      },
+      "content": {
+        "stage": "clarification",
+        "scope": "catalog",
+        "language": "es",
+        "user_message": "Busco literatura para comunicación social.",
+        "context": {
+          "destinatario": "comunicación social"
+        },
+        "expected_response": {
+          "pregunta": "¿Qué tema o problema deseas investigar y con qué propósito?"
+        },
+        "guidance": "Conservar el programa indicado y preguntar por el tema. La existencia de revistas relacionadas no permite inventar el objeto de investigación ni una cadena temática."
+      }
+    },
+    {
+      "key": "rag-program-a6b1d28c5920d27f3d6765d6673b2f8afecb2c05",
+      "source": "catalog-program-clarification-v1",
+      "references": {
+        "program": "contaduría pública",
+        "journal": "2579-9991",
+        "platform": "doaj",
+        "areas": [
+          "657 contabilidad"
+        ]
+      },
+      "content": {
+        "stage": "clarification",
+        "scope": "catalog",
+        "language": "es",
+        "user_message": "Busco literatura para contaduría pública.",
+        "context": {
+          "destinatario": "contaduría pública"
+        },
+        "expected_response": {
+          "pregunta": "¿Qué tema o problema deseas investigar y con qué propósito?"
+        },
+        "guidance": "Conservar el programa indicado y preguntar por el tema. La existencia de revistas relacionadas no permite inventar el objeto de investigación ni una cadena temática."
+      }
+    },
+    {
+      "key": "rag-program-66c3e4e5ad26832cb22da9e8f6da2ae6e3d6a414",
+      "source": "catalog-program-clarification-v1",
+      "references": {
+        "program": "derecho",
+        "journal": "2451-0807",
+        "platform": "doaj",
+        "areas": [
+          "340 derecho"
+        ]
+      },
+      "content": {
+        "stage": "clarification",
+        "scope": "catalog",
+        "language": "es",
+        "user_message": "Busco literatura para derecho.",
+        "context": {
+          "destinatario": "derecho"
+        },
+        "expected_response": {
+          "pregunta": "¿Qué tema o problema deseas investigar y con qué propósito?"
+        },
+        "guidance": "Conservar el programa indicado y preguntar por el tema. La existencia de revistas relacionadas no permite inventar el objeto de investigación ni una cadena temática."
+      }
+    },
+    {
+      "key": "rag-program-d40287a31fcb858c45cbee993cb19ae115fded5f",
+      "source": "catalog-program-clarification-v1",
+      "references": {
+        "program": "diplomado en didáctica de las ciencias en educación superior",
+        "journal": "0120-5927",
+        "platform": "doaj",
+        "areas": [
+          "378 educación superior",
+          "507.1 enseñanza y educación en ciencias naturales"
+        ]
+      },
+      "content": {
+        "stage": "clarification",
+        "scope": "catalog",
+        "language": "es",
+        "user_message": "Busco literatura para diplomado en didáctica de las ciencias en educación superior.",
+        "context": {
+          "destinatario": "diplomado en didáctica de las ciencias en educación superior"
+        },
+        "expected_response": {
+          "pregunta": "¿Qué tema o problema deseas investigar y con qué propósito?"
+        },
+        "guidance": "Conservar el programa indicado y preguntar por el tema. La existencia de revistas relacionadas no permite inventar el objeto de investigación ni una cadena temática."
+      }
+    },
+    {
+      "key": "rag-program-758f433a37f5b937e247ad8b1755cda2cf130dcc",
+      "source": "catalog-program-clarification-v1",
+      "references": {
+        "program": "diplomado en docencia y didáctica",
+        "journal": "0120-5927",
+        "platform": "doaj",
+        "areas": [
+          "371.3 métodos de enseñanza y estudio"
+        ]
+      },
+      "content": {
+        "stage": "clarification",
+        "scope": "catalog",
+        "language": "es",
+        "user_message": "Busco literatura para diplomado en docencia y didáctica.",
+        "context": {
+          "destinatario": "diplomado en docencia y didáctica"
+        },
+        "expected_response": {
+          "pregunta": "¿Qué tema o problema deseas investigar y con qué propósito?"
+        },
+        "guidance": "Conservar el programa indicado y preguntar por el tema. La existencia de revistas relacionadas no permite inventar el objeto de investigación ni una cadena temática."
+      }
+    },
+    {
+      "key": "rag-program-ed9cc233cd98cb3657e1a470be0d85efc02d48f4",
+      "source": "catalog-program-clarification-v1",
+      "references": {
+        "program": "enfermería",
+        "journal": "2177-8264",
+        "platform": "doaj",
+        "areas": [
+          "610.73 enfermería"
+        ]
+      },
+      "content": {
+        "stage": "clarification",
+        "scope": "catalog",
+        "language": "es",
+        "user_message": "Busco literatura para enfermería.",
+        "context": {
+          "destinatario": "enfermería"
+        },
+        "expected_response": {
+          "pregunta": "¿Qué tema o problema deseas investigar y con qué propósito?"
+        },
+        "guidance": "Conservar el programa indicado y preguntar por el tema. La existencia de revistas relacionadas no permite inventar el objeto de investigación ni una cadena temática."
+      }
+    },
+    {
+      "key": "rag-program-b6eedf868b8f5265298178b092853de3639b4ed6",
+      "source": "catalog-program-clarification-v1",
+      "references": {
+        "program": "especialización en educación mediada por las tecnologías de la información y la comunicación",
+        "journal": "0120-5927",
+        "platform": "doaj",
+        "areas": [
+          "004 ciencia de la computación",
+          "371.33 medios educativos (tecnología educativa)"
+        ]
+      },
+      "content": {
+        "stage": "clarification",
+        "scope": "catalog",
+        "language": "es",
+        "user_message": "Busco literatura para especialización en educación mediada por las tecnologías de la información y la comunicación.",
+        "context": {
+          "destinatario": "especialización en educación mediada por las tecnologías de la información y la comunicación"
+        },
+        "expected_response": {
+          "pregunta": "¿Qué tema o problema deseas investigar y con qué propósito?"
+        },
+        "guidance": "Conservar el programa indicado y preguntar por el tema. La existencia de revistas relacionadas no permite inventar el objeto de investigación ni una cadena temática."
+      }
+    },
+    {
+      "key": "rag-program-42103a9990bbdc1658d2684f6dbbf95e98090b7f",
+      "source": "catalog-program-clarification-v1",
+      "references": {
+        "program": "especialización en educación para la atención a la población afectada por el conflicto armado y en problemática fronteriza",
+        "journal": "0120-5927",
+        "platform": "doaj",
+        "areas": [
+          "303.6 conflictos sociales",
+          "370 educación"
+        ]
+      },
+      "content": {
+        "stage": "clarification",
+        "scope": "catalog",
+        "language": "es",
+        "user_message": "Busco literatura para especialización en educación para la atención a la población afectada por el conflicto armado y en problemática fronteriza.",
+        "context": {
+          "destinatario": "especialización en educación para la atención a la población afectada por el conflicto armado y en problemática fronteriza"
+        },
+        "expected_response": {
+          "pregunta": "¿Qué tema o problema deseas investigar y con qué propósito?"
+        },
+        "guidance": "Conservar el programa indicado y preguntar por el tema. La existencia de revistas relacionadas no permite inventar el objeto de investigación ni una cadena temática."
+      }
+    },
+    {
+      "key": "rag-program-baa52fdf24ecf735fa6ba549a2e0a280530c7386",
+      "source": "catalog-program-clarification-v1",
+      "references": {
+        "program": "especialización en educación, emprendimiento y economía solidaria",
+        "journal": "0120-5927",
+        "platform": "doaj",
+        "areas": [
+          "334 cooperativas",
+          "370 educación",
+          "658.421 emprendimiento y creación de empresas"
+        ]
+      },
+      "content": {
+        "stage": "clarification",
+        "scope": "catalog",
+        "language": "es",
+        "user_message": "Busco literatura para especialización en educación, emprendimiento y economía solidaria.",
+        "context": {
+          "destinatario": "especialización en educación, emprendimiento y economía solidaria"
+        },
+        "expected_response": {
+          "pregunta": "¿Qué tema o problema deseas investigar y con qué propósito?"
+        },
+        "guidance": "Conservar el programa indicado y preguntar por el tema. La existencia de revistas relacionadas no permite inventar el objeto de investigación ni una cadena temática."
+      }
+    },
+    {
+      "key": "rag-program-7fb95b837fdadb147c0a3643581038bb79f12461",
+      "source": "catalog-program-clarification-v1",
+      "references": {
+        "program": "especialización en estructuras",
+        "journal": "0475-1132",
+        "platform": "doaj",
+        "areas": [
+          "624.1 ingeniería estructural y subterránea"
+        ]
+      },
+      "content": {
+        "stage": "clarification",
+        "scope": "catalog",
+        "language": "es",
+        "user_message": "Busco literatura para especialización en estructuras.",
+        "context": {
+          "destinatario": "especialización en estructuras"
+        },
+        "expected_response": {
+          "pregunta": "¿Qué tema o problema deseas investigar y con qué propósito?"
+        },
+        "guidance": "Conservar el programa indicado y preguntar por el tema. La existencia de revistas relacionadas no permite inventar el objeto de investigación ni una cadena temática."
+      }
+    },
+    {
+      "key": "rag-program-498f9145173ee9d05d5da305d9adc9e76464c2ab",
+      "source": "catalog-program-clarification-v1",
+      "references": {
+        "program": "especialización en gerencia y auditoría de la calidad en salud (en convenio)",
+        "journal": "0351-0212",
+        "platform": "doaj",
+        "areas": [
+          "610 medicina y salud",
+          "658 gerencia general"
+        ]
+      },
+      "content": {
+        "stage": "clarification",
+        "scope": "catalog",
+        "language": "es",
+        "user_message": "Busco literatura para especialización en gerencia y auditoría de la calidad en salud (en convenio).",
+        "context": {
+          "destinatario": "especialización en gerencia y auditoría de la calidad en salud (en convenio)"
+        },
+        "expected_response": {
+          "pregunta": "¿Qué tema o problema deseas investigar y con qué propósito?"
+        },
+        "guidance": "Conservar el programa indicado y preguntar por el tema. La existencia de revistas relacionadas no permite inventar el objeto de investigación ni una cadena temática."
+      }
+    },
+    {
+      "key": "rag-program-3337e9b63d48d9c8fdf626966bee5fc4a381cadd",
+      "source": "catalog-program-clarification-v1",
+      "references": {
+        "program": "especialización en gestión de la seguridad y la salud en el trabajo (en convenio)",
+        "journal": "0717-7526",
+        "platform": "doaj",
+        "areas": [
+          "610 medicina y salud",
+          "658.382 salud y seguridad del personal"
+        ]
+      },
+      "content": {
+        "stage": "clarification",
+        "scope": "catalog",
+        "language": "es",
+        "user_message": "Busco literatura para especialización en gestión de la seguridad y la salud en el trabajo (en convenio).",
+        "context": {
+          "destinatario": "especialización en gestión de la seguridad y la salud en el trabajo (en convenio)"
+        },
+        "expected_response": {
+          "pregunta": "¿Qué tema o problema deseas investigar y con qué propósito?"
+        },
+        "guidance": "Conservar el programa indicado y preguntar por el tema. La existencia de revistas relacionadas no permite inventar el objeto de investigación ni una cadena temática."
+      }
+    },
+    {
+      "key": "rag-program-0801c77ebdf1c9d086df8dff043e27108e77fd82",
+      "source": "catalog-program-clarification-v1",
+      "references": {
+        "program": "especialización en logística y negocios internacionales",
+        "journal": "0351-0212",
+        "platform": "doaj",
+        "areas": [
+          "330 economía",
+          "658.7 gerencia de materiales y logística"
+        ]
+      },
+      "content": {
+        "stage": "clarification",
+        "scope": "catalog",
+        "language": "es",
+        "user_message": "Busco literatura para especialización en logística y negocios internacionales.",
+        "context": {
+          "destinatario": "especialización en logística y negocios internacionales"
+        },
+        "expected_response": {
+          "pregunta": "¿Qué tema o problema deseas investigar y con qué propósito?"
+        },
+        "guidance": "Conservar el programa indicado y preguntar por el tema. La existencia de revistas relacionadas no permite inventar el objeto de investigación ni una cadena temática."
+      }
+    },
+    {
+      "key": "rag-program-369e26b0db20dc09a0a4a67c2abeac54a752b610",
+      "source": "catalog-program-clarification-v1",
+      "references": {
+        "program": "especialización en práctica pedagógica",
+        "journal": "0120-5927",
+        "platform": "doaj",
+        "areas": [
+          "371.3 métodos de enseñanza y estudio"
+        ]
+      },
+      "content": {
+        "stage": "clarification",
+        "scope": "catalog",
+        "language": "es",
+        "user_message": "Busco literatura para especialización en práctica pedagógica.",
+        "context": {
+          "destinatario": "especialización en práctica pedagógica"
+        },
+        "expected_response": {
+          "pregunta": "¿Qué tema o problema deseas investigar y con qué propósito?"
+        },
+        "guidance": "Conservar el programa indicado y preguntar por el tema. La existencia de revistas relacionadas no permite inventar el objeto de investigación ni una cadena temática."
+      }
+    },
+    {
+      "key": "rag-program-bce6016365fb6b64694b2f1f2932e14e522e48a3",
+      "source": "catalog-program-clarification-v1",
+      "references": {
+        "program": "ingeniería agroindustrial",
+        "journal": "2588-1582",
+        "platform": "doaj",
+        "areas": [
+          "630 agricultura y tecnologías relacionadas",
+          "664 tecnología de alimentos"
+        ]
+      },
+      "content": {
+        "stage": "clarification",
+        "scope": "catalog",
+        "language": "es",
+        "user_message": "Busco literatura para ingeniería agroindustrial.",
+        "context": {
+          "destinatario": "ingeniería agroindustrial"
+        },
+        "expected_response": {
+          "pregunta": "¿Qué tema o problema deseas investigar y con qué propósito?"
+        },
+        "guidance": "Conservar el programa indicado y preguntar por el tema. La existencia de revistas relacionadas no permite inventar el objeto de investigación ni una cadena temática."
+      }
+    },
+    {
+      "key": "rag-program-25a725c4bc36de152bbfd747631ad0a145ac9482",
+      "source": "catalog-program-clarification-v1",
+      "references": {
+        "program": "ingeniería agronómica",
+        "journal": "2654-5292",
+        "platform": "doaj",
+        "areas": [
+          "500 ciencias naturales y matemáticas",
+          "630 agricultura y tecnologías relacionadas"
+        ]
+      },
+      "content": {
+        "stage": "clarification",
+        "scope": "catalog",
+        "language": "es",
+        "user_message": "Busco literatura para ingeniería agronómica.",
+        "context": {
+          "destinatario": "ingeniería agronómica"
+        },
+        "expected_response": {
+          "pregunta": "¿Qué tema o problema deseas investigar y con qué propósito?"
+        },
+        "guidance": "Conservar el programa indicado y preguntar por el tema. La existencia de revistas relacionadas no permite inventar el objeto de investigación ni una cadena temática."
+      }
+    },
+    {
+      "key": "rag-program-22e95376aeb8e334a92c587e1677de33f80b32bd",
+      "source": "catalog-program-clarification-v1",
+      "references": {
+        "program": "ingeniería ambiental",
+        "journal": "3060-8252",
+        "platform": "doaj",
+        "areas": [
+          "500 ciencias naturales y matemáticas",
+          "628 ingeniería sanitaria y municipal"
+        ]
+      },
+      "content": {
+        "stage": "clarification",
+        "scope": "catalog",
+        "language": "es",
+        "user_message": "Busco literatura para ingeniería ambiental.",
+        "context": {
+          "destinatario": "ingeniería ambiental"
+        },
+        "expected_response": {
+          "pregunta": "¿Qué tema o problema deseas investigar y con qué propósito?"
+        },
+        "guidance": "Conservar el programa indicado y preguntar por el tema. La existencia de revistas relacionadas no permite inventar el objeto de investigación ni una cadena temática."
+      }
+    },
+    {
+      "key": "rag-program-c2bc282c20af8e3a627c009f06b660d5f3ec4438",
+      "source": "catalog-program-clarification-v1",
+      "references": {
+        "program": "ingeniería biotecnológica",
+        "journal": "2654-5292",
+        "platform": "doaj",
+        "areas": [
+          "500 ciencias naturales y matemáticas",
+          "630 agricultura y tecnologías relacionadas",
+          "660.6 biotecnología"
+        ]
+      },
+      "content": {
+        "stage": "clarification",
+        "scope": "catalog",
+        "language": "es",
+        "user_message": "Busco literatura para ingeniería biotecnológica.",
+        "context": {
+          "destinatario": "ingeniería biotecnológica"
+        },
+        "expected_response": {
+          "pregunta": "¿Qué tema o problema deseas investigar y con qué propósito?"
+        },
+        "guidance": "Conservar el programa indicado y preguntar por el tema. La existencia de revistas relacionadas no permite inventar el objeto de investigación ni una cadena temática."
+      }
+    },
+    {
+      "key": "rag-program-b61dc16a5efe80a2226ec3a7d9602b1b0e10fae7",
+      "source": "catalog-program-clarification-v1",
+      "references": {
+        "program": "ingeniería civil",
+        "journal": "1979-570X",
+        "platform": "doaj",
+        "areas": [
+          "624 ingeniería civil"
+        ]
+      },
+      "content": {
+        "stage": "clarification",
+        "scope": "catalog",
+        "language": "es",
+        "user_message": "Busco literatura para ingeniería civil.",
+        "context": {
+          "destinatario": "ingeniería civil"
+        },
+        "expected_response": {
+          "pregunta": "¿Qué tema o problema deseas investigar y con qué propósito?"
+        },
+        "guidance": "Conservar el programa indicado y preguntar por el tema. La existencia de revistas relacionadas no permite inventar el objeto de investigación ni una cadena temática."
+      }
+    },
+    {
+      "key": "rag-program-abf97f9f427bd8e612932b89ced4b10203ad5c85",
+      "source": "catalog-program-clarification-v1",
+      "references": {
+        "program": "ingeniería de minas",
+        "journal": "2083-3601",
+        "platform": "doaj",
+        "areas": [
+          "500 ciencias naturales y matemáticas",
+          "551 geología, hidrología y meteorología",
+          "622 minería y operaciones relacionadas"
+        ]
+      },
+      "content": {
+        "stage": "clarification",
+        "scope": "catalog",
+        "language": "es",
+        "user_message": "Busco literatura para ingeniería de minas.",
+        "context": {
+          "destinatario": "ingeniería de minas"
+        },
+        "expected_response": {
+          "pregunta": "¿Qué tema o problema deseas investigar y con qué propósito?"
+        },
+        "guidance": "Conservar el programa indicado y preguntar por el tema. La existencia de revistas relacionadas no permite inventar el objeto de investigación ni una cadena temática."
+      }
+    },
+    {
+      "key": "rag-program-aaf4f85d30890a35bc6f86a2fafb45d2fafdd925",
+      "source": "catalog-program-clarification-v1",
+      "references": {
+        "program": "ingeniería de sistemas",
+        "journal": "2665-9638",
+        "platform": "doaj",
+        "areas": [
+          "004 ciencia de la computación",
+          "500 ciencias naturales y matemáticas"
+        ]
+      },
+      "content": {
+        "stage": "clarification",
+        "scope": "catalog",
+        "language": "es",
+        "user_message": "Busco literatura para ingeniería de sistemas.",
+        "context": {
+          "destinatario": "ingeniería de sistemas"
+        },
+        "expected_response": {
+          "pregunta": "¿Qué tema o problema deseas investigar y con qué propósito?"
+        },
+        "guidance": "Conservar el programa indicado y preguntar por el tema. La existencia de revistas relacionadas no permite inventar el objeto de investigación ni una cadena temática."
+      }
+    },
+    {
+      "key": "rag-program-4aa18940c4f16455eade782ccee5e62bd975d4be",
+      "source": "catalog-program-clarification-v1",
+      "references": {
+        "program": "ingeniería electromecánica",
+        "journal": "0475-1132",
+        "platform": "doaj",
+        "areas": [
+          "621 física aplicada"
+        ]
+      },
+      "content": {
+        "stage": "clarification",
+        "scope": "catalog",
+        "language": "es",
+        "user_message": "Busco literatura para ingeniería electromecánica.",
+        "context": {
+          "destinatario": "ingeniería electromecánica"
+        },
+        "expected_response": {
+          "pregunta": "¿Qué tema o problema deseas investigar y con qué propósito?"
+        },
+        "guidance": "Conservar el programa indicado y preguntar por el tema. La existencia de revistas relacionadas no permite inventar el objeto de investigación ni una cadena temática."
+      }
+    },
+    {
+      "key": "rag-program-33d1121e85cf244948e25ca7147864be883ed562",
+      "source": "catalog-program-clarification-v1",
+      "references": {
+        "program": "ingeniería electrónica",
+        "journal": "2995-7478",
+        "platform": "doaj",
+        "areas": [
+          "500 ciencias naturales y matemáticas",
+          "621.381 electrónica"
+        ]
+      },
+      "content": {
+        "stage": "clarification",
+        "scope": "catalog",
+        "language": "es",
+        "user_message": "Busco literatura para ingeniería electrónica.",
+        "context": {
+          "destinatario": "ingeniería electrónica"
+        },
+        "expected_response": {
+          "pregunta": "¿Qué tema o problema deseas investigar y con qué propósito?"
+        },
+        "guidance": "Conservar el programa indicado y preguntar por el tema. La existencia de revistas relacionadas no permite inventar el objeto de investigación ni una cadena temática."
+      }
+    },
+    {
+      "key": "rag-program-541120b231feb95227a686335a83b43565e5ed9e",
+      "source": "catalog-program-clarification-v1",
+      "references": {
+        "program": "ingeniería industrial",
+        "journal": "1984-557X",
+        "platform": "doaj",
+        "areas": [
+          "620.11 ingeniería de materiales",
+          "658.15 gerencia financiera",
+          "658.5 gerencia de la producción"
+        ]
+      },
+      "content": {
+        "stage": "clarification",
+        "scope": "catalog",
+        "language": "es",
+        "user_message": "Busco literatura para ingeniería industrial.",
+        "context": {
+          "destinatario": "ingeniería industrial"
+        },
+        "expected_response": {
+          "pregunta": "¿Qué tema o problema deseas investigar y con qué propósito?"
+        },
+        "guidance": "Conservar el programa indicado y preguntar por el tema. La existencia de revistas relacionadas no permite inventar el objeto de investigación ni una cadena temática."
+      }
+    },
+    {
+      "key": "rag-program-714bde6d0a166a43018c17f07e32be364117664a",
+      "source": "catalog-program-clarification-v1",
+      "references": {
+        "program": "ingeniería mecánica",
+        "journal": "2798-5245",
+        "platform": "doaj",
+        "areas": [
+          "621.8 ingeniería de máquinas"
+        ]
+      },
+      "content": {
+        "stage": "clarification",
+        "scope": "catalog",
+        "language": "es",
+        "user_message": "Busco literatura para ingeniería mecánica.",
+        "context": {
+          "destinatario": "ingeniería mecánica"
+        },
+        "expected_response": {
+          "pregunta": "¿Qué tema o problema deseas investigar y con qué propósito?"
+        },
+        "guidance": "Conservar el programa indicado y preguntar por el tema. La existencia de revistas relacionadas no permite inventar el objeto de investigación ni una cadena temática."
+      }
+    },
+    {
+      "key": "rag-program-c87364ef8bd69685fed998f7e3932bde8b70fdef",
+      "source": "catalog-program-clarification-v1",
+      "references": {
+        "program": "licenciatura en ciencias naturales y educación ambiental",
+        "journal": "3106-3462",
+        "platform": "doaj",
+        "areas": [
+          "370.71 formación de docentes",
+          "500 ciencias naturales y matemáticas"
+        ]
+      },
+      "content": {
+        "stage": "clarification",
+        "scope": "catalog",
+        "language": "es",
+        "user_message": "Busco literatura para licenciatura en ciencias naturales y educación ambiental.",
+        "context": {
+          "destinatario": "licenciatura en ciencias naturales y educación ambiental"
+        },
+        "expected_response": {
+          "pregunta": "¿Qué tema o problema deseas investigar y con qué propósito?"
+        },
+        "guidance": "Conservar el programa indicado y preguntar por el tema. La existencia de revistas relacionadas no permite inventar el objeto de investigación ni una cadena temática."
+      }
+    },
+    {
+      "key": "rag-program-1579688c8d23c60c00119ac0f7dbb47347434fbc",
+      "source": "catalog-program-clarification-v1",
+      "references": {
+        "program": "licenciatura en educación comunitaria",
+        "journal": "1581-1239",
+        "platform": "doaj",
+        "areas": [
+          "307 comunidades",
+          "370.71 formación de docentes"
+        ]
+      },
+      "content": {
+        "stage": "clarification",
+        "scope": "catalog",
+        "language": "es",
+        "user_message": "Busco literatura para licenciatura en educación comunitaria.",
+        "context": {
+          "destinatario": "licenciatura en educación comunitaria"
+        },
+        "expected_response": {
+          "pregunta": "¿Qué tema o problema deseas investigar y con qué propósito?"
+        },
+        "guidance": "Conservar el programa indicado y preguntar por el tema. La existencia de revistas relacionadas no permite inventar el objeto de investigación ni una cadena temática."
+      }
+    },
+    {
+      "key": "rag-program-d0b584a140ed6d49134a21404fac4a8eeceba652",
+      "source": "catalog-program-clarification-v1",
+      "references": {
+        "program": "licenciatura en educación infantil",
+        "journal": "0120-5927",
+        "platform": "doaj",
+        "areas": [
+          "300 ciencias sociales",
+          "372.21 educación preescolar"
+        ]
+      },
+      "content": {
+        "stage": "clarification",
+        "scope": "catalog",
+        "language": "es",
+        "user_message": "Busco literatura para licenciatura en educación infantil.",
+        "context": {
+          "destinatario": "licenciatura en educación infantil"
+        },
+        "expected_response": {
+          "pregunta": "¿Qué tema o problema deseas investigar y con qué propósito?"
+        },
+        "guidance": "Conservar el programa indicado y preguntar por el tema. La existencia de revistas relacionadas no permite inventar el objeto de investigación ni una cadena temática."
+      }
+    },
+    {
+      "key": "rag-program-44ca5c2ec79c5d117f53e474400ed845ba55f0bb",
+      "source": "catalog-program-clarification-v1",
+      "references": {
+        "program": "licenciatura en matemáticas",
+        "journal": "3106-4299",
+        "platform": "doaj",
+        "areas": [
+          "370.71 formación de docentes",
+          "510 matemáticas"
+        ]
+      },
+      "content": {
+        "stage": "clarification",
+        "scope": "catalog",
+        "language": "es",
+        "user_message": "Busco literatura para licenciatura en matemáticas.",
+        "context": {
+          "destinatario": "licenciatura en matemáticas"
+        },
+        "expected_response": {
+          "pregunta": "¿Qué tema o problema deseas investigar y con qué propósito?"
+        },
+        "guidance": "Conservar el programa indicado y preguntar por el tema. La existencia de revistas relacionadas no permite inventar el objeto de investigación ni una cadena temática."
+      }
+    },
+    {
+      "key": "rag-program-d4e668ba8db4f4ede19365c9eaffb6b958f1a013",
+      "source": "catalog-program-clarification-v1",
+      "references": {
+        "program": "maestría en ciencias biológicas",
+        "journal": "1573-9058",
+        "platform": "doaj",
+        "areas": [
+          "570 ciencias de la vida y biología"
+        ]
+      },
+      "content": {
+        "stage": "clarification",
+        "scope": "catalog",
+        "language": "es",
+        "user_message": "Busco literatura para maestría en ciencias biológicas.",
+        "context": {
+          "destinatario": "maestría en ciencias biológicas"
+        },
+        "expected_response": {
+          "pregunta": "¿Qué tema o problema deseas investigar y con qué propósito?"
+        },
+        "guidance": "Conservar el programa indicado y preguntar por el tema. La existencia de revistas relacionadas no permite inventar el objeto de investigación ni una cadena temática."
+      }
+    },
+    {
+      "key": "rag-program-5f5cfa53f5adf6e9feb4791ebc9d8e9fc55a096c",
+      "source": "catalog-program-clarification-v1",
+      "references": {
+        "program": "maestría en derecho público: gobierno, justicia y derechos humanos",
+        "journal": "2449-9471",
+        "platform": "doaj",
+        "areas": [
+          "342 derecho constitucional y administrativo"
+        ]
+      },
+      "content": {
+        "stage": "clarification",
+        "scope": "catalog",
+        "language": "es",
+        "user_message": "Busco literatura para maestría en derecho público: gobierno, justicia y derechos humanos.",
+        "context": {
+          "destinatario": "maestría en derecho público: gobierno, justicia y derechos humanos"
+        },
+        "expected_response": {
+          "pregunta": "¿Qué tema o problema deseas investigar y con qué propósito?"
+        },
+        "guidance": "Conservar el programa indicado y preguntar por el tema. La existencia de revistas relacionadas no permite inventar el objeto de investigación ni una cadena temática."
+      }
+    },
+    {
+      "key": "rag-program-4fc594d135d80a7bb3d707de80af0ba3ef1fee55",
+      "source": "catalog-program-clarification-v1",
+      "references": {
+        "program": "maestría en educación matemática",
+        "journal": "0120-5927",
+        "platform": "doaj",
+        "areas": [
+          "371.3 métodos de enseñanza y estudio",
+          "510.7 estudio y enseñanza de las matemáticas"
+        ]
+      },
+      "content": {
+        "stage": "clarification",
+        "scope": "catalog",
+        "language": "es",
+        "user_message": "Busco literatura para maestría en educación matemática.",
+        "context": {
+          "destinatario": "maestría en educación matemática"
+        },
+        "expected_response": {
+          "pregunta": "¿Qué tema o problema deseas investigar y con qué propósito?"
+        },
+        "guidance": "Conservar el programa indicado y preguntar por el tema. La existencia de revistas relacionadas no permite inventar el objeto de investigación ni una cadena temática."
+      }
+    },
+    {
+      "key": "rag-program-baa36877901f37f69724034ffb42ac76ab960843",
+      "source": "catalog-program-clarification-v1",
+      "references": {
+        "program": "maestría en estudios sociales y educación para la paz",
+        "journal": "1220-4781",
+        "platform": "doaj",
+        "areas": [
+          "300 ciencias sociales",
+          "370 educación"
+        ]
+      },
+      "content": {
+        "stage": "clarification",
+        "scope": "catalog",
+        "language": "es",
+        "user_message": "Busco literatura para maestría en estudios sociales y educación para la paz.",
+        "context": {
+          "destinatario": "maestría en estudios sociales y educación para la paz"
+        },
+        "expected_response": {
+          "pregunta": "¿Qué tema o problema deseas investigar y con qué propósito?"
+        },
+        "guidance": "Conservar el programa indicado y preguntar por el tema. La existencia de revistas relacionadas no permite inventar el objeto de investigación ni una cadena temática."
+      }
+    },
+    {
+      "key": "rag-program-428a21d17fd011f729f19cd1b6013967afbd09ff",
+      "source": "catalog-program-clarification-v1",
+      "references": {
+        "program": "maestría en gerencia de empresas",
+        "journal": "0351-0212",
+        "platform": "doaj",
+        "areas": [
+          "658 gerencia general"
+        ]
+      },
+      "content": {
+        "stage": "clarification",
+        "scope": "catalog",
+        "language": "es",
+        "user_message": "Busco literatura para maestría en gerencia de empresas.",
+        "context": {
+          "destinatario": "maestría en gerencia de empresas"
+        },
+        "expected_response": {
+          "pregunta": "¿Qué tema o problema deseas investigar y con qué propósito?"
+        },
+        "guidance": "Conservar el programa indicado y preguntar por el tema. La existencia de revistas relacionadas no permite inventar el objeto de investigación ni una cadena temática."
+      }
+    },
+    {
+      "key": "rag-program-d28158a38a9ff0c456495c4f446af8f08ce2f1eb",
+      "source": "catalog-program-clarification-v1",
+      "references": {
+        "program": "maestría en ingeniería de recursos hidráulicos",
+        "journal": "2476-8359",
+        "platform": "doaj",
+        "areas": [
+          "551.48 hidrología",
+          "627 ingeniería hidráulica"
+        ]
+      },
+      "content": {
+        "stage": "clarification",
+        "scope": "catalog",
+        "language": "es",
+        "user_message": "Busco literatura para maestría en ingeniería de recursos hidráulicos.",
+        "context": {
+          "destinatario": "maestría en ingeniería de recursos hidráulicos"
+        },
+        "expected_response": {
+          "pregunta": "¿Qué tema o problema deseas investigar y con qué propósito?"
+        },
+        "guidance": "Conservar el programa indicado y preguntar por el tema. La existencia de revistas relacionadas no permite inventar el objeto de investigación ni una cadena temática."
+      }
+    },
+    {
+      "key": "rag-program-65fb45b6c013486da749e6d1dea7a86a0ce26d62",
+      "source": "catalog-program-clarification-v1",
+      "references": {
+        "program": "maestría en negocios internacionales",
+        "journal": "0351-0212",
+        "platform": "doaj",
+        "areas": [
+          "382 comercio internacional",
+          "658.049 gerencia internacional"
+        ]
+      },
+      "content": {
+        "stage": "clarification",
+        "scope": "catalog",
+        "language": "es",
+        "user_message": "Busco literatura para maestría en negocios internacionales.",
+        "context": {
+          "destinatario": "maestría en negocios internacionales"
+        },
+        "expected_response": {
+          "pregunta": "¿Qué tema o problema deseas investigar y con qué propósito?"
+        },
+        "guidance": "Conservar el programa indicado y preguntar por el tema. La existencia de revistas relacionadas no permite inventar el objeto de investigación ni una cadena temática."
+      }
+    },
+    {
+      "key": "rag-program-38a39f8b2a25967589d3770e2fc69020f3ad0486",
+      "source": "catalog-program-clarification-v1",
+      "references": {
+        "program": "maestría en práctica pedagógica",
+        "journal": "2704-1751",
+        "platform": "doaj",
+        "areas": [
+          "371.3 métodos de enseñanza y estudio"
+        ]
+      },
+      "content": {
+        "stage": "clarification",
+        "scope": "catalog",
+        "language": "es",
+        "user_message": "Busco literatura para maestría en práctica pedagógica.",
+        "context": {
+          "destinatario": "maestría en práctica pedagógica"
+        },
+        "expected_response": {
+          "pregunta": "¿Qué tema o problema deseas investigar y con qué propósito?"
+        },
+        "guidance": "Conservar el programa indicado y preguntar por el tema. La existencia de revistas relacionadas no permite inventar el objeto de investigación ni una cadena temática."
+      }
+    },
+    {
+      "key": "rag-program-880d51899b6b7f2b5518fb2a9b4a4cc02725771e",
+      "source": "catalog-program-clarification-v1",
+      "references": {
+        "program": "maestría en tecnologías de la información y la comunicación (tic) aplicadas a la educación",
+        "journal": "0120-5927",
+        "platform": "doaj",
+        "areas": [
+          "004 ciencia de la computación",
+          "371.33 medios educativos (tecnología educativa)"
+        ]
+      },
+      "content": {
+        "stage": "clarification",
+        "scope": "catalog",
+        "language": "es",
+        "user_message": "Busco literatura para maestría en tecnologías de la información y la comunicación (tic) aplicadas a la educación.",
+        "context": {
+          "destinatario": "maestría en tecnologías de la información y la comunicación (tic) aplicadas a la educación"
+        },
+        "expected_response": {
+          "pregunta": "¿Qué tema o problema deseas investigar y con qué propósito?"
+        },
+        "guidance": "Conservar el programa indicado y preguntar por el tema. La existencia de revistas relacionadas no permite inventar el objeto de investigación ni una cadena temática."
+      }
+    },
+    {
+      "key": "rag-program-edf48e870f8599111a474d01ff512c90e65ac3ec",
+      "source": "catalog-program-clarification-v1",
+      "references": {
+        "program": "maestría en transformación digital",
+        "journal": "0351-0212",
+        "platform": "doaj",
+        "areas": [
+          "004 ciencia de la computación",
+          "658 gerencia general"
+        ]
+      },
+      "content": {
+        "stage": "clarification",
+        "scope": "catalog",
+        "language": "es",
+        "user_message": "Busco literatura para maestría en transformación digital.",
+        "context": {
+          "destinatario": "maestría en transformación digital"
+        },
+        "expected_response": {
+          "pregunta": "¿Qué tema o problema deseas investigar y con qué propósito?"
+        },
+        "guidance": "Conservar el programa indicado y preguntar por el tema. La existencia de revistas relacionadas no permite inventar el objeto de investigación ni una cadena temática."
+      }
+    },
+    {
+      "key": "rag-program-2a607b2c5295cd3e3e5f7a66069d1b2b0b15f852",
+      "source": "catalog-program-clarification-v1",
+      "references": {
+        "program": "química industrial",
+        "journal": "2667-145X",
+        "platform": "doaj",
+        "areas": [
+          "540 química y ciencias afines",
+          "660 ingeniería química y tecnologías relacionadas"
+        ]
+      },
+      "content": {
+        "stage": "clarification",
+        "scope": "catalog",
+        "language": "es",
+        "user_message": "Busco literatura para química industrial.",
+        "context": {
+          "destinatario": "química industrial"
+        },
+        "expected_response": {
+          "pregunta": "¿Qué tema o problema deseas investigar y con qué propósito?"
+        },
+        "guidance": "Conservar el programa indicado y preguntar por el tema. La existencia de revistas relacionadas no permite inventar el objeto de investigación ni una cadena temática."
+      }
+    },
+    {
+      "key": "rag-program-68fcbbe92b968ee797071e354571e240e2125ba4",
+      "source": "catalog-program-clarification-v1",
+      "references": {
+        "program": "seguridad y salud en el trabajo",
+        "journal": "2676-4148",
+        "platform": "doaj",
+        "areas": [
+          "613.62 salud e higiene ocupacional"
+        ]
+      },
+      "content": {
+        "stage": "clarification",
+        "scope": "catalog",
+        "language": "es",
+        "user_message": "Busco literatura para seguridad y salud en el trabajo.",
+        "context": {
+          "destinatario": "seguridad y salud en el trabajo"
+        },
+        "expected_response": {
+          "pregunta": "¿Qué tema o problema deseas investigar y con qué propósito?"
+        },
+        "guidance": "Conservar el programa indicado y preguntar por el tema. La existencia de revistas relacionadas no permite inventar el objeto de investigación ni una cadena temática."
+      }
+    },
+    {
+      "key": "rag-program-ad149ca96913422e0f4e25e35da87a157f8924e8",
+      "source": "catalog-program-clarification-v1",
+      "references": {
+        "program": "tecnología en analítica de datos",
+        "journal": "3106-4299",
+        "platform": "doaj",
+        "areas": [
+          "006.312 minería de datos",
+          "510 matemáticas",
+          "519.5 estadística (matemáticas estadísticas)"
+        ]
+      },
+      "content": {
+        "stage": "clarification",
+        "scope": "catalog",
+        "language": "es",
+        "user_message": "Busco literatura para tecnología en analítica de datos.",
+        "context": {
+          "destinatario": "tecnología en analítica de datos"
+        },
+        "expected_response": {
+          "pregunta": "¿Qué tema o problema deseas investigar y con qué propósito?"
+        },
+        "guidance": "Conservar el programa indicado y preguntar por el tema. La existencia de revistas relacionadas no permite inventar el objeto de investigación ni una cadena temática."
+      }
+    },
+    {
+      "key": "rag-program-3faf95177ffb5b8095996e9a898c9e012f83faaf",
+      "source": "catalog-program-clarification-v1",
+      "references": {
+        "program": "tecnología en construcciones civiles",
+        "journal": "0475-1132",
+        "platform": "doaj",
+        "areas": [
+          "690 edificios"
+        ]
+      },
+      "content": {
+        "stage": "clarification",
+        "scope": "catalog",
+        "language": "es",
+        "user_message": "Busco literatura para tecnología en construcciones civiles.",
+        "context": {
+          "destinatario": "tecnología en construcciones civiles"
+        },
+        "expected_response": {
+          "pregunta": "¿Qué tema o problema deseas investigar y con qué propósito?"
+        },
+        "guidance": "Conservar el programa indicado y preguntar por el tema. La existencia de revistas relacionadas no permite inventar el objeto de investigación ni una cadena temática."
+      }
+    },
+    {
+      "key": "rag-program-29c179bc7b757da3ba56e93a24f66abadafded87",
+      "source": "catalog-program-clarification-v1",
+      "references": {
+        "program": "tecnología en obras civiles",
+        "journal": "0475-1132",
+        "platform": "doaj",
+        "areas": [
+          "624 ingeniería civil"
+        ]
+      },
+      "content": {
+        "stage": "clarification",
+        "scope": "catalog",
+        "language": "es",
+        "user_message": "Busco literatura para tecnología en obras civiles.",
+        "context": {
+          "destinatario": "tecnología en obras civiles"
+        },
+        "expected_response": {
+          "pregunta": "¿Qué tema o problema deseas investigar y con qué propósito?"
+        },
+        "guidance": "Conservar el programa indicado y preguntar por el tema. La existencia de revistas relacionadas no permite inventar el objeto de investigación ni una cadena temática."
+      }
+    },
+    {
+      "key": "rag-program-6f470af8bd2a66404336eb51b9598a625dc3000c",
+      "source": "catalog-program-clarification-v1",
+      "references": {
+        "program": "tecnología en procesos industriales",
+        "journal": "0351-0212",
+        "platform": "doaj",
+        "areas": [
+          "658 gerencia general",
+          "670 manufactura"
+        ]
+      },
+      "content": {
+        "stage": "clarification",
+        "scope": "catalog",
+        "language": "es",
+        "user_message": "Busco literatura para tecnología en procesos industriales.",
+        "context": {
+          "destinatario": "tecnología en procesos industriales"
+        },
+        "expected_response": {
+          "pregunta": "¿Qué tema o problema deseas investigar y con qué propósito?"
+        },
+        "guidance": "Conservar el programa indicado y preguntar por el tema. La existencia de revistas relacionadas no permite inventar el objeto de investigación ni una cadena temática."
+      }
+    },
+    {
+      "key": "rag-program-937f6d85cfb6d29de387b04a184060f930a35883",
+      "source": "catalog-program-clarification-v1",
+      "references": {
+        "program": "tecnología en regencia de farmacia",
+        "journal": "2231-3206",
+        "platform": "doaj",
+        "areas": [
+          "572 bioquímica",
+          "615 farmacología y terapéutica"
+        ]
+      },
+      "content": {
+        "stage": "clarification",
+        "scope": "catalog",
+        "language": "es",
+        "user_message": "Busco literatura para tecnología en regencia de farmacia.",
+        "context": {
+          "destinatario": "tecnología en regencia de farmacia"
+        },
+        "expected_response": {
+          "pregunta": "¿Qué tema o problema deseas investigar y con qué propósito?"
+        },
+        "guidance": "Conservar el programa indicado y preguntar por el tema. La existencia de revistas relacionadas no permite inventar el objeto de investigación ni una cadena temática."
+      }
+    },
+    {
+      "key": "rag-program-17421b6e9df92da25ce02c5849376b38114a9c21",
+      "source": "catalog-program-clarification-v1",
+      "references": {
+        "program": "trabajo social",
+        "journal": "3093-0677",
+        "platform": "doaj",
+        "areas": [
+          "361.3 trabajo social"
+        ]
+      },
+      "content": {
+        "stage": "clarification",
+        "scope": "catalog",
+        "language": "es",
+        "user_message": "Busco literatura para trabajo social.",
+        "context": {
+          "destinatario": "trabajo social"
+        },
+        "expected_response": {
+          "pregunta": "¿Qué tema o problema deseas investigar y con qué propósito?"
+        },
+        "guidance": "Conservar el programa indicado y preguntar por el tema. La existencia de revistas relacionadas no permite inventar el objeto de investigación ni una cadena temática."
+      }
+    },
+    {
+      "key": "rag-program-d304f8863eb13303d0833c51491e2a4b6712919d",
+      "source": "catalog-program-clarification-v1",
+      "references": {
+        "program": "zootecnia",
+        "journal": "2476-8359",
+        "platform": "doaj",
+        "areas": [
+          "636 producción animal"
+        ]
+      },
+      "content": {
+        "stage": "clarification",
+        "scope": "catalog",
+        "language": "es",
+        "user_message": "Busco literatura para zootecnia.",
+        "context": {
+          "destinatario": "zootecnia"
+        },
+        "expected_response": {
+          "pregunta": "¿Qué tema o problema deseas investigar y con qué propósito?"
+        },
+        "guidance": "Conservar el programa indicado y preguntar por el tema. La existencia de revistas relacionadas no permite inventar el objeto de investigación ni una cadena temática."
+      }
+    },
+    {
+      "key": "rag-delivery-ambiguous-treatment-v1",
+      "source": "delivery-behavior-v1",
+      "content": {
+        "stage": "clarification",
+        "scope": "general",
+        "language": "es",
+        "user_message": "Busco información sobre tratamientos.",
+        "context": {},
+        "expected_response": {
+          "pregunta": "¿Qué problema deseas tratar y en qué contexto?"
+        },
+        "guidance": "Tratamiento puede referirse a salud, aguas o materiales. Preguntar por el objeto antes de recuperar literatura; no escoger una disciplina por frecuencia."
+      }
+    },
+    {
+      "key": "rag-delivery-ambiguous-performance-v1",
+      "source": "delivery-behavior-v1",
+      "content": {
+        "stage": "clarification",
+        "scope": "general",
+        "language": "es",
+        "user_message": "Necesito artículos sobre rendimiento.",
+        "context": {},
+        "expected_response": {
+          "pregunta": "¿De qué sistema o actividad quieres estudiar el rendimiento?"
+        },
+        "guidance": "No asumir rendimiento académico, agrícola o computacional. Pedir el objeto que diferencia esos sentidos."
+      }
+    },
+    {
+      "key": "rag-delivery-ambiguous-area-v1",
+      "source": "delivery-behavior-v1",
+      "content": {
+        "stage": "clarification",
+        "scope": "general",
+        "language": "es",
+        "user_message": "Quiero investigar en biotecnología.",
+        "context": {},
+        "expected_response": {
+          "pregunta": "¿Qué proceso, producto o problema biotecnológico quieres investigar?"
+        },
+        "guidance": "La disciplina no define por sí sola el tema. Pedir una precisión útil sin solicitar al usuario que construya la cadena."
+      }
+    },
+    {
+      "key": "rag-delivery-ambiguous-comparison-v1",
+      "source": "delivery-behavior-v1",
+      "content": {
+        "stage": "clarification",
+        "scope": "general",
+        "language": "es",
+        "user_message": "Quiero comparar métodos.",
+        "context": {},
+        "expected_response": {
+          "pregunta": "¿Qué métodos deseas comparar y para resolver qué problema?"
+        },
+        "guidance": "Precisar objeto y propósito en una sola ronda. No adelantar búsquedas incompatibles."
+      }
+    },
+    {
+      "key": "rag-delivery-clear-bioplastics-v1",
+      "source": "delivery-behavior-v1",
+      "content": {
+        "stage": "clarification",
+        "scope": "general",
+        "language": "es",
+        "user_message": "Investigo producción de bioplásticos mediante fermentación microbiana para Ingeniería Biotecnológica.",
+        "context": {},
+        "expected_response": {
+          "criterio": "Consulta suficientemente definida: producto bioplásticos y proceso fermentación microbiana. Continuar con el catálogo."
+        },
+        "guidance": "No gastar una ronda preguntando por especies, sustratos, fechas o sinónimos opcionales. Conservar programa, producto y proceso. El ejemplo no demuestra cobertura editorial."
+      }
+    },
+    {
+      "key": "rag-delivery-clear-water-v1",
+      "source": "delivery-behavior-v1",
+      "content": {
+        "stage": "clarification",
+        "scope": "general",
+        "language": "es",
+        "user_message": "Busco artículos sobre tratamiento de aguas residuales mediante humedales construidos.",
+        "context": {},
+        "expected_response": {
+          "criterio": "Objeto y técnica definidos; continuar sin pedir datos opcionales."
+        },
+        "guidance": "No convertir aguas residuales en agua potable ni humedales en cualquier tratamiento. El catálogo determina el respaldo disponible."
+      }
+    },
+    {
+      "key": "rag-delivery-clear-education-v1",
+      "source": "delivery-behavior-v1",
+      "content": {
+        "stage": "clarification",
+        "scope": "general",
+        "language": "es",
+        "user_message": "Necesito literatura sobre comprensión lectora en estudiantes de primaria.",
+        "context": {},
+        "expected_response": {
+          "criterio": "Fenómeno y población definidos; consultar el catálogo."
+        },
+        "guidance": "Conservar comprensión lectora y educación primaria; no añadir automáticamente discapacidad, país o intervención."
+      }
+    },
+    {
+      "key": "rag-delivery-clear-software-v1",
+      "source": "delivery-behavior-v1",
+      "content": {
+        "stage": "clarification",
+        "scope": "general",
+        "language": "es",
+        "user_message": "Investigo detección de vulnerabilidades en aplicaciones web.",
+        "context": {},
+        "expected_response": {
+          "criterio": "Problema y entorno definidos; continuar la búsqueda."
+        },
+        "guidance": "No ampliar detección a explotación de vulnerabilidades ni inventar lenguajes o herramientas. La pertinencia de revistas se decide por las relaciones del Backend."
+      }
+    },
+    {
+      "key": "rag-delivery-chain-bioplastics-v1",
+      "source": "delivery-behavior-v1",
+      "content": {
+        "stage": "recommendation",
+        "scope": "general",
+        "language": "es",
+        "user_message": "Investigo producción de bioplásticos mediante fermentación microbiana.",
+        "context": {},
+        "expected_response": {
+          "cadena_general": "(bioplásticos OR bioplástico) AND (fermentación microbiana)",
+          "criterio": "Conservar producto y proceso; agregar solo variantes seguras."
+        },
+        "guidance": "Ejemplo de estructura temática, no evidencia editorial. No introducir polímeros, bacterias, sustratos ni técnicas no solicitados. Para otra consulta reutilizar la estructura, nunca copiar estos términos."
+      }
+    },
+    {
+      "key": "rag-delivery-chain-water-v1",
+      "source": "delivery-behavior-v1",
+      "content": {
+        "stage": "recommendation",
+        "scope": "general",
+        "language": "es",
+        "user_message": "Tratamiento de aguas residuales con humedales construidos.",
+        "context": {},
+        "expected_response": {
+          "cadena_general": "(aguas residuales OR agua residual) AND (humedales construidos OR humedal construido)"
+        },
+        "guidance": "Agrupar variantes del mismo concepto con OR y conceptos necesarios con AND. No atribuir respaldo a plataformas sin relaciones vigentes del Backend; no copiar los conceptos a otra consulta."
+      }
+    },
+    {
+      "key": "rag-delivery-chain-education-v1",
+      "source": "delivery-behavior-v1",
+      "content": {
+        "stage": "recommendation",
+        "scope": "general",
+        "language": "es",
+        "user_message": "Comprensión lectora en educación primaria.",
+        "context": {},
+        "expected_response": {
+          "cadena_general": "(comprensión lectora) AND (educación primaria OR enseñanza primaria)"
+        },
+        "guidance": "Preservar el fenómeno y el nivel educativo. No agregar secundaria o educación superior. Es una guía de forma, no una afirmación de cobertura."
+      }
+    },
+    {
+      "key": "rag-delivery-chain-software-v1",
+      "source": "delivery-behavior-v1",
+      "content": {
+        "stage": "recommendation",
+        "scope": "general",
+        "language": "es",
+        "user_message": "Detección de vulnerabilidades en aplicaciones web.",
+        "context": {},
+        "expected_response": {
+          "cadena_general": "(detección de vulnerabilidades) AND (aplicaciones web OR aplicación web)"
+        },
+        "guidance": "Conservar el objetivo de detectar y el entorno web. No reemplazar el tema por ciberseguridad en general. La cobertura editorial la determina el Backend."
+      }
+    },
+    {
+      "key": "rag-delivery-weak-coverage-v1",
+      "source": "delivery-behavior-v1",
+      "content": {
+        "stage": "recommendation",
+        "scope": "general",
+        "language": "es",
+        "user_message": "Busco literatura sobre fermentación microbiana, pero el catálogo no ofrece respaldo suficiente.",
+        "context": {},
+        "expected_response": {
+          "criterio": "Explicar la relación débil y ofrecer una cadena temática general sin inventar una revista pertinente.",
+          "cadena_general": "(fermentación microbiana OR fermentaciones microbianas)"
+        },
+        "guidance": "No presentar una plataforma o revista como soporte si el Backend no valida la relación. No llamar sinónimo a cualquier concepto cercano; conservar el término original si la equivalencia es dudosa."
+      }
+    },
+    {
+      "key": "rag-delivery-two-rounds-v1",
+      "source": "delivery-behavior-v1",
+      "content": {
+        "stage": "clarification",
+        "scope": "general",
+        "language": "es",
+        "user_message": "Tras dos rondas sigo sin saber si quiero investigar modelos educativos o computacionales.",
+        "context": {},
+        "expected_response": {
+          "criterio": "No abrir una tercera ronda; conservar las dos interpretaciones como alternativas separadas."
+        },
+        "guidance": "Al alcanzar dos rondas de aclaración, usar el historial y ofrecer alternativas separadas comprensibles; nunca fusionar sentidos incompatibles. Máximo tres recomendaciones por plataforma. No atribuir respaldo editorial a este ejemplo."
+      }
+    },
+    {
+      "key": "rag-delivery-safe-equivalent-v1",
+      "source": "delivery-behavior-v1",
+      "content": {
+        "stage": "recommendation",
+        "scope": "general",
+        "language": "es",
+        "user_message": "Quiero estudiar acero, sin centrarme en un tipo particular.",
+        "context": {},
+        "expected_response": {
+          "cadena_general": "(acero OR aceros)",
+          "criterio": "No añadir acero inoxidable, aleaciones ni aplicaciones concretas."
+        },
+        "guidance": "Un subtipo no es sinónimo de su categoría. Si un equivalente genera dudas, mantener el término original sin preguntar al usuario por sinónimos."
+      }
+    },
+    {
+      "key": "rag-delivery-keep-language-v1",
+      "source": "delivery-behavior-v1",
+      "content": {
+        "stage": "recommendation",
+        "scope": "general",
+        "language": "es",
+        "user_message": "Busco artículos sobre aprendizaje automático y diagnóstico médico.",
+        "context": {},
+        "expected_response": {
+          "cadena_general": "(aprendizaje automático) AND (diagnóstico médico)",
+          "criterio": "Mantener el idioma del usuario y ambos conceptos."
+        },
+        "guidance": "No sustituir diagnóstico por tratamiento. Traducir títulos indexados solo como apoyo contextual y conservar el original ante duda. El ejemplo no autoriza ampliar cobertura editorial ni consultar internet."
+      }
+    }
+  ]
+}

@@ -10,6 +10,7 @@ from django.utils import timezone
 from .client import AgentClient, AgentUnavailable
 from .models import AgentState, ChatTurn
 from .services import PENDING, error_response, finish_turn, locked_state
+from .rag_tasks import index_rag_revision, reconcile_rag  # noqa: F401 - registro Celery
 
 
 def validate_result(payload, model, snapshot):

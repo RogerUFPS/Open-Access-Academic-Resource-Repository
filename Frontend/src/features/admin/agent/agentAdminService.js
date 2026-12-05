@@ -106,6 +106,14 @@ export function createAgentMutations(mutateAction) {
   }
 
   return {
+    proposeRagExample: (body) => runMutation("/api/agent/rag-examples/", body),
+    proposeRagRevision: (id, body) => runMutation(`/api/agent/rag-examples/${encodeURIComponent(id)}/revisions/`, body),
+    reviewRagExample: (id, action, body) => {
+      if (!["approve", "confirm", "suspend", "retire"].includes(action)) {
+        return Promise.reject(new Error("Decisión de revisión no válida."));
+      }
+      return runMutation(`/api/agent/rag-examples/${encodeURIComponent(id)}/${action}/`, body);
+    },
     switchModel: (model) => {
       const normalized = String(model ?? "").trim();
       if (!normalized) {

@@ -18,16 +18,16 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from .config import RESOURCES_DIR, settings
 from .contracts import QueryRequest, QueryState, RecommendationResponse
+from .legacy_cleanup import remove_legacy_rag_indexes
 from .model import ModelDefinition, model
-from .rag import RagStore, read_examples
 from .text import normalize_text, query_text, area_label, thematic_tokens
 from .tool_runner import run_script
 from .request_context import analysis as request_analysis, tool_cache
-from .search import build_topic_query, query_notes
+from .query_planning import GENERAL_SYNTAX, plan_topic, render_plan, plan_notes, interpretation_topics, safe_proposals
 from .filters import FilterClaim, aliases_for, extract_filters, exclusion_labels
 from .interpretation import program_mentions, clean_topic, conserved_topic
 from .relevance import area_evidence, graph_specificity
-from .dialogue import resolve_turn, render_state
+from .dialogue import resolve_turn, render_state, declines_clarification, clarification_topic, repeat_question, uncertain_reply
 from .academic import NamedFacetVerdict, named_catalog, decode_named, resolve_facets, facet_support, select_diverse, source_facets
 
 from .verification import uncovered_facets
@@ -47,8 +47,11 @@ class Intent(BaseModel):
     areas_ambiguas: list[int] = Field(default_factory=list, max_length=3)
     es_seguimiento: bool = False
     conceptos: list[str] = Field(default_factory=list, max_length=4)
+    equivalentes_propuestos: list[dict[str, str]] = Field(default_factory=list, max_length=8)
     evidencias_areas: dict[str, str] = Field(default_factory=dict)
     aclaracion: str = Field(default="", max_length=300)
+    requiere_aclaracion: bool = False
+    aspecto_aclaracion: Literal['', 'sentido', 'objeto', 'proposito', 'metodo', 'poblacion', 'contexto'] = ''
     operacion: Literal["auto", "nueva", "refinar", "filtros"] = "auto"
     interpretaciones: list[str] = Field(default_factory=list, max_length=3)
     solicita_demostracion: bool = False
@@ -58,12 +61,6 @@ class Intent(BaseModel):
 
 def contains(text: str, phrase: str) -> bool:
     return bool(phrase) and f" {phrase} " in f" {text} "
-
-
-def destination_question(programs):
-    return ('Se reconoció el programa solicitado: ' + ', '.join(p['nombre'] for p in programs)
-            + '. Para precisar su relación con el tema, indique qué problema de ese programa desea estudiar, '
-            + 'para qué aplicación y en qué población o contexto.')
 
 
 class AgentRuntime:
@@ -96,15 +93,12 @@ class AgentRuntime:
         self.classification_mode = settings.classification_mode
         self.verdict_cache = OrderedDict()
         self.client: AsyncOpenAI | None = None
-        self.rag = RagStore(settings.rag_path)
         self.request_slots = asyncio.Semaphore(settings.max_concurrency)
         self.active_requests = 0
         self.runtime_prompt = (RESOURCES_DIR / "prompts/intent_classifier.md").read_text(encoding="utf-8")
 
     async def start(self) -> None:
-        if settings.auto_index_rag:
-            documents = await asyncio.to_thread(read_examples, RESOURCES_DIR / "rag/approved_examples.json")
-            await asyncio.to_thread(self.rag.replace_all, documents)
+        await asyncio.to_thread(remove_legacy_rag_indexes)
 
     async def stop(self) -> None:
         if self.client is not None:
@@ -146,9 +140,13 @@ class AgentRuntime:
         schema = Intent.model_json_schema()
         for field in ('filtros', 'areas_implicitas', 'areas_ambiguas', 'evidencias_areas'):
             schema['properties'].pop(field)
+        # La decisión de suficiencia es obligatoria en la llamada del modelo;
+        # omitir una pregunta no equivale a haber resuelto la ambigüedad.
+        schema['required'] = list(dict.fromkeys(schema.get('required', []) +
+            ['requiere_aclaracion', 'aclaracion', 'aspecto_aclaracion']))
         schema.pop("$defs", None)
         tool = {"type": "function", "function": {
-            "name": "classify_intent", "description": "Clasifica únicamente la consulta actual.",
+            "name": "classify_intent", "description": "Interpreta el turno actual y su continuidad con la búsqueda anterior.",
             "parameters": schema,
         }}
         classifier_context = {k: v for k, v in context.items() if k not in ('programas', 'areas')}
@@ -168,7 +166,11 @@ class AgentRuntime:
                 calls = choice.message.tool_calls or []
                 if len(calls) != 1 or calls[0].function.name != "classify_intent":
                     raise ValueError("Se requiere classify_intent")
-                intent = Intent.model_validate_json(calls[0].function.arguments)
+                arguments = json.loads(calls[0].function.arguments)
+                if not isinstance(arguments, dict) or set(schema['required']) - arguments.keys():
+                    raise ValueError('Falta una decisión explícita de intención y suficiencia.')
+                arguments['equivalentes_propuestos'] = safe_proposals(arguments.get('equivalentes_propuestos', []))
+                intent = Intent.model_validate(arguments)
                 if intent.filtros:
                     raise ValueError("El modelo no debe generar filtros")
                 known_areas = {a["id"] for a in context.get("areas", [])}
@@ -184,9 +186,6 @@ class AgentRuntime:
                 intent.areas_implicitas = [a for a in intent.areas_implicitas if a in supported]
                 intent.areas_ambiguas = [a for a in intent.areas_ambiguas if a in supported]
                 intent.evidencias_areas = {str(a): intent.evidencias_areas[str(a)] for a in supported}
-                for example in context.get("rag", []):
-                    if normalize_text(example.get("prompt", "")) == normalize_text(prompt) and example["respuesta"]["tipo"] != intent.tipo:
-                        raise ValueError("La intención contradice el ejemplo aprobado de esta misma consulta")
                 return intent
             except (ValueError, TypeError) as exc:
                 if attempt:
@@ -334,6 +333,37 @@ class AgentRuntime:
             programas_seleccionados=programs or [], busquedas=searches or [],
             filtros_no_aplicados=unapplied or []).model_dump()
 
+    async def clarification_result(self, state, question, interpretations, aspect='', declined=False,
+                                   selected_filters=None, definitions=None):
+        """Toda pregunta temática pasa por el mismo límite, incluso la tardía."""
+        details = request_analysis.get()
+        state.interpretaciones_pendientes = list(dict.fromkeys(interpretations or state.interpretaciones_pendientes))[:3]
+        ask = (not declined and not state.aclaracion_cerrada and state.rondas_aclaracion < 2
+               and not repeat_question(question, aspect, state))
+        if ask:
+            state.rondas_aclaracion += 1
+            state.aclaracion_pendiente = True
+            state.preguntas_realizadas.append(question)
+            state.aspectos_preguntados.append(aspect)
+            state.temas_preguntados.append(state.tema)
+            result = self.final('informacion_insuficiente', question)
+        else:
+            state.aclaracion_pendiente = False
+            state.aclaracion_cerrada = True
+            messages = {
+                'es': 'Con la información disponible mantengo el alcance general del tema, sin asumir una disciplina o aplicación que no haya indicado. Esta cadena es orientativa y no acredita cobertura de una plataforma.',
+                'en': 'With the available information I keep the topic broad, without assuming a discipline or application you have not specified. This general query does not establish platform coverage.',
+                'pt': 'Com as informações disponíveis, mantenho o tema geral, sem presumir uma disciplina ou aplicação não indicada. Esta consulta é orientativa e não comprova cobertura de uma plataforma.',
+            }
+            result = await self.insufficient(state.tema, messages[state.idioma],
+                selected_filters=selected_filters, definitions=definitions,
+                language=state.idioma, interpretations=state.interpretaciones_pendientes)
+        if details is not None:
+            details['estado_consulta'] = state.model_dump(mode='json')
+            details['aclaracion'] = {'pregunta_emitida': ask, 'rondas': state.rondas_aclaracion,
+                'motivo_cierre': None if ask else 'rechazo' if declined else 'limite' if state.rondas_aclaracion >= 2 else 'pregunta_repetida_o_ciclo_cerrado'}
+        return result
+
     async def run(self, request: QueryRequest) -> dict[str, Any]:
         analysis_token = request_analysis.set({}) if request_analysis.get() is None else None
         token = tool_cache.set({})
@@ -364,39 +394,71 @@ class AgentRuntime:
         if request_analysis.get() is not None:
             request_analysis.get()['modo_clasificacion'] = self.classification_mode
         normalized = (await self.script("normalize_text", {"texto": request.prompt}))["prompt_normalizado"]
-        rag, programs, areas, filters = await asyncio.gather(
-            asyncio.to_thread(self.rag.search, normalized, 1),
+        programs, areas, filters = await asyncio.gather(
             self.script("get_academic_programs", {}), self.script("get_knowledge_areas", {}),
             self.script("get_valid_filters", {}),
         )
+        # Inventario global explícito: contar únicamente el snapshot del Backend.
+        # El anclaje completo evita ignorar condiciones como «en DOAJ», «en
+        # español» o «relacionados con medicina» al devolver un total global.
+        if re.fullmatch(r'cuantos programas(?: academicos)? (?:hay|existen)'
+                        r' en (?:el|este) catalogo', normalized):
+            return self.final('informacion_catalogo',
+                f"El catálogo disponible contiene {len(programs['programas'])} programas académicos.")
         claims = self.extract_filters(request.prompt, filters["filtros"])
         previous_state = request.previous_state
         if previous_state and previous_state.catalog_digest != request.catalog_digest:
-            previous_state = None  # No reutilizar ids de otra revisión de catálogo.
+            # Cambiar el catálogo invalida referencias, no la memoria temática
+            # ni el límite de preguntas de la búsqueda del mismo chat.
+            previous_state = previous_state.model_copy(update={'programas': [], 'programas_excluidos': [],
+                'filtros': [], 'catalog_digest': request.catalog_digest})
         mentions = program_mentions(request.prompt, programs['programas'])
         prior_mentions = program_mentions(request.previous_prompt, programs['programas'])
         prior_ids = set(previous_state.programas) if previous_state else {m['id'] for m in prior_mentions if m['rol'] == 'destinatario'}
         prior_programs = [p for p in programs['programas'] if p['id'] in prior_ids]
         previous_claims = previous_state.filtros if previous_state else self.extract_filters(request.previous_prompt, filters['filtros'])
         previous_topic = previous_state.tema if previous_state else request.previous_topic or self.clean_topic(request.previous_prompt, prior_programs, previous_claims)
-        # Los ejemplos del clasificador usan únicamente su contrato vigente.
-        rag = [{**r, 'respuesta': {k: v for k, v in r['respuesta'].items() if k in {'tipo', 'tema'}}} for r in rag]
+        # Ejemplos de comportamiento, nunca evidencia editorial ni un resultado
+        # que pueda sustituir la interpretación de esta conversación.
+        rag = [r.model_dump() for r in request.rag_examples if r.stage == "clarification"]
+        if request_analysis.get() is not None:
+            request_analysis.get()["rag"] = [{"id": r["id"], "revision_id": r["revision_id"],
+                                               "similarity": r["similarity"], "stage": r["stage"]} for r in rag]
         context = {"rag": rag,
             "programas": [{"id": p["id"], "nombre": p["nombre"], "areas": p.get("areas", [])} for p in programs["programas"]],
             "areas": [{"id": a["id"], "nombre": a.get("etiqueta", area_label(a["nombre"]))} for a in areas["areas"]], **filters,
             "consulta_anterior": request.previous_prompt, "tema_anterior": previous_topic,
+            "dialogo": ({'aclaracion_pendiente': previous_state.aclaracion_pendiente,
+                'rondas_aclaracion': previous_state.rondas_aclaracion,
+                'preguntas_realizadas': previous_state.preguntas_realizadas,
+                'aspectos_preguntados': previous_state.aspectos_preguntados,
+                'temas_preguntados': previous_state.temas_preguntados,
+                'interpretaciones_pendientes': previous_state.interpretaciones_pendientes,
+                'aclaracion_cerrada': previous_state.aclaracion_cerrada} if previous_state else {}),
             "menciones_programas": mentions,
             "filtros_solicitados": [claim.model_dump() for claim in claims]}
         # Solo los cambios inequívocos de restricciones evitan la inferencia.
         probe = Intent(tipo='buscar_literatura', tema=previous_topic or request.prompt[:500],
                        idioma=previous_state.idioma if previous_state else 'es')
         _, filter_only, _ = resolve_turn(request.prompt, previous_topic, probe, claims, previous_claims, filters['filtros'])
-        intent = probe if filter_only else await self.classify(request.prompt, context)
+        pending = bool(previous_state and previous_state.aclaracion_pendiente)
+        known_ambiguity = bool(previous_state and (pending or previous_state.aclaracion_cerrada))
+        declined = bool(known_ambiguity and declines_clarification(request.prompt))
+        exhausted_uncertainty = bool(known_ambiguity and uncertain_reply(request.prompt)
+            and (previous_state.rondas_aclaracion >= 2 or previous_state.aclaracion_cerrada))
+        intent = probe if filter_only or declined or exhausted_uncertainty else await self.classify(request.prompt, context)
+        if known_ambiguity and uncertain_reply(request.prompt):
+            intent.tipo, intent.operacion = 'buscar_literatura', 'refinar'
+            intent.tema = previous_topic
         # Un idioma investigado no es el idioma de publicación. El modelo solo
         # puede retirar candidatos detectados, nunca inventar valores de filtros.
         thematic_claims = {normalize_text(e) for e in intent.restricciones_tematicas}
         claims = [c for c in claims if normalize_text(c.evidencia) not in thematic_claims]
-        claims, follow, removed = resolve_turn(request.prompt, previous_topic, intent, claims, previous_claims, filters['filtros'])
+        claims, follow, removed = resolve_turn(request.prompt, previous_topic, intent, claims, previous_claims, filters['filtros'], pending=known_ambiguity)
+        if follow and previous_state and request_analysis.get() is not None:
+            # Un filtro contradictorio o un fallo de conservación no borra las
+            # preguntas ya realizadas. La nueva información se guarda validada.
+            request_analysis.get()['estado_consulta'] = previous_state.model_dump(mode='json')
         excluded = {m['id'] for m in mentions if m['rol'] == 'excluido'}
         if follow and previous_state:
             excluded |= set(previous_state.programas_excluidos)
@@ -409,17 +471,13 @@ class AgentRuntime:
             effective_prompt = render_state(intent.tema, prior_programs, claims)
             normalized = normalize_text(effective_prompt)
         details = request_analysis.get()
-        # Términos breves sin relación léxica ni destinatario requieren alcance,
-        # no una lista mantenida de palabras supuestamente ambiguas.
-        provisional = self.clean_topic(intent.tema, [], [])
         has_destination = bool(explicit)
-        if (not intent.aclaracion and not has_destination
-                and len(thematic_tokens(provisional)) == 1
-                and len(set(intent.areas_implicitas + intent.areas_ambiguas)) != 1
-                and not area_evidence(provisional, areas['areas'])
-                and re.search(r'\b(?:investigar|investigacion|research|literatura)\b', normalized)):
+        if (intent.tipo == 'fuera_de_tema'
+                and len(thematic_tokens(self.clean_topic(intent.tema, [], []))) == 1 and re.search(
+                r'\b(?:investigar|investigo|literatura|research|literature)\b', normalize_text(request.prompt))):
+            # Una petición académica explícita no se rechaza por ser breve.
+            # Tampoco se inventa ambigüedad a partir de su longitud.
             intent.tipo = 'buscar_literatura'
-            intent.aclaracion = '¿En qué sentido y disciplina desea investigar este tema? Indique el enfoque u objeto de estudio.'
         if details is not None:
             details.update({"consulta_resuelta": effective_prompt, "tema": normalize_text(intent.tema),
                 "programas_consultados": [], "areas_consultadas": []})
@@ -451,7 +509,7 @@ class AgentRuntime:
         catalog_filters = {k: v for k, v in selected_filters.items() if next(d for d in filters["filtros"] if str(d["id"]) == k)["clave"] == "idioma"}
         if details is not None:
             details['menciones_programas'] = mentions
-            details['clasificacion_omitida'] = filter_only
+            details['clasificacion_omitida'] = filter_only or declined or exhausted_uncertainty
             details['restricciones_no_representables'] = exclusion_labels(claims, filters['filtros'])
             details.update({"filtros_detectados": [c.model_dump() for c in claims], "filtros_catalogo": catalog_filters, "conceptos": intent.conceptos})
         explicit_programs = [p for p in programs["programas"] if p["id"] in explicit]
@@ -460,6 +518,8 @@ class AgentRuntime:
             topic = conserved_topic(request.prompt, intent.tema, programs['programas'], claims)
         elif follow and intent.operacion == 'filtros':
             topic = previous_topic
+        if follow and previous_state and known_ambiguity and not filter_only:
+            topic = clarification_topic(previous_topic, request.prompt, intent.tema, programs['programas'], claims, refusal=declined)
         if not topic:
             raise ValueError("Tema vacío tras normalización")
         source_tokens = thematic_tokens(request.prompt + ' ' + (previous_topic if follow else ''))
@@ -476,14 +536,36 @@ class AgentRuntime:
             details.update({'consulta_resuelta': render_state(topic, explicit_programs, claims), 'tema': topic,
                 'operacion': 'continuidad' if follow else 'nueva', 'filtros_eliminados': sorted(removed),
                 'programas_consultados': [{'id': p['id'], 'nombre': p['nombre']} for p in explicit_programs]})
+        state = (previous_state.model_copy(deep=True) if follow and previous_state else QueryState(tema=topic))
+        state.tema, state.idioma = topic, previous_state.idioma if follow and previous_state else intent.idioma
+        state.programas, state.programas_excluidos = explicit, sorted(excluded)
+        state.filtros, state.catalog_digest = claims, request.catalog_digest
+        state.aclaracion_pendiente = False
         if details is not None:
-            details['estado_consulta'] = QueryState(tema=topic, idioma=intent.idioma, programas=explicit,
-                programas_excluidos=sorted(excluded), filtros=claims, catalog_digest=request.catalog_digest).model_dump()
-        if intent.interpretaciones or intent.aclaracion:
-            question = intent.aclaracion or ('¿A cuál de estos enfoques se refiere: ' + '; '.join(intent.interpretaciones) + '?')
-            if explicit_programs:
-                question = destination_question(explicit_programs)
-            return await self.insufficient(topic, question, selected_filters=selected_filters, definitions=filters["filtros"])
+            details['estado_consulta'] = state.model_dump(mode='json')
+            details['opciones_plan'] = {'idioma': state.idioma, 'conceptos': intent.conceptos,
+                'propuestas': intent.equivalentes_propuestos}
+        unresolved = bool(follow and previous_state and (
+            known_ambiguity and uncertain_reply(request.prompt) or pending and filter_only
+            or previous_state.aclaracion_cerrada and filter_only))
+        if intent.tipo == 'buscar_literatura' and (intent.requiere_aclaracion or intent.interpretaciones or intent.aclaracion or declined or unresolved):
+            question = intent.aclaracion or (
+                '¿A cuál de estos enfoques se refiere: ' + '; '.join(intent.interpretaciones) + '?'
+                if intent.interpretaciones else {
+                    'es': '¿Qué aspecto concreto de este tema desea estudiar?',
+                    'en': 'Which specific aspect of this topic would you like to study?',
+                    'pt': 'Qual aspecto específico deste tema deseja estudar?',
+                }[state.idioma])
+            if unresolved and not intent.aclaracion and not intent.interpretaciones:
+                question = previous_state.preguntas_realizadas[-1] if previous_state.preguntas_realizadas else '¿Qué desea investigar?'
+            if explicit_programs and not pending:
+                question = ('For ' if state.idioma == 'en' else 'Para ') + ', '.join(p['nombre'] for p in explicit_programs) + ': ' + question
+            return await self.clarification_result(state, question, intent.interpretaciones,
+                intent.aspecto_aclaracion, declined=declined and follow,
+                selected_filters=selected_filters, definitions=filters['filtros'])
+        state.interpretaciones_pendientes = []
+        if details is not None:
+            details['estado_consulta'] = state.model_dump(mode='json')
         if intent.tipo == 'consultar_catalogo':
             if exclusion_labels(claims, filters['filtros']):
                 return self.final('informacion_insuficiente',
@@ -528,11 +610,13 @@ class AgentRuntime:
                 question = details['aclaracion_disciplinar']
                 if explicit_programs:
                     question = 'Para ' + ', '.join(p['nombre'] for p in explicit_programs) + ': ' + question
-                return await self.insufficient(topic, question, selected_filters=selected_filters, definitions=filters['filtros'])
+                return await self.clarification_result(state, question, [], 'sentido',
+                    selected_filters=selected_filters, definitions=filters['filtros'])
             if explicit and not set(explicit) <= verified_programs:
                 return await self.insufficient(topic,
-                    destination_question(explicit_programs)
-                    + ' Ser estudiante del programa no basta para establecer el vínculo temático.',
+                    'No se pudo acreditar en el catálogo la relación del tema con '
+                    + ', '.join(p['nombre'] for p in explicit_programs)
+                    + '. Esto no exige añadir contexto a una consulta clara. Ser estudiante del programa no basta para establecer el vínculo temático.',
                     selected_filters=selected_filters, definitions=filters['filtros'])
             if not confirmed or not verified_programs:
                 return await self.insufficient(topic, 'La consulta tiene un tema definido, pero no se encontró una correspondencia disciplinar suficientemente respaldada en el catálogo. Esto no significa que falte contexto en su pregunta. No puedo justificar una plataforma específica para este tema.', selected_filters=selected_filters, definitions=filters['filtros'])
@@ -576,7 +660,7 @@ class AgentRuntime:
                 "programas_consultados": [{"id": p["id"], "nombre": p["nombre"]} for p in explicit_programs],
                 "areas_consultadas": [{"id": a["id"], "nombre": a["nombre"]} for a in areas["areas"] if a["id"] in weights]})
         if not weights:
-            return await self.insufficient(topic, "No se pudo identificar una relación suficientemente clara con el catálogo. ¿Puede precisar el área o programa y el enfoque que desea investigar?", selected_filters=selected_filters, definitions=filters["filtros"])
+            return await self.insufficient(topic, "El catálogo no ofrece una relación suficientemente respaldada para este tema. La cadena general es orientativa y no acredita cobertura editorial.", selected_filters=selected_filters, definitions=filters["filtros"])
         candidates = (await self.script("get_programs_from_areas", {"areas": list(weights)}))["programas"]
         names = {a["id"]: a["nombre"] for a in areas["areas"]}
         selections = []
@@ -659,6 +743,10 @@ class AgentRuntime:
         keywords = (await self.script('yake_extract_keywords', {'prompt_normalizado': topic,
             'texto_unificado': '', 'idioma_texto': intent.idioma}))['palabras_clave']
         searches, unapplied = [], []
+        plan = plan_topic(topic, intent.conceptos, language=state.idioma,
+                          proposals=intent.equivalentes_propuestos, keywords=keywords)
+        if details is not None:
+            details['plan_busqueda'] = plan.audit()
         for p in platforms:
             pid = p['plataforma_id']
             syntax = syntax_by_id[pid]
@@ -667,7 +755,8 @@ class AgentRuntime:
                 raise ValueError("Salida YAKE inválida")
             # Una frase temática normalizada preserva todos los conceptos del usuario;
             # YAKE no autoriza añadir conceptos ajenos o eliminar términos del tema.
-            chain = build_topic_query(topic, intent.conceptos, keywords, syntax, [p["nombre"] for p in explicit_programs])
+            chains = render_plan(plan, syntax)
+            suffix = ''
             applied = []
             for definition in filters["filtros"]:
                 key = str(definition["id"])
@@ -682,19 +771,22 @@ class AgentRuntime:
                 values = value if isinstance(value, list) else [value]
                 if template and template.count("{}") == 1 and not template.startswith(("filter=", "search=")) and syntax["operadores"]["AND"] and (len(values) == 1 or syntax["operadores"]["OR"] and syntax["parentesis"]):
                     expression = template.replace("{}", values[0] if len(values) == 1 else "(" + " OR ".join(values) + ")")
-                    chain += " AND " + expression
+                    suffix += " AND " + expression
                     applied.append(definition["nombre"])
                 else:
                     unapplied.append({"plataforma_id": pid, "plataforma": p["nombre"], "filtro": definition["nombre"]})
             coverage = ", ".join(f"{next(s['nombre'] for s in selections if s['id'] == row['programa_id'])}: {row['cantidad_revistas']} {'revista' if row['cantidad_revistas'] == 1 else 'revistas'}" for row in p["programas"])
-            searches.append({"plataforma_id": pid, "plataforma": p["nombre"], "cadena": chain,
-                "justificacion": f"Reúne {total(p)} {'revista distinta vinculada' if total(p) == 1 else 'revistas distintas vinculadas'} a los programas seleccionados. Cobertura por programa: {coverage}. Esta cobertura es disciplinar, no confirma artículos específicos sobre el tema. "
+            justification = (f"Reúne {total(p)} {'revista distinta vinculada' if total(p) == 1 else 'revistas distintas vinculadas'} a los programas seleccionados. Cobertura por programa: {coverage}. Esta cobertura es disciplinar, no confirma artículos específicos sobre el tema. "
                 + ("Relación exploratoria inferida o general; no confirma cobertura temática específica. " if generic_only or not explicit and not lexical else "")
                 + ("El catálogo no permite demostrar la afirmación solicitada ni concluir causalidad o efectividad: requiere revisar estudios y su metodología. " if intent.solicita_demostracion else "")
                 + ("Filtros representados mediante plantillas registradas: " + ", ".join(applied) + "." if applied else "Se conserva el tema sin suponer campos ni frase exacta.")
-                + (" No se interpreta 'reciente' como un rango de años: puede indicar el periodo para delimitar la búsqueda." if contains(normalized, "reciente") and not any(d["clave"] == "fecha_publicacion" and str(d["id"]) in selected_filters for d in filters["filtros"]) else "")})
+                + (" No se interpreta 'reciente' como un rango de años: puede indicar el periodo para delimitar la búsqueda." if contains(normalized, "reciente") and not any(d["clave"] == "fecha_publicacion" and str(d["id"]) in selected_filters for d in filters["filtros"]) else ""))
+            searches.extend({"plataforma_id": pid, "plataforma": p["nombre"], "cadena": chain + suffix,
+                "justificacion": justification} for chain in chains)
         for search in searches:
-            search['justificacion'] += query_notes(topic, syntax_by_id[search['plataforma_id']])
+            note = plan_notes(plan, syntax_by_id[search['plataforma_id']])
+            if note:
+                search['justificacion'] += ' ' + note
         facets = details.get('verificacion_pertinencia', {}).get('facetas', []) if details is not None else []
         if facets:
             for selection in selections:
@@ -712,13 +804,39 @@ class AgentRuntime:
         if any(f.get('rol') == 'proposito' and 'enseñanza' in f.get('dominio', '') for f in facets):
             for search in searches:
                 search['justificacion'] += ' Para concretar la búsqueda, puede indicar el nivel educativo, el contenido específico y la dificultad o estrategia de enseñanza que desea estudiar.'
+        if generic_only or details is not None and details.get('cobertura_tematica') == 'parcial':
+            general = await self.insufficient(topic,
+                'La relación editorial es general o parcial; esta alternativa temática no acredita cobertura.',
+                selected_filters=selected_filters, definitions=filters['filtros'], language=state.idioma)
+            searches.extend(general['busquedas'])
+            unapplied.extend(general['filtros_no_aplicados'])
         return self.final("ok", programs=selections, searches=searches, unapplied=unapplied)
 
-    async def insufficient(self, topic, message, programs=None, selected_filters=None, definitions=None):
+    async def insufficient(self, topic, message, programs=None, selected_filters=None, definitions=None,
+                           *, language=None, interpretations=()):
         topic = self.clean_topic(topic, [], [])
+        details = request_analysis.get()
+        options = details.get('opciones_plan', {}) if details is not None else {}
+        language = language or options.get('idioma', 'es')
+        searches, audits = [], []
+        for candidate, assumption in interpretation_topics(topic, interpretations):
+            plan = plan_topic(candidate, options.get('conceptos', ()), language=language,
+                              proposals=options.get('propuestas', ()))
+            audits.append(plan.audit())
+            justification = ('Cadena temática general con equivalentes revisados cuando existen; '
+                'sin campos ni filtros de una plataforma ni garantía universal de sintaxis. '
+                'No acredita cobertura editorial ni resultados comprobados.')
+            if assumption:
+                justification += ' Interpretación condicional: ' + assumption + '. No se atribuye este sentido al usuario.'
+            note = plan_notes(plan, GENERAL_SYNTAX)
+            if note:
+                justification += ' ' + note
+            searches.extend({'plataforma_id': None, 'plataforma': 'generica', 'cadena': chain,
+                              'justificacion': justification} for chain in render_plan(plan, GENERAL_SYNTAX, limit=1))
+        if details is not None:
+            details['planes_generales'] = audits
         return self.final("informacion_insuficiente", message, programs=programs,
-            searches=[{"plataforma_id": None, "plataforma": "generica", "cadena": topic,
-                "justificacion": "Tema de la consulta sin campos ni filtros: falta evidencia del catálogo para una plataforma específica."}],
+            searches=searches,
             unapplied=[{"plataforma_id": None, "plataforma": "generica", "filtro": d["nombre"]}
                 for d in definitions or [] if str(d["id"]) in (selected_filters or {})])
 

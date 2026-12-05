@@ -91,22 +91,3 @@ SCRIPT_TOOL = {
         },
     },
 }
-
-RAG_TOOL = {
-    "type": "function",
-    "function": {
-        "name": "rag_search",
-        "description": (
-            "Recupera el único ejemplo revisado más cercano. Sirve para comparar intención; "
-            "sus temas y filtros pertenecen al ejemplo y nunca se copian a la solicitud actual."
-        ),
-        "parameters": {
-            "type": "object",
-            "required": ["query"],
-            "properties": {
-                "query": {"type": "string"},
-                "limit": {"type": "integer", "enum": [1], "default": 1},
-            },
-        },
-    },
-}

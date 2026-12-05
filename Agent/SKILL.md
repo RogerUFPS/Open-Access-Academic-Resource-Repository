@@ -55,7 +55,9 @@ El resto de selección y construcción se valida y ejecuta en el servidor.
 2. Conserva el idioma original del tema, nombres, siglas, cifras y fechas;
    traduce únicamente cuando el usuario lo solicite.
 3. Usa normalización de comparación para el catálogo y conserva símbolos técnicos
-   y ñ en el texto de búsqueda. Consulta RAG una sola vez, sin copiar ids ni filtros.
+   y ñ en el texto de búsqueda. El Backend recupera como máximo tres ejemplos aprobados, vigentes e indexados
+   de la fase correspondiente. No copiar ids, temas, contexto ni filtros. Si no
+   llegan ejemplos pertinentes, continuar sin RAG cuando la intención sea clara.
 4. Obtén en paralelo programas, áreas y filtros.
 5. Clasifica como `buscar_literatura`, `consultar_catalogo` o `fuera_de_tema`.
    Los turnos inequívocos que solo modifican filtros conservan el tema sin llamar
@@ -162,8 +164,8 @@ Si la consulta está fuera de tema, responde `fuera_de_tema` y termina.
 Para `similitud_tema`, usa la mayor proporción de términos significativos de una
 etiqueta de área coincidente presentes en el tema; no compares códigos. Se acepta
 evidencia léxica con al menos 65 % de los términos significativos de la etiqueta.
-Los ejemplos RAG no contienen
-relaciones ni ids de programas y por tanto no prueban esa relación.
+Los ejemplos RAG son guías de comportamiento y no prueban relaciones editoriales,
+aunque su aprobación dependa de entidades concretas del Backend.
 
 ## 3. Selección de plataformas
 
@@ -189,12 +191,21 @@ relaciones ni ids de programas y por tanto no prueban esa relación.
 2. Conserva todos los términos temáticos. Los conceptos deben proceder del tema;
    si omiten modificadores, recupéralos de los fragmentos adyacentes del tema.
    Si no pueden localizarse sin perder palabras o añaden otras, usa el tema completo.
-3. Usa máximo cuatro grupos, sin inventar variantes. YAKE prioriza los grupos
-   con evidencia del prompt, nunca introduce términos de títulos ajenos.
+3. Planifica los grupos desde los fragmentos del tema, sin perder modificadores.
+   Añade únicamente variantes de las familias del
+   [vocabulario revisable](resources/search/equivalents-v1.json), en el mismo
+   idioma. Las propuestas opcionales del clasificador necesitan un original
+   literal y una equivalencia de ese vocabulario. Una puntuación E5, un ejemplo
+   RAG o un título no autoriza una equivalencia nueva. Ante duda, conserva el
+   original sin preguntar por sinónimos. Registra las familias utilizadas y
+   las propuestas descartadas en el análisis privado.
    Retira destinatarios que no pertenecen al tema y conceptos ya contenidos en
    otros antes de validar los grupos; no descartes grupos útiles por ese ruido.
-4. No conviertas alternativas temáticas en AND. Una disyunción simple usa OR y
-   paréntesis si están disponibles; una combinación ambigua conserva el texto
+4. No conviertas alternativas temáticas en AND. Los grupos alternativos usan OR y
+   paréntesis si están disponibles; sin ellos genera cadenas simples separadas
+   que mantengan el contexto común. Máximo tres por plataforma, contando
+   variantes e interpretaciones. No descartes silenciosamente alternativas
+   originales para hacer sitio a sinónimos. Una combinación ambigua conserva el texto
    y advierte la limitación. Las negaciones temáticas no se convierten
    automáticamente en NOT. Usa `AND` entre conceptos solo si está soportado. Las alternativas de filtros
    requieren `OR` y paréntesis explícitamente disponibles.
@@ -218,8 +229,23 @@ relaciones ni ids de programas y por tanto no prueban esa relación.
 
 # Información insuficiente
 
-Si faltan áreas o plataformas, conserva el tema en una cadena genérica
-conservadora, sin campos ni filtros. No ejecutes YAKE si no utilizarás su resultado. Devuelve
+Antes de verificar pertinencia, `requiere_aclaracion` distingue una consulta
+incompleta de una suficientemente precisa. Si falta un dato material, se emite
+una pregunta sin cadenas prematuras. El estado privado de cada búsqueda conserva
+preguntas y restricciones: máximo dos rondas, sin repetir aspectos ni insistir
+tras un rechazo. Una consulta nueva reinicia el ciclo. Agotar las rondas no
+convierte una ambigüedad en certeza; se conserva el alcance general sin atribuir
+cobertura editorial. Una consulta breve o sin cobertura no exige más contexto
+por esas razones. Ver [etapa 6](../Backend/docs/rag_etapa_6.md).
+
+Si faltan áreas o plataformas, planifica una cadena general con AND/OR y
+paréntesis y equivalentes revisados cuando existan, sin campos ni filtros
+de una plataforma. Mantén el original cuando no haya equivalentes seguros.
+La cobertura general o parcial incluye también una alternativa general que
+no acredita una plataforma. Tras cerrar aclaraciones, separa hasta tres
+interpretaciones condicionales que conserven todas las palabras de contenido
+ya conocidas; no las atribuyas al usuario ni afirmes cobertura editorial.
+No ejecutes YAKE si no utilizarás su resultado. Devuelve
 `informacion_insuficiente` y explica qué dato del catálogo faltó.
 Conserva los programas identificados aunque no tengan revistas. Distingue falta
 de cobertura, restricciones sin resultados y ambigüedad que requiere aclaración.

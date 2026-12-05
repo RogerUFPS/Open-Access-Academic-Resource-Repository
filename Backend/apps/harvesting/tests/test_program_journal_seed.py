@@ -7,7 +7,7 @@ from apps.journal.models import Journal
 
 
 class ProgramJournalSeedTests(TestCase):
-    def test_every_program_has_two_hundred_complete_draft_journals(self):
+    def test_every_program_has_two_hundred_complete_seeded_journals(self):
         coverage = dict(
             AcademicProgram.objects.annotate(
                 journal_count=Count("journal_links", distinct=True)
@@ -34,9 +34,10 @@ class ProgramJournalSeedTests(TestCase):
             ),
         )
         self.assertEqual(selected.count(), 997)
-        self.assertFalse(selected.filter(active=True).exists())
-        self.assertFalse(selected.exclude(validated_at=None).exists())
-        self.assertFalse(selected.exclude(url_image=None).exists())
+        self.assertEqual(selected.filter(active=True).count(), 905)
+        self.assertEqual(selected.filter(active=False).count(), 92)
+        self.assertFalse(selected.filter(active=True, validated_at=None).exists())
+        self.assertFalse(selected.filter(url_image=None).exists())
         self.assertFalse(selected.filter(publication_date=None).exists())
         self.assertFalse(selected.filter(editorial=None).exists())
         self.assertFalse(selected.filter(language_count=0).exists())

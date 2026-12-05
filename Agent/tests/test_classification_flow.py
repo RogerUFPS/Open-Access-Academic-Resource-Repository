@@ -9,8 +9,8 @@ from unittest.mock import AsyncMock, patch
 
 from biblioteca_agent.config import RESOURCES_DIR
 from biblioteca_agent.contracts import QueryRequest
-from biblioteca_agent.rag import RagStore, read_examples
 from biblioteca_agent.runtime import AgentRuntime, Intent
+from test_rag_context import EXAMPLE
 from biblioteca_agent.relevance import area_evidence
 
 
@@ -124,7 +124,7 @@ class ClassificationFlowTests(unittest.IsolatedAsyncioTestCase):
             idioma="es", es_seguimiento=False)):
             result = await self.runtime.run(QueryRequest(prompt="Y en inglés",
                 previous_prompt="Inteligencia artificial para Ingeniería de Sistemas",
-                previous_topic="inteligencia artificial"))
+                previous_topic="inteligencia artificial", rag_examples=[EXAMPLE]))
         self.assertEqual(result["estado"], "ok")
         self.assertTrue(all("inteligencia artificial" in search["cadena"] for search in result["busquedas"]))
         self.assertNotIn("aprendizaje", str(result["busquedas"]))
@@ -133,17 +133,11 @@ class ClassificationFlowTests(unittest.IsolatedAsyncioTestCase):
         environment = patch.dict(os.environ, {"AGENT_CATALOG_SNAPSHOT": str(RESOURCES_DIR.parent / "tests/fixtures/catalog.json"), "AGENT_BACKEND_SNAPSHOT_URL": ""})
         environment.start()
         self.addCleanup(environment.stop)
-        self.directory = tempfile.TemporaryDirectory()
         self.runtime = AgentRuntime()
         self.runtime.classification_mode = 'facets'
-        self.runtime.rag = RagStore(Path(self.directory.name) / "rag.sqlite3")
-        self.runtime.rag.replace_all(read_examples(RESOURCES_DIR / "rag/approved_examples.json"))
         self.runtime.classify = AsyncMock(return_value=Intent(
             tipo="buscar_literatura", tema="inteligencia artificial", idioma="es", filtros=[]))
         self.runtime.verify_relevance = AsyncMock(side_effect=lambda topic, areas, programs: (set(self.runtime.classify.return_value.areas_implicitas) | set(area_evidence(topic, areas)), {p['id'] for p in programs}))
-
-    async def asyncTearDown(self):
-        self.directory.cleanup()
 
     async def test_original_regression_has_grounded_programs_platforms_and_no_filters(self):
         result = await self.runtime.run(QueryRequest(prompt="Inteligencia artificial para Ingeniería de Sistemas"))
@@ -154,7 +148,7 @@ class ClassificationFlowTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(all(s["cadena"] == "inteligencia artificial" for s in result["busquedas"]))
         self.assertEqual(result["filtros_no_aplicados"], [])
         context = self.runtime.classify.await_args.args[1]
-        self.assertEqual(context["rag"][0]["id"], "rag-006-ia-sistemas")
+        self.assertEqual(context["rag"], [])
         self.assertTrue(context["programas"] and context["areas"] and context["filtros"])
 
     async def test_off_topic_is_classified_only_after_catalog_and_rag(self):
@@ -228,7 +222,7 @@ class ClassificationFlowTests(unittest.IsolatedAsyncioTestCase):
         result = await self.runtime.run(QueryRequest(prompt="Quiero investigar sobre redes"))
         self.assertEqual(result["estado"], "informacion_insuficiente")
         self.assertIn("informáticas", result["mensaje"])
-        self.assertIsNone(result["busquedas"][0]["plataforma_id"])
+        self.assertEqual(result["busquedas"], [])
 
     async def test_bare_networks_is_not_rejected_as_off_topic(self):
         for topic in ["redes", "quiero investigar sobre redes"]:
@@ -268,6 +262,22 @@ class ClassificationFlowTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result['estado'], 'informacion_catalogo')
         self.assertIn('1 revista', result['mensaje'])
         self.assertEqual(result['busquedas'], [])
+
+    async def test_global_program_inventory_uses_backend_total_without_inference(self):
+        result = await self.runtime.run(QueryRequest(prompt='¿Cuántos programas académicos hay en el catálogo?'))
+        self.assertEqual(result['estado'], 'informacion_catalogo')
+        self.assertIn('2 programas académicos', result['mensaje'])
+        self.assertEqual(result['busquedas'], [])
+        self.runtime.classify.assert_not_awaited()
+        self.runtime.verify_relevance.assert_not_awaited()
+
+    async def test_program_inventory_never_silently_drops_scope_or_filters(self):
+        self.runtime.classify.return_value = Intent(tipo='consultar_catalogo', tema='programas', idioma='es')
+        for prompt in ('¿Cuántos programas académicos hay en el catálogo en español?',
+                       '¿Cuántos programas hay relacionados con medicina?'):
+            result = await self.runtime.run(QueryRequest(prompt=prompt))
+            self.assertEqual(result['estado'], 'informacion_insuficiente')
+        self.assertEqual(self.runtime.classify.await_count, 2)
 
     async def test_quantitative_catalog_question_overrides_wrong_model_label(self):
         self.runtime.classify.return_value.tipo = 'buscar_literatura'

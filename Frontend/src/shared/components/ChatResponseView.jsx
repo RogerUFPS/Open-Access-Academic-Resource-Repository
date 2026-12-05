@@ -1,8 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { AlertTriangle, Check, Copy, ExternalLink, Info, Search, XCircle } from "lucide-react";
+
+import { getById } from "@/shared/services/databaseService";
+import { getSafeUrl } from "@/shared/utils/getSafeUrl";
 
 const STATE_META = {
   ok: {
@@ -40,10 +43,10 @@ function labelForUnappliedFilter(item) {
   return String(item ?? "");
 }
 
-function SearchStrategyCard({ item, openPlatformInNewTab = false }) {
+function SearchStrategyCard({ item, platform, openPlatformInNewTab = false }) {
   const [copied, setCopied] = useState(false);
 
-  const platformName = item?.plataforma ? String(item.plataforma) : "Plataforma académica";
+  const platformName = item?.plataforma_id == null ? "Búsqueda general" : String(item.plataforma || "Plataforma académica");
   const platformId = item?.plataforma_id;
   const queryText = item?.cadena ? String(item.cadena) : "";
   const justification = item?.justificacion ? String(item.justificacion) : "";
@@ -60,23 +63,12 @@ function SearchStrategyCard({ item, openPlatformInNewTab = false }) {
   }
 
   return (
-    <article className="rounded-lg border border-[#e7dfd9] bg-[#fcfaf8] p-3.5 text-sm text-[#1f1a1a]">
+    <article className="rounded-xl border-2 border-[#c9a45c]/60 bg-[#fcfaf8] p-4 text-sm text-[#1f1a1a]">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
           <Search className="h-4 w-4 shrink-0 text-[#a3141c]" aria-hidden="true" />
-          <h4 className="font-semibold text-[#1f1a1a]">{platformName}</h4>
+          <h4 className="text-base font-bold text-[#7f1218]">{platformName}</h4>
         </div>
-        {platformId != null && String(platformId).trim() !== "" && (
-          <Link
-            href={`/bases-de-datos/${encodeURIComponent(String(platformId))}`}
-            target={openPlatformInNewTab ? "_blank" : undefined}
-            rel={openPlatformInNewTab ? "noopener noreferrer" : undefined}
-            className="inline-flex items-center gap-1 rounded-sm text-xs font-semibold text-[#a3141c] underline decoration-[#c9a45c] underline-offset-4 hover:text-[#8a1018] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#a3141c]"
-          >
-            Ver recurso
-            <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-          </Link>
-        )}
       </div>
 
       {queryText && (
@@ -103,17 +95,46 @@ function SearchStrategyCard({ item, openPlatformInNewTab = false }) {
               )}
             </button>
           </div>
-          <pre className="mt-1.5 overflow-x-auto whitespace-pre-wrap break-words rounded-md border border-[#e7dfd9] bg-white px-3 py-2 font-mono text-xs leading-5 text-[#1f1a1a]">
+          <pre className="mt-1.5 overflow-x-auto whitespace-pre-wrap break-words rounded-md border border-[#e7dfd9] bg-white px-3 py-2 font-mono text-sm font-semibold leading-6 text-[#1f1a1a]">
             {queryText}
           </pre>
         </div>
       )}
 
-      {justification && (
-        <div className="mt-2.5 rounded-md bg-white/80 px-3 py-2 text-xs leading-5 text-[#4a4343]">
-          <span className="font-semibold text-[#1f1a1a]">Justificación: </span>
-          <span className="whitespace-pre-wrap break-words">{justification}</span>
+      {platformId != null && (
+        <div className="mt-3 flex flex-wrap items-center gap-3">
+          {platform?.url ? (
+            <a
+              href={platform.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-2 rounded-lg bg-[#7f1218] px-4 py-2.5 text-sm font-bold text-white transition hover:bg-[#a3141c] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#a3141c]"
+            >
+              Ir a {platformName}
+              <ExternalLink className="h-4 w-4" aria-hidden="true" />
+              <span className="sr-only"> (abre en otra pestaña)</span>
+            </a>
+          ) : (
+            <span role="status" className="text-xs text-[#5c5252]">
+              {platform ? "Enlace directo no disponible." : "Consultando enlace de la plataforma…"}
+            </span>
+          )}
+          <Link
+            href={`/bases-de-datos/${encodeURIComponent(String(platformId))}`}
+            target={openPlatformInNewTab ? "_blank" : undefined}
+            rel={openPlatformInNewTab ? "noopener noreferrer" : undefined}
+            className="text-xs font-semibold text-[#7f1218] underline underline-offset-4"
+          >
+            Ver ficha del recurso
+          </Link>
         </div>
+      )}
+
+      {justification && (
+        <details className="mt-3 border-t border-[#e7dfd9] pt-2 text-xs leading-5 text-[#4a4343]">
+          <summary className="cursor-pointer font-semibold text-[#5c5252]">¿Por qué esta recomendación?</summary>
+          <p className="mt-2 whitespace-pre-wrap break-words">{justification}</p>
+        </details>
       )}
     </article>
   );
@@ -129,6 +150,26 @@ export default function ChatResponseView({
   openPlatformInNewTab = false,
   showStateBadge = false,
 }) {
+  const [platformLinks, setPlatformLinks] = useState({});
+
+  useEffect(() => {
+    let cancelled = false;
+    const searches = Array.isArray(response?.busquedas) ? response.busquedas : [];
+    const ids = [...new Set(searches.map((item) => item?.plataforma_id).filter((id) => id != null))];
+    // Consultar cada plataforma una vez por respuesta; nunca usar URLs del modelo.
+    Promise.all(ids.map(async (id) => {
+      try {
+        const platform = await getById(id);
+        return [id, { url: getSafeUrl(platform?.public_url) }];
+      } catch {
+        return [id, { url: null }];
+      }
+    })).then((links) => {
+      if (!cancelled) setPlatformLinks(Object.fromEntries(links));
+    });
+    return () => { cancelled = true; };
+  }, [response]);
+
   if (!response || typeof response !== "object") {
     if (turnStatus === "failed") {
       return (
@@ -212,6 +253,25 @@ export default function ChatResponseView({
         </div>
       )}
 
+      {busquedas.length > 0 && (
+        <div className="space-y-2.5">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-[#5c5252]">
+            Estrategias de búsqueda recomendadas ({busquedas.length})
+          </p>
+          <div className="space-y-2.5">
+            {busquedas.map((item, idx) => (
+              <SearchStrategyCard
+                key={`${item?.plataforma_id ?? item?.plataforma ?? "search"}-${idx}`}
+                item={item}
+                platform={platformLinks[item?.plataforma_id]}
+                openPlatformInNewTab={openPlatformInNewTab}
+              />
+            ))}
+          </div>
+        </div>
+      )}
+
+
       {/* En estado ok, mensaje=null es normal y no representa un error. */}
       {estado !== "error_sistema" && estado !== "informacion_insuficiente" && estado !== "fuera_de_tema" && mensaje && (
         <p className="whitespace-pre-wrap break-words text-sm leading-6 text-[#1f1a1a]">{mensaje}</p>
@@ -235,22 +295,6 @@ export default function ChatResponseView({
         </div>
       )}
 
-      {busquedas.length > 0 && (
-        <div className="space-y-2.5">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-[#5c5252]">
-            Estrategias de búsqueda recomendadas ({busquedas.length})
-          </p>
-          <div className="space-y-2.5">
-            {busquedas.map((item, idx) => (
-              <SearchStrategyCard
-                key={`${item?.plataforma_id ?? item?.plataforma ?? "search"}-${idx}`}
-                item={item}
-                openPlatformInNewTab={openPlatformInNewTab}
-              />
-            ))}
-          </div>
-        </div>
-      )}
 
       {estado === "ok" && !mensaje && busquedas.length === 0 && programas.length === 0 && (
         <p className="text-sm text-[#5c5252]">

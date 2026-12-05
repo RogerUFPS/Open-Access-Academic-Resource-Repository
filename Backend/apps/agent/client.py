@@ -72,7 +72,10 @@ class AgentClient:
 
     def query(self, prompt, snapshot, etag, previous_prompt="", previous_topic="", previous_state=None):
         digest = self.sync_catalog(snapshot, etag)
+        from .rag_retrieval import retrieve_examples
+        examples = retrieve_examples(prompt, stage="clarification")
         return self.call("POST", "/v1/query", json={"prompt": prompt, "model_name": self.name,
+            "rag_examples": examples,
             "catalog_digest": digest, "previous_prompt": previous_prompt,
             "previous_topic": previous_topic, "return_analysis": True,
             **({'previous_state': previous_state} if previous_state else {})})

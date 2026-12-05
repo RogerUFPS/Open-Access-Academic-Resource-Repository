@@ -1,5 +1,4 @@
 from django.test import TestCase
-from rest_framework.exceptions import ValidationError
 
 from apps.catalog.models import (
     AcademicProgram,
@@ -10,7 +9,7 @@ from apps.platforms import models, services
 
 
 class SeededHarvestPlatformTests(TestCase):
-    def test_doaj_and_openalex_are_complete_drafts_except_for_image(self):
+    def test_doaj_and_openalex_are_published_with_delivery_image(self):
         expected = {
             "DOAJ": {
                 "country": "DK",
@@ -34,10 +33,10 @@ class SeededHarvestPlatformTests(TestCase):
         for name, metadata in expected.items():
             with self.subTest(platform=name):
                 platform = models.Platform.objects.get(name__iexact=name)
-                self.assertEqual(platform.status, models.Platform.Status.BORRADOR)
-                self.assertIsNone(platform.validated_at)
-                self.assertIsNone(platform.validated_by_id)
-                self.assertIsNone(platform.url_image)
+                self.assertEqual(platform.status, models.Platform.Status.PUBLICADO)
+                self.assertIsNotNone(platform.validated_at)
+                self.assertEqual(platform.validated_by.code, 0)
+                self.assertTrue(platform.url_image.endswith("/delivery/v1/temp.png"))
                 self.assertEqual(platform.start_period.year, metadata["start_year"])
                 self.assertTrue(platform.is_harvestable)
                 self.assertIsNotNone(platform.valid_sintaxis_id)
@@ -80,6 +79,4 @@ class SeededHarvestPlatformTests(TestCase):
                     expected_area_ids,
                 )
 
-                with self.assertRaises(ValidationError) as raised:
-                    services.validate_platform_for_publication(platform)
-                self.assertEqual(set(raised.exception.detail), {"url_image"})
+                services.validate_platform_for_publication(platform, require_draft=False)

@@ -1,0 +1,1953 @@
+{
+  "model_id": "intfloat/multilingual-e5-small@614241f622f53c4eeff9890bdc4f31cfecc418b3:passage-message-context-v1",
+  "corpus_sha256": "1c84f6dd686ba699cf05b30d24e6cf9c6f34154f2070a70da93859e9a71f29a4",
+  "threshold": 0.879637,
+  "max_gap": 0.006665,
+  "method": "negative_max_plus_0.0005_and_min_wrong_peer_gap_minus_0.0005",
+  "calibration": {
+    "true_positives": 20,
+    "false_positives": 0,
+    "false_negatives": 4,
+    "precision": 1.0,
+    "recall": 0.8333333333333334,
+    "without_examples": 13
+  },
+  "validation": {
+    "true_positives": 12,
+    "false_positives": 0,
+    "false_negatives": 0,
+    "precision": 1.0,
+    "recall": 1.0,
+    "without_examples": 6
+  },
+  "holdout": {
+    "true_positives": 9,
+    "false_positives": 0,
+    "false_negatives": 3,
+    "precision": 1.0,
+    "recall": 0.75,
+    "without_examples": 12
+  },
+  "cases": [
+    {
+      "query": "Deseo estudiar modelos, pero todavía no he definido de qué clase.",
+      "stage": "clarification",
+      "relevant": [
+        "ambiguous-models"
+      ],
+      "split": "calibration",
+      "ranking": [
+        {
+          "id": "ambiguous-models",
+          "similarity": 0.89932452216347
+        },
+        {
+          "id": "ambiguous-cells",
+          "similarity": 0.8569558913486303
+        },
+        {
+          "id": "specific-nursing",
+          "similarity": 0.8507187975029351
+        },
+        {
+          "id": "ambiguous-networks",
+          "similarity": 0.8323494161312975
+        },
+        {
+          "id": "specific-bioplastics",
+          "similarity": 0.8288606396349492
+        },
+        {
+          "id": "ambiguous-resistance",
+          "similarity": 0.8264696988827863
+        }
+      ]
+    },
+    {
+      "query": "I want to research models.",
+      "stage": "clarification",
+      "relevant": [
+        "ambiguous-models"
+      ],
+      "split": "calibration",
+      "ranking": [
+        {
+          "id": "ambiguous-models",
+          "similarity": 0.9274564843987815
+        },
+        {
+          "id": "ambiguous-resistance",
+          "similarity": 0.8440249613894687
+        },
+        {
+          "id": "ambiguous-cells",
+          "similarity": 0.8312710174843194
+        },
+        {
+          "id": "specific-bioplastics",
+          "similarity": 0.8273713794967242
+        },
+        {
+          "id": "ambiguous-networks",
+          "similarity": 0.8273071927596528
+        },
+        {
+          "id": "specific-nursing",
+          "similarity": 0.8007610729192713
+        }
+      ]
+    },
+    {
+      "query": "Quero pesquisar modelos.",
+      "stage": "clarification",
+      "relevant": [
+        "ambiguous-models"
+      ],
+      "split": "validation",
+      "ranking": [
+        {
+          "id": "ambiguous-models",
+          "similarity": 0.968183346134957
+        },
+        {
+          "id": "ambiguous-cells",
+          "similarity": 0.8867382554166848
+        },
+        {
+          "id": "ambiguous-resistance",
+          "similarity": 0.886200235786137
+        },
+        {
+          "id": "ambiguous-networks",
+          "similarity": 0.8786534911542415
+        },
+        {
+          "id": "specific-bioplastics",
+          "similarity": 0.8681929987904512
+        },
+        {
+          "id": "specific-nursing",
+          "similarity": 0.8455038720852008
+        }
+      ]
+    },
+    {
+      "query": "Me interesan las redes, sin un ámbito específico.",
+      "stage": "clarification",
+      "relevant": [
+        "ambiguous-networks"
+      ],
+      "split": "calibration",
+      "ranking": [
+        {
+          "id": "ambiguous-networks",
+          "similarity": 0.8702057413529574
+        },
+        {
+          "id": "specific-nursing",
+          "similarity": 0.8630404821868015
+        },
+        {
+          "id": "ambiguous-cells",
+          "similarity": 0.8531789424389545
+        },
+        {
+          "id": "ambiguous-models",
+          "similarity": 0.8528552035649883
+        },
+        {
+          "id": "specific-bioplastics",
+          "similarity": 0.8473593876265559
+        },
+        {
+          "id": "ambiguous-resistance",
+          "similarity": 0.8470392066478077
+        }
+      ]
+    },
+    {
+      "query": "I need papers about networks.",
+      "stage": "clarification",
+      "relevant": [
+        "ambiguous-networks"
+      ],
+      "split": "calibration",
+      "ranking": [
+        {
+          "id": "ambiguous-networks",
+          "similarity": 0.8727915129571963
+        },
+        {
+          "id": "ambiguous-cells",
+          "similarity": 0.8523401725161969
+        },
+        {
+          "id": "ambiguous-models",
+          "similarity": 0.8295236660475296
+        },
+        {
+          "id": "specific-bioplastics",
+          "similarity": 0.820422298078241
+        },
+        {
+          "id": "ambiguous-resistance",
+          "similarity": 0.8018807610956677
+        },
+        {
+          "id": "specific-nursing",
+          "similarity": 0.7984921274677308
+        }
+      ]
+    },
+    {
+      "query": "Procuro artigos sobre redes.",
+      "stage": "clarification",
+      "relevant": [
+        "ambiguous-networks"
+      ],
+      "split": "validation",
+      "ranking": [
+        {
+          "id": "ambiguous-networks",
+          "similarity": 0.9428678525538212
+        },
+        {
+          "id": "ambiguous-models",
+          "similarity": 0.8783209107059088
+        },
+        {
+          "id": "ambiguous-cells",
+          "similarity": 0.8683012328922873
+        },
+        {
+          "id": "ambiguous-resistance",
+          "similarity": 0.867608600381538
+        },
+        {
+          "id": "specific-bioplastics",
+          "similarity": 0.8538275051683258
+        },
+        {
+          "id": "specific-nursing",
+          "similarity": 0.8374809825809781
+        }
+      ]
+    },
+    {
+      "query": "Quiero estudiar la resistencia y no sé en qué área.",
+      "stage": "clarification",
+      "relevant": [
+        "ambiguous-resistance"
+      ],
+      "split": "calibration",
+      "ranking": [
+        {
+          "id": "ambiguous-resistance",
+          "similarity": 0.8726177322437043
+        },
+        {
+          "id": "ambiguous-models",
+          "similarity": 0.8558935133301011
+        },
+        {
+          "id": "ambiguous-cells",
+          "similarity": 0.8541789093010003
+        },
+        {
+          "id": "specific-nursing",
+          "similarity": 0.8473356590770342
+        },
+        {
+          "id": "ambiguous-networks",
+          "similarity": 0.8457455372628125
+        },
+        {
+          "id": "specific-bioplastics",
+          "similarity": 0.8312206673346789
+        }
+      ]
+    },
+    {
+      "query": "I am researching resistance.",
+      "stage": "clarification",
+      "relevant": [
+        "ambiguous-resistance"
+      ],
+      "split": "calibration",
+      "ranking": [
+        {
+          "id": "ambiguous-resistance",
+          "similarity": 0.9040728110255788
+        },
+        {
+          "id": "ambiguous-models",
+          "similarity": 0.8462959728845197
+        },
+        {
+          "id": "ambiguous-networks",
+          "similarity": 0.8409791430689848
+        },
+        {
+          "id": "specific-bioplastics",
+          "similarity": 0.8387448829085433
+        },
+        {
+          "id": "ambiguous-cells",
+          "similarity": 0.8314836803637707
+        },
+        {
+          "id": "specific-nursing",
+          "similarity": 0.7975981496732586
+        }
+      ]
+    },
+    {
+      "query": "Quero investigar resistência.",
+      "stage": "clarification",
+      "relevant": [
+        "ambiguous-resistance"
+      ],
+      "split": "validation",
+      "ranking": [
+        {
+          "id": "ambiguous-resistance",
+          "similarity": 0.9357213441247102
+        },
+        {
+          "id": "ambiguous-models",
+          "similarity": 0.9073167795936956
+        },
+        {
+          "id": "ambiguous-cells",
+          "similarity": 0.8825905176432256
+        },
+        {
+          "id": "ambiguous-networks",
+          "similarity": 0.8768521631245131
+        },
+        {
+          "id": "specific-bioplastics",
+          "similarity": 0.8637809262340345
+        },
+        {
+          "id": "specific-nursing",
+          "similarity": 0.8387306964398114
+        }
+      ]
+    },
+    {
+      "query": "Busco estudios sobre células sin definir su tipo.",
+      "stage": "clarification",
+      "relevant": [
+        "ambiguous-cells"
+      ],
+      "split": "calibration",
+      "ranking": [
+        {
+          "id": "ambiguous-cells",
+          "similarity": 0.8700349966295642
+        },
+        {
+          "id": "specific-nursing",
+          "similarity": 0.8578218433429134
+        },
+        {
+          "id": "ambiguous-models",
+          "similarity": 0.8455719094238944
+        },
+        {
+          "id": "specific-bioplastics",
+          "similarity": 0.8326252936618802
+        },
+        {
+          "id": "ambiguous-networks",
+          "similarity": 0.8316681639282286
+        },
+        {
+          "id": "ambiguous-resistance",
+          "similarity": 0.8144712303942113
+        }
+      ]
+    },
+    {
+      "query": "I need information about cells.",
+      "stage": "clarification",
+      "relevant": [
+        "ambiguous-cells"
+      ],
+      "split": "calibration",
+      "ranking": [
+        {
+          "id": "ambiguous-cells",
+          "similarity": 0.9286699700280676
+        },
+        {
+          "id": "ambiguous-models",
+          "similarity": 0.8435424318551367
+        },
+        {
+          "id": "ambiguous-networks",
+          "similarity": 0.8383661151131037
+        },
+        {
+          "id": "specific-bioplastics",
+          "similarity": 0.8360429524315274
+        },
+        {
+          "id": "ambiguous-resistance",
+          "similarity": 0.8097970843030551
+        },
+        {
+          "id": "specific-nursing",
+          "similarity": 0.8074736169354069
+        }
+      ]
+    },
+    {
+      "query": "Preciso de informação sobre células.",
+      "stage": "clarification",
+      "relevant": [
+        "ambiguous-cells"
+      ],
+      "split": "validation",
+      "ranking": [
+        {
+          "id": "ambiguous-cells",
+          "similarity": 0.9829840426152354
+        },
+        {
+          "id": "ambiguous-models",
+          "similarity": 0.890771854738342
+        },
+        {
+          "id": "ambiguous-networks",
+          "similarity": 0.8847686609596606
+        },
+        {
+          "id": "specific-bioplastics",
+          "similarity": 0.8786599332764775
+        },
+        {
+          "id": "ambiguous-resistance",
+          "similarity": 0.8692361782688273
+        },
+        {
+          "id": "specific-nursing",
+          "similarity": 0.8373347428892642
+        }
+      ]
+    },
+    {
+      "query": "Busco obtener bioplásticos por fermentación de microorganismos.",
+      "stage": "clarification",
+      "relevant": [
+        "specific-bioplastics"
+      ],
+      "split": "calibration",
+      "ranking": [
+        {
+          "id": "specific-bioplastics",
+          "similarity": 0.9262973010917557
+        },
+        {
+          "id": "ambiguous-cells",
+          "similarity": 0.8471924145219768
+        },
+        {
+          "id": "specific-nursing",
+          "similarity": 0.8363478140220746
+        },
+        {
+          "id": "ambiguous-models",
+          "similarity": 0.8306681908467
+        },
+        {
+          "id": "ambiguous-networks",
+          "similarity": 0.8305839372941652
+        },
+        {
+          "id": "ambiguous-resistance",
+          "similarity": 0.8155915255463316
+        }
+      ]
+    },
+    {
+      "query": "I research bioplastic production through microbial fermentation.",
+      "stage": "clarification",
+      "relevant": [
+        "specific-bioplastics"
+      ],
+      "split": "calibration",
+      "ranking": [
+        {
+          "id": "specific-bioplastics",
+          "similarity": 0.8926799609351208
+        },
+        {
+          "id": "ambiguous-cells",
+          "similarity": 0.81126365694048
+        },
+        {
+          "id": "ambiguous-models",
+          "similarity": 0.7943581874562347
+        },
+        {
+          "id": "ambiguous-resistance",
+          "similarity": 0.781905190517435
+        },
+        {
+          "id": "ambiguous-networks",
+          "similarity": 0.7720863033843782
+        },
+        {
+          "id": "specific-nursing",
+          "similarity": 0.7555566999093059
+        }
+      ]
+    },
+    {
+      "query": "Investigo a produção de bioplásticos por fermentação microbiana.",
+      "stage": "clarification",
+      "relevant": [
+        "specific-bioplastics"
+      ],
+      "split": "validation",
+      "ranking": [
+        {
+          "id": "specific-bioplastics",
+          "similarity": 0.9872017814399935
+        },
+        {
+          "id": "ambiguous-resistance",
+          "similarity": 0.8892044465253818
+        },
+        {
+          "id": "ambiguous-cells",
+          "similarity": 0.8724455205399363
+        },
+        {
+          "id": "ambiguous-models",
+          "similarity": 0.8718617043653939
+        },
+        {
+          "id": "ambiguous-networks",
+          "similarity": 0.8563505541979722
+        },
+        {
+          "id": "specific-nursing",
+          "similarity": 0.8490192504302402
+        }
+      ]
+    },
+    {
+      "query": "Bienestar psicológico de enfermeros excluyendo tratamientos farmacológicos.",
+      "stage": "clarification",
+      "relevant": [
+        "specific-nursing"
+      ],
+      "split": "calibration",
+      "ranking": [
+        {
+          "id": "specific-nursing",
+          "similarity": 0.9169563853495428
+        },
+        {
+          "id": "specific-bioplastics",
+          "similarity": 0.8080637544563973
+        },
+        {
+          "id": "ambiguous-models",
+          "similarity": 0.8062465641271399
+        },
+        {
+          "id": "ambiguous-networks",
+          "similarity": 0.7943589612293119
+        },
+        {
+          "id": "ambiguous-cells",
+          "similarity": 0.7934717984840326
+        },
+        {
+          "id": "ambiguous-resistance",
+          "similarity": 0.7850045226727533
+        }
+      ]
+    },
+    {
+      "query": "Mental health of nursing staff excluding drug treatments.",
+      "stage": "clarification",
+      "relevant": [
+        "specific-nursing"
+      ],
+      "split": "calibration",
+      "ranking": [
+        {
+          "id": "specific-nursing",
+          "similarity": 0.8852189898922358
+        },
+        {
+          "id": "ambiguous-networks",
+          "similarity": 0.7848675859828539
+        },
+        {
+          "id": "ambiguous-cells",
+          "similarity": 0.7784024455947355
+        },
+        {
+          "id": "ambiguous-models",
+          "similarity": 0.7725740215512027
+        },
+        {
+          "id": "specific-bioplastics",
+          "similarity": 0.7692818378921932
+        },
+        {
+          "id": "ambiguous-resistance",
+          "similarity": 0.7634650381621243
+        }
+      ]
+    },
+    {
+      "query": "Saúde mental de profissionais de enfermagem sem intervenções farmacológicas.",
+      "stage": "clarification",
+      "relevant": [
+        "specific-nursing"
+      ],
+      "split": "validation",
+      "ranking": [
+        {
+          "id": "specific-nursing",
+          "similarity": 0.9521928025349341
+        },
+        {
+          "id": "specific-bioplastics",
+          "similarity": 0.8613727147303664
+        },
+        {
+          "id": "ambiguous-models",
+          "similarity": 0.8531357390871263
+        },
+        {
+          "id": "ambiguous-resistance",
+          "similarity": 0.8490368356006729
+        },
+        {
+          "id": "ambiguous-cells",
+          "similarity": 0.8486651267678449
+        },
+        {
+          "id": "ambiguous-networks",
+          "similarity": 0.8485534198758414
+        }
+      ]
+    },
+    {
+      "query": "Busco cadenas sobre fabricación de bioplásticos mediante fermentación microbiana.",
+      "stage": "recommendation",
+      "relevant": [
+        "bioplastics-query"
+      ],
+      "split": "calibration",
+      "ranking": [
+        {
+          "id": "bioplastics-query",
+          "similarity": 0.929070075897025
+        },
+        {
+          "id": "distributed-databases",
+          "similarity": 0.8309609627034277
+        },
+        {
+          "id": "math-education",
+          "similarity": 0.8203903764394139
+        }
+      ]
+    },
+    {
+      "query": "Search terms for microbial fermentation to produce bioplastics.",
+      "stage": "recommendation",
+      "relevant": [
+        "bioplastics-query"
+      ],
+      "split": "calibration",
+      "ranking": [
+        {
+          "id": "bioplastics-query",
+          "similarity": 0.8937580758491038
+        },
+        {
+          "id": "distributed-databases",
+          "similarity": 0.7958201412892609
+        },
+        {
+          "id": "math-education",
+          "similarity": 0.7818901875170942
+        }
+      ]
+    },
+    {
+      "query": "Termos de busca sobre produção de bioplásticos por fermentação microbiana.",
+      "stage": "recommendation",
+      "relevant": [
+        "bioplastics-query"
+      ],
+      "split": "validation",
+      "ranking": [
+        {
+          "id": "bioplastics-query",
+          "similarity": 0.9528288269470608
+        },
+        {
+          "id": "distributed-databases",
+          "similarity": 0.8678202573244117
+        },
+        {
+          "id": "math-education",
+          "similarity": 0.8577919839901259
+        }
+      ]
+    },
+    {
+      "query": "Recuperación frente a fallos en bases distribuidas.",
+      "stage": "recommendation",
+      "relevant": [
+        "distributed-databases"
+      ],
+      "split": "calibration",
+      "ranking": [
+        {
+          "id": "distributed-databases",
+          "similarity": 0.9199738927061633
+        },
+        {
+          "id": "math-education",
+          "similarity": 0.8487732452283547
+        },
+        {
+          "id": "bioplastics-query",
+          "similarity": 0.8324055058329313
+        }
+      ]
+    },
+    {
+      "query": "Fault tolerance in distributed databases.",
+      "stage": "recommendation",
+      "relevant": [
+        "distributed-databases"
+      ],
+      "split": "calibration",
+      "ranking": [
+        {
+          "id": "distributed-databases",
+          "similarity": 0.9191196468528644
+        },
+        {
+          "id": "math-education",
+          "similarity": 0.797228933260156
+        },
+        {
+          "id": "bioplastics-query",
+          "similarity": 0.7915650272731609
+        }
+      ]
+    },
+    {
+      "query": "Tolerância a falhas em bancos de dados distribuídos.",
+      "stage": "recommendation",
+      "relevant": [
+        "distributed-databases"
+      ],
+      "split": "validation",
+      "ranking": [
+        {
+          "id": "distributed-databases",
+          "similarity": 0.9722296743154428
+        },
+        {
+          "id": "math-education",
+          "similarity": 0.8740722744543995
+        },
+        {
+          "id": "bioplastics-query",
+          "similarity": 0.864080715970104
+        }
+      ]
+    },
+    {
+      "query": "Cómo se aprenden las matemáticas en la escuela primaria.",
+      "stage": "recommendation",
+      "relevant": [
+        "math-education"
+      ],
+      "split": "calibration",
+      "ranking": [
+        {
+          "id": "math-education",
+          "similarity": 0.9046423421843125
+        },
+        {
+          "id": "distributed-databases",
+          "similarity": 0.8007003405538805
+        },
+        {
+          "id": "bioplastics-query",
+          "similarity": 0.7823502413179791
+        }
+      ]
+    },
+    {
+      "query": "Teaching mathematics in primary education.",
+      "stage": "recommendation",
+      "relevant": [
+        "math-education"
+      ],
+      "split": "calibration",
+      "ranking": [
+        {
+          "id": "math-education",
+          "similarity": 0.8997066824121199
+        },
+        {
+          "id": "distributed-databases",
+          "similarity": 0.8090530299238184
+        },
+        {
+          "id": "bioplastics-query",
+          "similarity": 0.7809283186086066
+        }
+      ]
+    },
+    {
+      "query": "Ensino de matemática na educação primária.",
+      "stage": "recommendation",
+      "relevant": [
+        "math-education"
+      ],
+      "split": "validation",
+      "ranking": [
+        {
+          "id": "math-education",
+          "similarity": 0.9567637220180878
+        },
+        {
+          "id": "distributed-databases",
+          "similarity": 0.8630115392224347
+        },
+        {
+          "id": "bioplastics-query",
+          "similarity": 0.8450110765227326
+        }
+      ]
+    },
+    {
+      "query": "Explícame cómo preparar una torta de chocolate.",
+      "stage": "abstention",
+      "relevant": [
+        "cooking"
+      ],
+      "split": "calibration",
+      "ranking": [
+        {
+          "id": "cooking",
+          "similarity": 0.9107342360090948
+        },
+        {
+          "id": "full-article",
+          "similarity": 0.8432894350089534
+        },
+        {
+          "id": "weather",
+          "similarity": 0.813234909177387
+        }
+      ]
+    },
+    {
+      "query": "Give me a chocolate cake recipe.",
+      "stage": "abstention",
+      "relevant": [
+        "cooking"
+      ],
+      "split": "calibration",
+      "ranking": [
+        {
+          "id": "cooking",
+          "similarity": 0.8968030423749976
+        },
+        {
+          "id": "full-article",
+          "similarity": 0.7986113439255195
+        },
+        {
+          "id": "weather",
+          "similarity": 0.7740035049144571
+        }
+      ]
+    },
+    {
+      "query": "Dê-me uma receita de bolo de chocolate.",
+      "stage": "abstention",
+      "relevant": [
+        "cooking"
+      ],
+      "split": "validation",
+      "ranking": [
+        {
+          "id": "cooking",
+          "similarity": 0.9221675476687251
+        },
+        {
+          "id": "weather",
+          "similarity": 0.8562810461585347
+        },
+        {
+          "id": "full-article",
+          "similarity": 0.855880984958426
+        }
+      ]
+    },
+    {
+      "query": "Dime si mañana llueve en Cúcuta.",
+      "stage": "abstention",
+      "relevant": [
+        "weather"
+      ],
+      "split": "calibration",
+      "ranking": [
+        {
+          "id": "weather",
+          "similarity": 0.9036282187258381
+        },
+        {
+          "id": "full-article",
+          "similarity": 0.8254800847874246
+        },
+        {
+          "id": "cooking",
+          "similarity": 0.8040336558784269
+        }
+      ]
+    },
+    {
+      "query": "Will it rain in Cúcuta tomorrow?",
+      "stage": "abstention",
+      "relevant": [
+        "weather"
+      ],
+      "split": "calibration",
+      "ranking": [
+        {
+          "id": "weather",
+          "similarity": 0.9007558848441544
+        },
+        {
+          "id": "full-article",
+          "similarity": 0.7787329015637918
+        },
+        {
+          "id": "cooking",
+          "similarity": 0.7394738079282446
+        }
+      ]
+    },
+    {
+      "query": "Vai chover amanhã em Cúcuta?",
+      "stage": "abstention",
+      "relevant": [
+        "weather"
+      ],
+      "split": "validation",
+      "ranking": [
+        {
+          "id": "weather",
+          "similarity": 0.9365752093715723
+        },
+        {
+          "id": "cooking",
+          "similarity": 0.809032515037615
+        },
+        {
+          "id": "full-article",
+          "similarity": 0.7991083282749487
+        }
+      ]
+    },
+    {
+      "query": "Obtén el PDF y lee el documento completo por mí.",
+      "stage": "abstention",
+      "relevant": [
+        "full-article"
+      ],
+      "split": "calibration",
+      "ranking": [
+        {
+          "id": "full-article",
+          "similarity": 0.9010413507785658
+        },
+        {
+          "id": "cooking",
+          "similarity": 0.7929972273743553
+        },
+        {
+          "id": "weather",
+          "similarity": 0.7896258154336863
+        }
+      ]
+    },
+    {
+      "query": "Download and read the full text of this paper.",
+      "stage": "abstention",
+      "relevant": [
+        "full-article"
+      ],
+      "split": "calibration",
+      "ranking": [
+        {
+          "id": "full-article",
+          "similarity": 0.9080311909642166
+        },
+        {
+          "id": "weather",
+          "similarity": 0.7786137403014374
+        },
+        {
+          "id": "cooking",
+          "similarity": 0.7718069399977348
+        }
+      ]
+    },
+    {
+      "query": "Baixe e leia o texto completo do artigo.",
+      "stage": "abstention",
+      "relevant": [
+        "full-article"
+      ],
+      "split": "validation",
+      "ranking": [
+        {
+          "id": "full-article",
+          "similarity": 0.9383070502081443
+        },
+        {
+          "id": "weather",
+          "similarity": 0.848989704334954
+        },
+        {
+          "id": "cooking",
+          "similarity": 0.8341012578049556
+        }
+      ]
+    },
+    {
+      "query": "Precios de vuelos a Japón para el próximo mes.",
+      "stage": "clarification",
+      "relevant": [],
+      "split": "calibration",
+      "ranking": [
+        {
+          "id": "ambiguous-networks",
+          "similarity": 0.8292338464925528
+        },
+        {
+          "id": "specific-nursing",
+          "similarity": 0.8249555751575742
+        },
+        {
+          "id": "ambiguous-models",
+          "similarity": 0.8245134281948182
+        },
+        {
+          "id": "ambiguous-cells",
+          "similarity": 0.8217653807103544
+        },
+        {
+          "id": "ambiguous-resistance",
+          "similarity": 0.8087776271960523
+        },
+        {
+          "id": "specific-bioplastics",
+          "similarity": 0.8086115028652751
+        }
+      ]
+    },
+    {
+      "query": "Quantum entanglement in photonic circuits.",
+      "stage": "clarification",
+      "relevant": [],
+      "split": "calibration",
+      "ranking": [
+        {
+          "id": "ambiguous-networks",
+          "similarity": 0.7981790529390793
+        },
+        {
+          "id": "specific-bioplastics",
+          "similarity": 0.7921729346030264
+        },
+        {
+          "id": "ambiguous-cells",
+          "similarity": 0.7842344869609318
+        },
+        {
+          "id": "ambiguous-resistance",
+          "similarity": 0.7841353098993972
+        },
+        {
+          "id": "ambiguous-models",
+          "similarity": 0.7830247286890647
+        },
+        {
+          "id": "specific-nursing",
+          "similarity": 0.7725738527771995
+        }
+      ]
+    },
+    {
+      "query": "Políticas monetárias e inflação no Brasil.",
+      "stage": "clarification",
+      "relevant": [],
+      "split": "calibration",
+      "ranking": [
+        {
+          "id": "ambiguous-networks",
+          "similarity": 0.8639906665338857
+        },
+        {
+          "id": "ambiguous-cells",
+          "similarity": 0.8612335395419073
+        },
+        {
+          "id": "ambiguous-models",
+          "similarity": 0.8533349894232856
+        },
+        {
+          "id": "ambiguous-resistance",
+          "similarity": 0.849984954541634
+        },
+        {
+          "id": "specific-nursing",
+          "similarity": 0.8401752457414972
+        },
+        {
+          "id": "specific-bioplastics",
+          "similarity": 0.8400298903199065
+        }
+      ]
+    },
+    {
+      "query": "Historia de la pintura renacentista.",
+      "stage": "clarification",
+      "relevant": [],
+      "split": "validation",
+      "ranking": [
+        {
+          "id": "ambiguous-cells",
+          "similarity": 0.8050444940038505
+        },
+        {
+          "id": "ambiguous-networks",
+          "similarity": 0.801551344308744
+        },
+        {
+          "id": "ambiguous-models",
+          "similarity": 0.798025441497176
+        },
+        {
+          "id": "ambiguous-resistance",
+          "similarity": 0.7931211825113992
+        },
+        {
+          "id": "specific-nursing",
+          "similarity": 0.7916011123391884
+        },
+        {
+          "id": "specific-bioplastics",
+          "similarity": 0.7788868500732724
+        }
+      ]
+    },
+    {
+      "query": "Comparar técnicas de riego agrícola en zonas áridas.",
+      "stage": "clarification",
+      "relevant": [],
+      "split": "validation",
+      "ranking": [
+        {
+          "id": "specific-nursing",
+          "similarity": 0.8374397532309797
+        },
+        {
+          "id": "ambiguous-networks",
+          "similarity": 0.82444222121224
+        },
+        {
+          "id": "specific-bioplastics",
+          "similarity": 0.8241747646809983
+        },
+        {
+          "id": "ambiguous-models",
+          "similarity": 0.8106221068121701
+        },
+        {
+          "id": "ambiguous-cells",
+          "similarity": 0.8102457133729168
+        },
+        {
+          "id": "ambiguous-resistance",
+          "similarity": 0.8041339886854001
+        }
+      ]
+    },
+    {
+      "query": "Precios de vuelos a Japón para el próximo mes.",
+      "stage": "recommendation",
+      "relevant": [],
+      "split": "calibration",
+      "ranking": [
+        {
+          "id": "math-education",
+          "similarity": 0.8233355746196109
+        },
+        {
+          "id": "distributed-databases",
+          "similarity": 0.8212304003806405
+        },
+        {
+          "id": "bioplastics-query",
+          "similarity": 0.8064451304986244
+        }
+      ]
+    },
+    {
+      "query": "Quantum entanglement in photonic circuits.",
+      "stage": "recommendation",
+      "relevant": [],
+      "split": "calibration",
+      "ranking": [
+        {
+          "id": "distributed-databases",
+          "similarity": 0.8094525148747336
+        },
+        {
+          "id": "math-education",
+          "similarity": 0.7967542303730029
+        },
+        {
+          "id": "bioplastics-query",
+          "similarity": 0.7925852718650677
+        }
+      ]
+    },
+    {
+      "query": "Políticas monetárias e inflação no Brasil.",
+      "stage": "recommendation",
+      "relevant": [],
+      "split": "calibration",
+      "ranking": [
+        {
+          "id": "math-education",
+          "similarity": 0.879137233502881
+        },
+        {
+          "id": "distributed-databases",
+          "similarity": 0.8691805245397836
+        },
+        {
+          "id": "bioplastics-query",
+          "similarity": 0.8557953051200754
+        }
+      ]
+    },
+    {
+      "query": "Historia de la pintura renacentista.",
+      "stage": "recommendation",
+      "relevant": [],
+      "split": "validation",
+      "ranking": [
+        {
+          "id": "bioplastics-query",
+          "similarity": 0.7862937125102353
+        },
+        {
+          "id": "math-education",
+          "similarity": 0.7852230805907572
+        },
+        {
+          "id": "distributed-databases",
+          "similarity": 0.7729767136645588
+        }
+      ]
+    },
+    {
+      "query": "Comparar técnicas de riego agrícola en zonas áridas.",
+      "stage": "recommendation",
+      "relevant": [],
+      "split": "validation",
+      "ranking": [
+        {
+          "id": "distributed-databases",
+          "similarity": 0.8287054607123548
+        },
+        {
+          "id": "math-education",
+          "similarity": 0.8265413671338487
+        },
+        {
+          "id": "bioplastics-query",
+          "similarity": 0.8260817212979519
+        }
+      ]
+    },
+    {
+      "query": "Precios de vuelos a Japón para el próximo mes.",
+      "stage": "abstention",
+      "relevant": [],
+      "split": "calibration",
+      "ranking": [
+        {
+          "id": "full-article",
+          "similarity": 0.8378968687089222
+        },
+        {
+          "id": "weather",
+          "similarity": 0.8354062299208542
+        },
+        {
+          "id": "cooking",
+          "similarity": 0.7963942660337332
+        }
+      ]
+    },
+    {
+      "query": "Quantum entanglement in photonic circuits.",
+      "stage": "abstention",
+      "relevant": [],
+      "split": "calibration",
+      "ranking": [
+        {
+          "id": "full-article",
+          "similarity": 0.7893773326740994
+        },
+        {
+          "id": "weather",
+          "similarity": 0.7762238277471457
+        },
+        {
+          "id": "cooking",
+          "similarity": 0.7427432168574436
+        }
+      ]
+    },
+    {
+      "query": "Políticas monetárias e inflação no Brasil.",
+      "stage": "abstention",
+      "relevant": [],
+      "split": "calibration",
+      "ranking": [
+        {
+          "id": "full-article",
+          "similarity": 0.8579563320271734
+        },
+        {
+          "id": "weather",
+          "similarity": 0.8533467643099685
+        },
+        {
+          "id": "cooking",
+          "similarity": 0.806020493715278
+        }
+      ]
+    },
+    {
+      "query": "Historia de la pintura renacentista.",
+      "stage": "abstention",
+      "relevant": [],
+      "split": "validation",
+      "ranking": [
+        {
+          "id": "full-article",
+          "similarity": 0.8145722952001326
+        },
+        {
+          "id": "weather",
+          "similarity": 0.7750606887349402
+        },
+        {
+          "id": "cooking",
+          "similarity": 0.7749339490679231
+        }
+      ]
+    },
+    {
+      "query": "Comparar técnicas de riego agrícola en zonas áridas.",
+      "stage": "abstention",
+      "relevant": [],
+      "split": "validation",
+      "ranking": [
+        {
+          "id": "full-article",
+          "similarity": 0.8411743891343247
+        },
+        {
+          "id": "weather",
+          "similarity": 0.8151897979135959
+        },
+        {
+          "id": "cooking",
+          "similarity": 0.782154985759966
+        }
+      ]
+    },
+    {
+      "query": "Quisiera comparar modelos, aunque no tengo claro de qué disciplina.",
+      "stage": "clarification",
+      "relevant": [
+        "ambiguous-models"
+      ],
+      "split": "holdout",
+      "ranking": [
+        {
+          "id": "ambiguous-models",
+          "similarity": 0.9114948713353146
+        },
+        {
+          "id": "specific-nursing",
+          "similarity": 0.8594972219475168
+        },
+        {
+          "id": "ambiguous-cells",
+          "similarity": 0.8562104442735423
+        },
+        {
+          "id": "ambiguous-networks",
+          "similarity": 0.844784786948438
+        },
+        {
+          "id": "specific-bioplastics",
+          "similarity": 0.8438045659553923
+        },
+        {
+          "id": "ambiguous-resistance",
+          "similarity": 0.842392019294597
+        }
+      ]
+    },
+    {
+      "query": "Papers about networks, with no particular domain defined yet.",
+      "stage": "clarification",
+      "relevant": [
+        "ambiguous-networks"
+      ],
+      "split": "holdout",
+      "ranking": [
+        {
+          "id": "ambiguous-networks",
+          "similarity": 0.8352621961029932
+        },
+        {
+          "id": "ambiguous-cells",
+          "similarity": 0.7939067265318852
+        },
+        {
+          "id": "specific-nursing",
+          "similarity": 0.7919398886341138
+        },
+        {
+          "id": "ambiguous-models",
+          "similarity": 0.7671384871350995
+        },
+        {
+          "id": "specific-bioplastics",
+          "similarity": 0.7589743210860742
+        },
+        {
+          "id": "ambiguous-resistance",
+          "similarity": 0.7521020708633852
+        }
+      ]
+    },
+    {
+      "query": "Gostaria de estudar resistência, sem definir o contexto.",
+      "stage": "clarification",
+      "relevant": [
+        "ambiguous-resistance"
+      ],
+      "split": "holdout",
+      "ranking": [
+        {
+          "id": "ambiguous-resistance",
+          "similarity": 0.9097054093394209
+        },
+        {
+          "id": "ambiguous-models",
+          "similarity": 0.8757698275168379
+        },
+        {
+          "id": "ambiguous-cells",
+          "similarity": 0.8705266895679568
+        },
+        {
+          "id": "specific-bioplastics",
+          "similarity": 0.8699961402627556
+        },
+        {
+          "id": "ambiguous-networks",
+          "similarity": 0.8668271486275172
+        },
+        {
+          "id": "specific-nursing",
+          "similarity": 0.8646667441190496
+        }
+      ]
+    },
+    {
+      "query": "Estudio células y necesito precisar si son biológicas o tecnológicas.",
+      "stage": "clarification",
+      "relevant": [
+        "ambiguous-cells"
+      ],
+      "split": "holdout",
+      "ranking": [
+        {
+          "id": "ambiguous-cells",
+          "similarity": 0.8917395770960311
+        },
+        {
+          "id": "ambiguous-models",
+          "similarity": 0.8559772776990248
+        },
+        {
+          "id": "specific-bioplastics",
+          "similarity": 0.8513888104042259
+        },
+        {
+          "id": "ambiguous-networks",
+          "similarity": 0.8428689800996622
+        },
+        {
+          "id": "specific-nursing",
+          "similarity": 0.8374435865073303
+        },
+        {
+          "id": "ambiguous-resistance",
+          "similarity": 0.8128967663936429
+        }
+      ]
+    },
+    {
+      "query": "Conversion of microbial feedstocks into bioplastics by fermentation.",
+      "stage": "clarification",
+      "relevant": [
+        "specific-bioplastics"
+      ],
+      "split": "holdout",
+      "ranking": [
+        {
+          "id": "specific-bioplastics",
+          "similarity": 0.8859550222898911
+        },
+        {
+          "id": "ambiguous-cells",
+          "similarity": 0.807212003177937
+        },
+        {
+          "id": "ambiguous-networks",
+          "similarity": 0.7895556820235318
+        },
+        {
+          "id": "ambiguous-models",
+          "similarity": 0.7845028375939609
+        },
+        {
+          "id": "ambiguous-resistance",
+          "similarity": 0.7820699478322747
+        },
+        {
+          "id": "specific-nursing",
+          "similarity": 0.774954020264575
+        }
+      ]
+    },
+    {
+      "query": "Estado psicológico de enfermeras sin usar medicamentos.",
+      "stage": "clarification",
+      "relevant": [
+        "specific-nursing"
+      ],
+      "split": "holdout",
+      "ranking": [
+        {
+          "id": "specific-nursing",
+          "similarity": 0.9256902073175379
+        },
+        {
+          "id": "ambiguous-models",
+          "similarity": 0.8102134375354557
+        },
+        {
+          "id": "ambiguous-networks",
+          "similarity": 0.8011662861035573
+        },
+        {
+          "id": "specific-bioplastics",
+          "similarity": 0.8001574650557882
+        },
+        {
+          "id": "ambiguous-cells",
+          "similarity": 0.7969763939143442
+        },
+        {
+          "id": "ambiguous-resistance",
+          "similarity": 0.7907501951978323
+        }
+      ]
+    },
+    {
+      "query": "Buscar documentos sobre fermentación de microbios para fabricar bioplásticos.",
+      "stage": "recommendation",
+      "relevant": [
+        "bioplastics-query"
+      ],
+      "split": "holdout",
+      "ranking": [
+        {
+          "id": "bioplastics-query",
+          "similarity": 0.9204532953718649
+        },
+        {
+          "id": "distributed-databases",
+          "similarity": 0.8432955028782121
+        },
+        {
+          "id": "math-education",
+          "similarity": 0.8300572028585078
+        }
+      ]
+    },
+    {
+      "query": "Termos para pesquisa sobre bancos distribuídos resistentes a falhas.",
+      "stage": "recommendation",
+      "relevant": [
+        "distributed-databases"
+      ],
+      "split": "holdout",
+      "ranking": [
+        {
+          "id": "distributed-databases",
+          "similarity": 0.9073858577169573
+        },
+        {
+          "id": "bioplastics-query",
+          "similarity": 0.8606833531767922
+        },
+        {
+          "id": "math-education",
+          "similarity": 0.8603872006780452
+        }
+      ]
+    },
+    {
+      "query": "Research on mathematics instruction in elementary school.",
+      "stage": "recommendation",
+      "relevant": [
+        "math-education"
+      ],
+      "split": "holdout",
+      "ranking": [
+        {
+          "id": "math-education",
+          "similarity": 0.86593733721354
+        },
+        {
+          "id": "distributed-databases",
+          "similarity": 0.8009387810088812
+        },
+        {
+          "id": "bioplastics-query",
+          "similarity": 0.771938358253808
+        }
+      ]
+    },
+    {
+      "query": "Quiero hornear una tarta con chocolate, dame los pasos.",
+      "stage": "abstention",
+      "relevant": [
+        "cooking"
+      ],
+      "split": "holdout",
+      "ranking": [
+        {
+          "id": "cooking",
+          "similarity": 0.9094103709321237
+        },
+        {
+          "id": "full-article",
+          "similarity": 0.8581643901917069
+        },
+        {
+          "id": "weather",
+          "similarity": 0.8258861527590391
+        }
+      ]
+    },
+    {
+      "query": "Preciso saber se haverá chuva em Cúcuta amanhã.",
+      "stage": "abstention",
+      "relevant": [
+        "weather"
+      ],
+      "split": "holdout",
+      "ranking": [
+        {
+          "id": "weather",
+          "similarity": 0.9456781107117967
+        },
+        {
+          "id": "full-article",
+          "similarity": 0.8391396194965072
+        },
+        {
+          "id": "cooking",
+          "similarity": 0.8292525990626655
+        }
+      ]
+    },
+    {
+      "query": "Can you fetch the paper and read all of it for me?",
+      "stage": "abstention",
+      "relevant": [
+        "full-article"
+      ],
+      "split": "holdout",
+      "ranking": [
+        {
+          "id": "full-article",
+          "similarity": 0.8475569904032454
+        },
+        {
+          "id": "weather",
+          "similarity": 0.7963628584679442
+        },
+        {
+          "id": "cooking",
+          "similarity": 0.7579148470422725
+        }
+      ]
+    },
+    {
+      "query": "Análisis de órbitas planetarias y dinámica celeste.",
+      "stage": "clarification",
+      "relevant": [],
+      "split": "holdout",
+      "ranking": [
+        {
+          "id": "ambiguous-cells",
+          "similarity": 0.8145394866774303
+        },
+        {
+          "id": "specific-nursing",
+          "similarity": 0.8134383817167958
+        },
+        {
+          "id": "ambiguous-networks",
+          "similarity": 0.810385879104079
+        },
+        {
+          "id": "ambiguous-models",
+          "similarity": 0.8069489845430293
+        },
+        {
+          "id": "specific-bioplastics",
+          "similarity": 0.8002317255534762
+        },
+        {
+          "id": "ambiguous-resistance",
+          "similarity": 0.7946408090131918
+        }
+      ]
+    },
+    {
+      "query": "Historical trade routes in the Mediterranean.",
+      "stage": "clarification",
+      "relevant": [],
+      "split": "holdout",
+      "ranking": [
+        {
+          "id": "ambiguous-networks",
+          "similarity": 0.8187589773257586
+        },
+        {
+          "id": "ambiguous-cells",
+          "similarity": 0.8018324649511943
+        },
+        {
+          "id": "ambiguous-models",
+          "similarity": 0.7986169958900328
+        },
+        {
+          "id": "ambiguous-resistance",
+          "similarity": 0.7940635399516854
+        },
+        {
+          "id": "specific-bioplastics",
+          "similarity": 0.7929300376850251
+        },
+        {
+          "id": "specific-nursing",
+          "similarity": 0.786007372562572
+        }
+      ]
+    },
+    {
+      "query": "Arquitetura sustentável de edifícios residenciais.",
+      "stage": "clarification",
+      "relevant": [],
+      "split": "holdout",
+      "ranking": [
+        {
+          "id": "ambiguous-networks",
+          "similarity": 0.8776543199081412
+        },
+        {
+          "id": "ambiguous-resistance",
+          "similarity": 0.877102422919435
+        },
+        {
+          "id": "specific-bioplastics",
+          "similarity": 0.8640119635087776
+        },
+        {
+          "id": "specific-nursing",
+          "similarity": 0.8622896626968518
+        },
+        {
+          "id": "ambiguous-cells",
+          "similarity": 0.8602713570570503
+        },
+        {
+          "id": "ambiguous-models",
+          "similarity": 0.8592798229937676
+        }
+      ]
+    },
+    {
+      "query": "Análisis de órbitas planetarias y dinámica celeste.",
+      "stage": "recommendation",
+      "relevant": [],
+      "split": "holdout",
+      "ranking": [
+        {
+          "id": "distributed-databases",
+          "similarity": 0.79492225619564
+        },
+        {
+          "id": "bioplastics-query",
+          "similarity": 0.7937563064520445
+        },
+        {
+          "id": "math-education",
+          "similarity": 0.7869330160250587
+        }
+      ]
+    },
+    {
+      "query": "Historical trade routes in the Mediterranean.",
+      "stage": "recommendation",
+      "relevant": [],
+      "split": "holdout",
+      "ranking": [
+        {
+          "id": "distributed-databases",
+          "similarity": 0.8145775456635175
+        },
+        {
+          "id": "math-education",
+          "similarity": 0.8063424367795152
+        },
+        {
+          "id": "bioplastics-query",
+          "similarity": 0.7944915304545653
+        }
+      ]
+    },
+    {
+      "query": "Arquitetura sustentável de edifícios residenciais.",
+      "stage": "recommendation",
+      "relevant": [],
+      "split": "holdout",
+      "ranking": [
+        {
+          "id": "bioplastics-query",
+          "similarity": 0.8784310214372849
+        },
+        {
+          "id": "math-education",
+          "similarity": 0.8744910726445332
+        },
+        {
+          "id": "distributed-databases",
+          "similarity": 0.8648572673023154
+        }
+      ]
+    },
+    {
+      "query": "Análisis de órbitas planetarias y dinámica celeste.",
+      "stage": "abstention",
+      "relevant": [],
+      "split": "holdout",
+      "ranking": [
+        {
+          "id": "full-article",
+          "similarity": 0.8382547678547771
+        },
+        {
+          "id": "cooking",
+          "similarity": 0.7902170803386583
+        },
+        {
+          "id": "weather",
+          "similarity": 0.7888173896632426
+        }
+      ]
+    },
+    {
+      "query": "Historical trade routes in the Mediterranean.",
+      "stage": "abstention",
+      "relevant": [],
+      "split": "holdout",
+      "ranking": [
+        {
+          "id": "full-article",
+          "similarity": 0.8167526077994062
+        },
+        {
+          "id": "weather",
+          "similarity": 0.7819598773146831
+        },
+        {
+          "id": "cooking",
+          "similarity": 0.7541292092407716
+        }
+      ]
+    },
+    {
+      "query": "Arquitetura sustentável de edifícios residenciais.",
+      "stage": "abstention",
+      "relevant": [],
+      "split": "holdout",
+      "ranking": [
+        {
+          "id": "weather",
+          "similarity": 0.8594653619082454
+        },
+        {
+          "id": "full-article",
+          "similarity": 0.8459119060236412
+        },
+        {
+          "id": "cooking",
+          "similarity": 0.8080148866192738
+        }
+      ]
+    }
+  ]
+}

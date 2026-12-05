@@ -3,7 +3,6 @@ import json
 import os
 from pathlib import Path
 import runpy
-import tempfile
 import unittest
 from unittest.mock import AsyncMock, patch
 
@@ -11,7 +10,6 @@ from biblioteca_agent.config import PROJECT_ROOT
 from biblioteca_agent.contracts import QueryRequest
 from biblioteca_agent.filters import extract_filters
 from biblioteca_agent.interpretation import program_mentions, conserved_topic
-from biblioteca_agent.rag import RagStore, read_examples
 from biblioteca_agent.request_context import analysis, tool_cache
 from biblioteca_agent.runtime import AgentRuntime, Intent
 from biblioteca_agent.search import build_topic_query
@@ -89,12 +87,8 @@ class FlowRegressionTests(unittest.IsolatedAsyncioTestCase):
         self.environment = patch.dict(os.environ, {'AGENT_CATALOG_SNAPSHOT': str(PROJECT_ROOT / 'tests/fixtures/catalog.json'), 'AGENT_BACKEND_SNAPSHOT_URL': ''})
         self.environment.start()
         self.addCleanup(self.environment.stop)
-        self.directory = tempfile.TemporaryDirectory()
-        self.addCleanup(self.directory.cleanup)
         self.runtime = AgentRuntime()
         self.runtime.classification_mode = 'stable'
-        self.runtime.rag = RagStore(Path(self.directory.name) / 'rag.sqlite3')
-        self.runtime.rag.replace_all(read_examples(PROJECT_ROOT / 'resources/rag/approved_examples.json'))
         self.runtime.classify = AsyncMock(return_value=Intent(tipo='buscar_literatura', tema='inteligencia artificial', idioma='es'))
         self.runtime.verify_relevance = AsyncMock(return_value=({7}, {12, 31}))
         self.executed = []
@@ -133,13 +127,12 @@ class FlowRegressionTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(response['programas_seleccionados'], [])
 
     async def test_initial_clarification_names_and_preserves_explicit_destination(self):
-        self.runtime.classify.return_value.aclaracion = 'Indique la aplicación y el contexto.'
+        self.runtime.classify.return_value.aclaracion = '¿Qué aplicación desea investigar?'
         response, details = await self.query('Inteligencia artificial para Ingeniería de Sistemas')
         self.assertIn('ingeniería de sistemas', response['mensaje'].lower())
         self.assertEqual(details['estado_consulta']['programas'], [12])
-        self.assertIn('problema', response['mensaje'])
         self.assertIn('aplicación', response['mensaje'])
-        self.assertIn('contexto', response['mensaje'])
+        self.assertNotIn('población', response['mensaje'])
         self.runtime.verify_relevance.assert_not_awaited()
 
     async def test_population_survives_and_does_not_force_its_degree(self):

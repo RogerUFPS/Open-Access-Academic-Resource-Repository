@@ -5,6 +5,7 @@ CRUD = ("view", "create", "update", "delete", "restore")
 
 PERMISSION_MATRIX = {
     "agent": {
+        "rag-examples": {"view": True, "propose": True, "approve": True},
         "models": {"view": True, "update": True},
         "conversations": {"view": True},
         "analytics": {"view": True},
@@ -293,7 +294,7 @@ class ApplicationPermission(BasePermission):
                 return tail[0]
             return tail[0]
         if app == "agent":
-            return tail[0] if tail and tail[0] in {"models", "conversations", "analytics"} else None
+            return tail[0] if tail and tail[0] in {"models", "conversations", "analytics", "rag-examples"} else None
         return None
 
     @staticmethod

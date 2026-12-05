@@ -33,9 +33,9 @@ ejecutar los comandos desde la raíz del repositorio.
 | --- | --- |
 | [Frontend](Frontend/) | Next.js 16.3.6, React 19.2.8, Tailwind CSS 4 y TanStack Query |
 | [Backend](Backend/) | Django >=5.1, Django REST Framework, API y Celery |
-| [Agent](Agent/) | FastAPI, llama.cpp CPU/OpenBLAS, YAKE y RAG SQLite FTS5 |
+| [Agent](Agent/) | FastAPI, llama.cpp CPU/OpenBLAS, YAKE y E5 compartido; RAG en PostgreSQL |
 | [AuditCompressor](AuditCompressor/) | FastAPI, DuckDB 2.0.1, Parquet y S3 |
-| [Postgres](Postgres/) | PostgreSQL 18 por defecto y script de copia remota |
+| [Postgres](Postgres/) | PostgreSQL 18 Alpine con pgvector y script de copia remota |
 | [RabbitMQ](RabbitMQ/) | Broker RabbitMQ 3.13 con persistencia |
 | [RustFS](RustFS/) | Almacenamiento compatible con S3 |
 
@@ -45,6 +45,15 @@ consume `harvesting`, `agent-worker` consume `agent` y `agent-control` consume
 `llama` en una red separada; solo se carga un modelo a la vez. El backend entrega
 snapshots del catálogo publicado. AuditCompressor accede directamente a
 PostgreSQL y RustFS para archivar y consultar auditoría.
+
+El RAG supervisado conserva ejemplos aprobados, versiones y dependencias en
+PostgreSQL con pgvector. Ver el [esquema de la etapa 2](Backend/docs/rag_etapa_2.md),
+las [semillas e invalidación de la etapa 3](Backend/docs/rag_etapa_3.md), el
+[panel de la etapa 4](Backend/docs/rag_etapa_4.md) y la
+[recuperación E5 de la etapa 5](Backend/docs/rag_etapa_5.md).
+La aprobación es humana: cambios relevantes del catálogo suspenden los ejemplos
+afectados. Solo se recuperan revisiones aprobadas, activas, con dependencias
+vigentes y un embedding actualizado del perfil configurado.
 
 ## Preparación local
 
@@ -116,17 +125,26 @@ docker compose ps -a
 docker compose logs --tail=100 backend-init backend agent-api llama audit-compressor
 ```
 
-`backend-init` aplica migraciones y ejecuta `bootstrap_superadmin`. En una base
+`backend-init` aplica migraciones, instala la imagen temporal compartida,
+importa e indexa el corpus RAG autorizado de entrega y ejecuta
+`bootstrap_superadmin`. En una base
 nueva necesita Resend operativo: envía la contraseña temporal a `SUPERADMIN_EMAIL`;
 si falla el envío, el backend queda bloqueado por esa dependencia. El primer
 acceso exige cambio de contraseña e inscripción MFA. Las migraciones incluyen
 cuentas internas, catálogos y recursos iniciales; no se parte de una base vacía.
-`rustfs-init` crea los buckets antes de habilitar el backend.
+`rustfs-init` crea los buckets antes de la carga de imágenes. Una instalación nueva incluye
+DOAJ y OpenAlex publicadas, las revistas migradas que cumplen las reglas de
+publicación y 71 ejemplos RAG aprobados. Los enlaces registrados como no
+disponibles impiden publicar sus revistas. Los administradores deben sustituir
+la imagen temporal por las imágenes propias. Véase la
+[preparación de entrega](Backend/docs/rag_entrega_inicial.md).
 
 La primera carga del agente descarga Qwen3-4B-Instruct-2507 Q4_K_M (aproximadamente
 2,5 GB). `/health` indica vida del proceso y `/ready` disponibilidad del modelo.
-`worker` y `beat` solo esperan a RabbitMQ según Compose: revisar sus logs tras
-inicializar una base nueva.
+`worker` y `beat` esperan también a `backend-init`. El primer arranque espera
+la preparación de E5 y su indexación; el límite se configura mediante
+`RAG_BOOTSTRAP_TIMEOUT_SECONDS` en `Backend/.env`. Un fallo de preparación
+detiene la inicialización y permite reintentar sin duplicar contenido.
 
 Los entornos de cada servicio se leen mediante `env_file`. La interpolación
 `${...}` del Compose y los argumentos de construcción del frontend se toman de
@@ -197,21 +215,26 @@ anterior. El agente clasifica la intención, resuelve filtros y relaciones y
 construye consultas para orientar hacia fuentes; no incorpora automáticamente
 el texto completo de artículos ni entrena con los chats.
 
-Los ejemplos aprobados se editan en
-[approved_examples.json](Agent/resources/rag/approved_examples.json), un array
-JSON con `id`, `prompt`, `respuesta` y `notas`. En `respuesta`, `tipo` admite
-`buscar_literatura` o `fuera_de_tema`, `tema` conserva los términos originales,
-los cuatro arrays de áreas/programas quedan vacíos y `filtros` queda en `{}`:
-los IDs se resuelven contra el catálogo activo. Copiar un ejemplo existente y
-asignar un ID único. No incluir datos personales.
+Los ejemplos se proponen y aprueban en `/admin/ejemplos-agente`, con permisos
+separados. La aprobación solicita indexación en segundo plano; beat recupera
+trabajos pendientes. El servicio `agent-embeddings` carga una sola copia CPU de
+Multilingual-e5-small, compartida por los trabajadores del Backend, y conserva
+los pesos en `agent-embeddings-cache`. La consulta y los textos no se almacenan
+allí ni se usan para entrenar el modelo.
 
-Con `AUTO_INDEX_RAG=true`, el lote se valida y reemplaza el índice SQLite FTS5
-al arrancar. El entorno configura `RAG_DB_PATH=/tmp/biblioteca/rag.sqlite3`; sin
-esa variable se usa `Agent/data/rag.sqlite3`. El JSON es la fuente persistente y
-el índice es reconstruible. La recuperación es léxica: exige dos coincidencias
-temáticas, o una si solo hay un término significativo. No hay edición/indexación
-administrativa por API. Tras editar ejemplos, ejecutar las pruebas del agente
-y reconstruir el conjunto.
+El Backend consulta pgvector, comprueba dependencias por lotes y entrega hasta
+tres ejemplos pertinentes de la fase correspondiente. El agente los utiliza
+como guías, sin copiar temas, filtros ni relaciones. Si faltan ejemplos elegibles,
+el codificador está ocupado/no disponible o la similitud no alcanza los límites
+calibrados, se continúa sin RAG. La indexación manual e idempotente se ejecuta con:
+
+```bash
+docker compose exec backend python manage.py index_rag_examples
+```
+
+La [etapa 5](Backend/docs/rag_etapa_5.md) documenta calibración, límites de texto,
+configuración de los `.env`, despliegue y pruebas. El índice FTS5, su carga local
+y sus archivos de ejemplos fueron retirados; no se importan como aprobaciones.
 
 ### Imágenes y auditoría
 

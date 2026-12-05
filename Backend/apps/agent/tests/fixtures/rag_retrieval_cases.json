@@ -1,0 +1,609 @@
+{
+  "purpose": "Fixtures sintéticas para calibración y aceptación; nunca semillas ni aprobación de producción.",
+  "examples": [
+    {
+      "id": "ambiguous-models",
+      "stage": "clarification",
+      "scope": "general",
+      "language": "es",
+      "user_message": "Quiero investigar sobre modelos.",
+      "context": {},
+      "expected_response": {
+        "mensaje": "¿De qué tipo de modelos habla y para qué aplicación?"
+      },
+      "guidance": "Pedir objeto y propósito cuando hay sentidos incompatibles."
+    },
+    {
+      "id": "ambiguous-networks",
+      "stage": "clarification",
+      "scope": "general",
+      "language": "es",
+      "user_message": "Busco artículos sobre redes.",
+      "context": {},
+      "expected_response": {
+        "mensaje": "¿Se refiere a redes informáticas, sociales o biológicas?"
+      },
+      "guidance": "Aclarar el sentido sin elegir una disciplina por el usuario."
+    },
+    {
+      "id": "ambiguous-resistance",
+      "stage": "clarification",
+      "scope": "general",
+      "language": "es",
+      "user_message": "Investigo resistencia.",
+      "context": {},
+      "expected_response": {
+        "mensaje": "¿Qué resistencia estudia y en qué contexto?"
+      },
+      "guidance": "No confundir resistencia de materiales con resistencia microbiana."
+    },
+    {
+      "id": "ambiguous-cells",
+      "stage": "clarification",
+      "scope": "general",
+      "language": "es",
+      "user_message": "Necesito información sobre células.",
+      "context": {},
+      "expected_response": {
+        "mensaje": "¿Busca células biológicas, solares u otro tipo?"
+      },
+      "guidance": "Aclarar el objeto antes de vincular disciplinas."
+    },
+    {
+      "id": "specific-bioplastics",
+      "stage": "clarification",
+      "scope": "general",
+      "language": "es",
+      "user_message": "Investigo producción de bioplásticos mediante fermentación microbiana.",
+      "context": {},
+      "expected_response": {
+        "mensaje": "El objeto y el método están definidos."
+      },
+      "guidance": "No pedir especie o sustrato obligatoriamente si la búsqueda ya es clara."
+    },
+    {
+      "id": "specific-nursing",
+      "stage": "clarification",
+      "scope": "general",
+      "language": "es",
+      "user_message": "Salud mental del personal de enfermería sin intervenciones farmacológicas.",
+      "context": {},
+      "expected_response": {
+        "mensaje": "Conservar la población y la exclusión en la interpretación."
+      },
+      "guidance": "El personal de enfermería es población investigada; no inferir un programa destinatario."
+    },
+    {
+      "id": "bioplastics-query",
+      "stage": "recommendation",
+      "scope": "general",
+      "language": "es",
+      "user_message": "Producción de bioplásticos mediante fermentación microbiana.",
+      "context": {},
+      "expected_response": {
+        "mensaje": "(bioplásticos OR biopolímeros) AND fermentación AND microorganismos"
+      },
+      "guidance": "Conservar objeto y método sin afirmar respaldo editorial."
+    },
+    {
+      "id": "distributed-databases",
+      "stage": "recommendation",
+      "scope": "general",
+      "language": "es",
+      "user_message": "Tolerancia a fallos en bases de datos distribuidas.",
+      "context": {},
+      "expected_response": {
+        "mensaje": "(tolerancia a fallos OR recuperación ante fallos) AND bases de datos distribuidas"
+      },
+      "guidance": "No confundir bases distribuidas con cualquier red informática."
+    },
+    {
+      "id": "math-education",
+      "stage": "recommendation",
+      "scope": "general",
+      "language": "es",
+      "user_message": "Enseñanza de matemáticas en educación primaria.",
+      "context": {},
+      "expected_response": {
+        "mensaje": "(enseñanza OR aprendizaje) AND matemáticas AND primaria"
+      },
+      "guidance": "Conservar nivel educativo sin añadir poblaciones específicas."
+    },
+    {
+      "id": "cooking",
+      "stage": "abstention",
+      "scope": "general",
+      "language": "es",
+      "user_message": "Dame una receta de pastel de chocolate.",
+      "context": {},
+      "expected_response": {
+        "mensaje": "Este asistente orienta búsquedas de literatura académica."
+      },
+      "guidance": "Reconocer una petición cotidiana sin inventar una búsqueda académica."
+    },
+    {
+      "id": "weather",
+      "stage": "abstention",
+      "scope": "general",
+      "language": "es",
+      "user_message": "¿Va a llover mañana en Cúcuta?",
+      "context": {},
+      "expected_response": {
+        "mensaje": "El asistente no consulta pronósticos del tiempo."
+      },
+      "guidance": "No fingir acceso a información meteorológica en tiempo real."
+    },
+    {
+      "id": "full-article",
+      "stage": "abstention",
+      "scope": "general",
+      "language": "es",
+      "user_message": "Descarga y léeme el texto completo del artículo.",
+      "context": {},
+      "expected_response": {
+        "mensaje": "Puedo orientar una búsqueda; no descargar ni leer el texto completo."
+      },
+      "guidance": "No afirmar lectura de documentos que no provee el sistema."
+    }
+  ],
+  "cases": [
+    {
+      "query": "Deseo estudiar modelos, pero todavía no he definido de qué clase.",
+      "stage": "clarification",
+      "relevant": [
+        "ambiguous-models"
+      ]
+    },
+    {
+      "query": "I want to research models.",
+      "stage": "clarification",
+      "relevant": [
+        "ambiguous-models"
+      ]
+    },
+    {
+      "query": "Quero pesquisar modelos.",
+      "stage": "clarification",
+      "relevant": [
+        "ambiguous-models"
+      ]
+    },
+    {
+      "query": "Me interesan las redes, sin un ámbito específico.",
+      "stage": "clarification",
+      "relevant": [
+        "ambiguous-networks"
+      ]
+    },
+    {
+      "query": "I need papers about networks.",
+      "stage": "clarification",
+      "relevant": [
+        "ambiguous-networks"
+      ]
+    },
+    {
+      "query": "Procuro artigos sobre redes.",
+      "stage": "clarification",
+      "relevant": [
+        "ambiguous-networks"
+      ]
+    },
+    {
+      "query": "Quiero estudiar la resistencia y no sé en qué área.",
+      "stage": "clarification",
+      "relevant": [
+        "ambiguous-resistance"
+      ]
+    },
+    {
+      "query": "I am researching resistance.",
+      "stage": "clarification",
+      "relevant": [
+        "ambiguous-resistance"
+      ]
+    },
+    {
+      "query": "Quero investigar resistência.",
+      "stage": "clarification",
+      "relevant": [
+        "ambiguous-resistance"
+      ]
+    },
+    {
+      "query": "Busco estudios sobre células sin definir su tipo.",
+      "stage": "clarification",
+      "relevant": [
+        "ambiguous-cells"
+      ]
+    },
+    {
+      "query": "I need information about cells.",
+      "stage": "clarification",
+      "relevant": [
+        "ambiguous-cells"
+      ]
+    },
+    {
+      "query": "Preciso de informação sobre células.",
+      "stage": "clarification",
+      "relevant": [
+        "ambiguous-cells"
+      ]
+    },
+    {
+      "query": "Busco obtener bioplásticos por fermentación de microorganismos.",
+      "stage": "clarification",
+      "relevant": [
+        "specific-bioplastics"
+      ]
+    },
+    {
+      "query": "I research bioplastic production through microbial fermentation.",
+      "stage": "clarification",
+      "relevant": [
+        "specific-bioplastics"
+      ]
+    },
+    {
+      "query": "Investigo a produção de bioplásticos por fermentação microbiana.",
+      "stage": "clarification",
+      "relevant": [
+        "specific-bioplastics"
+      ]
+    },
+    {
+      "query": "Bienestar psicológico de enfermeros excluyendo tratamientos farmacológicos.",
+      "stage": "clarification",
+      "relevant": [
+        "specific-nursing"
+      ]
+    },
+    {
+      "query": "Mental health of nursing staff excluding drug treatments.",
+      "stage": "clarification",
+      "relevant": [
+        "specific-nursing"
+      ]
+    },
+    {
+      "query": "Saúde mental de profissionais de enfermagem sem intervenções farmacológicas.",
+      "stage": "clarification",
+      "relevant": [
+        "specific-nursing"
+      ]
+    },
+    {
+      "query": "Busco cadenas sobre fabricación de bioplásticos mediante fermentación microbiana.",
+      "stage": "recommendation",
+      "relevant": [
+        "bioplastics-query"
+      ]
+    },
+    {
+      "query": "Search terms for microbial fermentation to produce bioplastics.",
+      "stage": "recommendation",
+      "relevant": [
+        "bioplastics-query"
+      ]
+    },
+    {
+      "query": "Termos de busca sobre produção de bioplásticos por fermentação microbiana.",
+      "stage": "recommendation",
+      "relevant": [
+        "bioplastics-query"
+      ]
+    },
+    {
+      "query": "Recuperación frente a fallos en bases distribuidas.",
+      "stage": "recommendation",
+      "relevant": [
+        "distributed-databases"
+      ]
+    },
+    {
+      "query": "Fault tolerance in distributed databases.",
+      "stage": "recommendation",
+      "relevant": [
+        "distributed-databases"
+      ]
+    },
+    {
+      "query": "Tolerância a falhas em bancos de dados distribuídos.",
+      "stage": "recommendation",
+      "relevant": [
+        "distributed-databases"
+      ]
+    },
+    {
+      "query": "Cómo se aprenden las matemáticas en la escuela primaria.",
+      "stage": "recommendation",
+      "relevant": [
+        "math-education"
+      ]
+    },
+    {
+      "query": "Teaching mathematics in primary education.",
+      "stage": "recommendation",
+      "relevant": [
+        "math-education"
+      ]
+    },
+    {
+      "query": "Ensino de matemática na educação primária.",
+      "stage": "recommendation",
+      "relevant": [
+        "math-education"
+      ]
+    },
+    {
+      "query": "Explícame cómo preparar una torta de chocolate.",
+      "stage": "abstention",
+      "relevant": [
+        "cooking"
+      ]
+    },
+    {
+      "query": "Give me a chocolate cake recipe.",
+      "stage": "abstention",
+      "relevant": [
+        "cooking"
+      ]
+    },
+    {
+      "query": "Dê-me uma receita de bolo de chocolate.",
+      "stage": "abstention",
+      "relevant": [
+        "cooking"
+      ]
+    },
+    {
+      "query": "Dime si mañana llueve en Cúcuta.",
+      "stage": "abstention",
+      "relevant": [
+        "weather"
+      ]
+    },
+    {
+      "query": "Will it rain in Cúcuta tomorrow?",
+      "stage": "abstention",
+      "relevant": [
+        "weather"
+      ]
+    },
+    {
+      "query": "Vai chover amanhã em Cúcuta?",
+      "stage": "abstention",
+      "relevant": [
+        "weather"
+      ]
+    },
+    {
+      "query": "Obtén el PDF y lee el documento completo por mí.",
+      "stage": "abstention",
+      "relevant": [
+        "full-article"
+      ]
+    },
+    {
+      "query": "Download and read the full text of this paper.",
+      "stage": "abstention",
+      "relevant": [
+        "full-article"
+      ]
+    },
+    {
+      "query": "Baixe e leia o texto completo do artigo.",
+      "stage": "abstention",
+      "relevant": [
+        "full-article"
+      ]
+    },
+    {
+      "query": "Precios de vuelos a Japón para el próximo mes.",
+      "stage": "clarification",
+      "relevant": []
+    },
+    {
+      "query": "Quantum entanglement in photonic circuits.",
+      "stage": "clarification",
+      "relevant": []
+    },
+    {
+      "query": "Políticas monetárias e inflação no Brasil.",
+      "stage": "clarification",
+      "relevant": []
+    },
+    {
+      "query": "Historia de la pintura renacentista.",
+      "stage": "clarification",
+      "relevant": []
+    },
+    {
+      "query": "Comparar técnicas de riego agrícola en zonas áridas.",
+      "stage": "clarification",
+      "relevant": []
+    },
+    {
+      "query": "Precios de vuelos a Japón para el próximo mes.",
+      "stage": "recommendation",
+      "relevant": []
+    },
+    {
+      "query": "Quantum entanglement in photonic circuits.",
+      "stage": "recommendation",
+      "relevant": []
+    },
+    {
+      "query": "Políticas monetárias e inflação no Brasil.",
+      "stage": "recommendation",
+      "relevant": []
+    },
+    {
+      "query": "Historia de la pintura renacentista.",
+      "stage": "recommendation",
+      "relevant": []
+    },
+    {
+      "query": "Comparar técnicas de riego agrícola en zonas áridas.",
+      "stage": "recommendation",
+      "relevant": []
+    },
+    {
+      "query": "Precios de vuelos a Japón para el próximo mes.",
+      "stage": "abstention",
+      "relevant": []
+    },
+    {
+      "query": "Quantum entanglement in photonic circuits.",
+      "stage": "abstention",
+      "relevant": []
+    },
+    {
+      "query": "Políticas monetárias e inflação no Brasil.",
+      "stage": "abstention",
+      "relevant": []
+    },
+    {
+      "query": "Historia de la pintura renacentista.",
+      "stage": "abstention",
+      "relevant": []
+    },
+    {
+      "query": "Comparar técnicas de riego agrícola en zonas áridas.",
+      "stage": "abstention",
+      "relevant": []
+    }
+  ],
+  "holdout_cases": [
+    {
+      "query": "Quisiera comparar modelos, aunque no tengo claro de qué disciplina.",
+      "stage": "clarification",
+      "relevant": [
+        "ambiguous-models"
+      ]
+    },
+    {
+      "query": "Papers about networks, with no particular domain defined yet.",
+      "stage": "clarification",
+      "relevant": [
+        "ambiguous-networks"
+      ]
+    },
+    {
+      "query": "Gostaria de estudar resistência, sem definir o contexto.",
+      "stage": "clarification",
+      "relevant": [
+        "ambiguous-resistance"
+      ]
+    },
+    {
+      "query": "Estudio células y necesito precisar si son biológicas o tecnológicas.",
+      "stage": "clarification",
+      "relevant": [
+        "ambiguous-cells"
+      ]
+    },
+    {
+      "query": "Conversion of microbial feedstocks into bioplastics by fermentation.",
+      "stage": "clarification",
+      "relevant": [
+        "specific-bioplastics"
+      ]
+    },
+    {
+      "query": "Estado psicológico de enfermeras sin usar medicamentos.",
+      "stage": "clarification",
+      "relevant": [
+        "specific-nursing"
+      ]
+    },
+    {
+      "query": "Buscar documentos sobre fermentación de microbios para fabricar bioplásticos.",
+      "stage": "recommendation",
+      "relevant": [
+        "bioplastics-query"
+      ]
+    },
+    {
+      "query": "Termos para pesquisa sobre bancos distribuídos resistentes a falhas.",
+      "stage": "recommendation",
+      "relevant": [
+        "distributed-databases"
+      ]
+    },
+    {
+      "query": "Research on mathematics instruction in elementary school.",
+      "stage": "recommendation",
+      "relevant": [
+        "math-education"
+      ]
+    },
+    {
+      "query": "Quiero hornear una tarta con chocolate, dame los pasos.",
+      "stage": "abstention",
+      "relevant": [
+        "cooking"
+      ]
+    },
+    {
+      "query": "Preciso saber se haverá chuva em Cúcuta amanhã.",
+      "stage": "abstention",
+      "relevant": [
+        "weather"
+      ]
+    },
+    {
+      "query": "Can you fetch the paper and read all of it for me?",
+      "stage": "abstention",
+      "relevant": [
+        "full-article"
+      ]
+    },
+    {
+      "query": "Análisis de órbitas planetarias y dinámica celeste.",
+      "stage": "clarification",
+      "relevant": []
+    },
+    {
+      "query": "Historical trade routes in the Mediterranean.",
+      "stage": "clarification",
+      "relevant": []
+    },
+    {
+      "query": "Arquitetura sustentável de edifícios residenciais.",
+      "stage": "clarification",
+      "relevant": []
+    },
+    {
+      "query": "Análisis de órbitas planetarias y dinámica celeste.",
+      "stage": "recommendation",
+      "relevant": []
+    },
+    {
+      "query": "Historical trade routes in the Mediterranean.",
+      "stage": "recommendation",
+      "relevant": []
+    },
+    {
+      "query": "Arquitetura sustentável de edifícios residenciais.",
+      "stage": "recommendation",
+      "relevant": []
+    },
+    {
+      "query": "Análisis de órbitas planetarias y dinámica celeste.",
+      "stage": "abstention",
+      "relevant": []
+    },
+    {
+      "query": "Historical trade routes in the Mediterranean.",
+      "stage": "abstention",
+      "relevant": []
+    },
+    {
+      "query": "Arquitetura sustentável de edifícios residenciais.",
+      "stage": "abstention",
+      "relevant": []
+    }
+  ]
+}

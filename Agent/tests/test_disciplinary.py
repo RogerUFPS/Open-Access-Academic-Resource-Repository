@@ -169,12 +169,12 @@ class DisciplinaryFlowTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(ids & {38, 44})
         self.assertIn('nivel educativo', result['busquedas'][0]['justificacion'])
 
-    async def test_weak_explicit_destination_asks_for_actionable_context(self):
+    async def test_weak_explicit_destination_does_not_require_context_for_clear_topic(self):
         result = await self.query('fracciones', reading(('fracciones', 'objeto', 'matemáticas')),
                                   'Fracciones para Enfermería')
         self.assertEqual(result['estado'], 'informacion_insuficiente', result)
         self.assertIn('enfermería', result['mensaje'])
-        self.assertIn('aplicación', result['mensaje'])
+        self.assertIn('no exige añadir contexto', result['mensaje'])
         self.assertEqual(self.details['estado_consulta']['programas'], [7])
         self.assertEqual(result['programas_seleccionados'], [])
 

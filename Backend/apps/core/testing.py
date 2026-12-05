@@ -38,7 +38,8 @@ def system_user(**updates):
 def archive_seeded_journals_and_platforms():
     """Archiva (borrado lógico) las revistas y plataformas ya existentes.
 
-    Las semillas cargan 650 revistas DOAJ y las plataformas DOAJ/OpenAlex.
+    Las semillas cargan 1.647 revistas y las plataformas DOAJ/OpenAlex;
+    la entrega publica los registros que cumplen las reglas vigentes.
     Llamarlo al inicio de ``setUpTestData``, antes de crear los datos del
     test, para que listados, conteos de consultas y filtros solo vean esos
     datos. Los registros siguen presentes en los listados de archivados:

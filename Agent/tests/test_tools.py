@@ -16,7 +16,6 @@ SCRIPTS = ROOT / "scripts"
 sys.path.insert(0, str(ROOT / "src"))
 
 from biblioteca_agent.catalog import load_snapshot
-from biblioteca_agent.rag import RagStore, read_examples, validate_documents
 
 
 def run_tool(name, payload):
@@ -83,73 +82,6 @@ class ScriptContractTests(unittest.TestCase):
         self.assertTrue(all(0 <= item["relevancia"] <= 1 for item in body["palabras_clave"]))
 
 
-class RagTests(unittest.TestCase):
-    def test_explicit_ingestion_and_search(self):
-        with tempfile.TemporaryDirectory() as directory:
-            store = RagStore(Path(directory) / "rag.sqlite3")
-            store.upsert([{
-                "id": "one",
-                "prompt": "inteligencia artificial en educación",
-                "respuesta": {
-                    "tipo": "buscar_literatura",
-                    "tema": "inteligencia artificial en educacion",
-                    "programas_explicitos": [],
-                    "areas_explicitas": [],
-                    "areas_implicitas": [],
-                    "areas_ambiguas": [],
-                    "filtros": {},
-                },
-                "notas": "revisado",
-            }])
-            results = store.search("educación e inteligencia artificial")
-            self.assertEqual(results[0]["id"], "one")
-
-    def test_approved_examples_are_valid_and_searchable(self):
-        documents = read_examples(ROOT / "resources" / "rag/approved_examples.json")
-        self.assertEqual(len(documents), 12)
-        with tempfile.TemporaryDirectory() as directory:
-            store = RagStore(Path(directory) / "rag.sqlite3")
-            self.assertEqual(store.replace_all(documents), 12)
-            self.assertEqual(store.count(), 12)
-            self.assertEqual(store.search("bases de datos distribuidas")[0]["id"], "rag-002-sistemas-bases-datos")
-
-    def test_examples_do_not_infer_unrequested_filters(self):
-        documents = {
-            item["id"]: item
-            for item in read_examples(ROOT / "resources" / "rag/approved_examples.json")
-        }
-        self.assertEqual(documents["rag-006-ia-sistemas"]["respuesta"]["filtros"], {})
-        self.assertEqual(documents["rag-007-tecnologia-ambigua"]["respuesta"]["filtros"], {})
-        self.assertNotIn("1", documents["rag-003-educacion-tecnologia"]["respuesta"]["filtros"])
-
-    def test_invalid_batch_does_not_replace_existing_documents(self):
-        with tempfile.TemporaryDirectory() as directory:
-            store = RagStore(Path(directory) / "rag.sqlite3")
-            valid = [{
-                "id": "existing",
-                "prompt": "inteligencia artificial",
-                "respuesta": {
-                    "tipo": "buscar_literatura",
-                    "tema": "inteligencia artificial",
-                    "programas_explicitos": [],
-                    "areas_explicitas": [],
-                    "areas_implicitas": [],
-                    "areas_ambiguas": [],
-                    "filtros": {},
-                },
-                "notas": "revisado",
-            }]
-            store.upsert(valid)
-            with self.assertRaises(ValueError):
-                store.replace_all([{"id": "bad"}])
-            self.assertEqual(store.count(), 1)
-
-    def test_duplicate_ids_are_rejected(self):
-        document = read_examples(ROOT / "resources" / "rag/approved_examples.json")[0]
-        with self.assertRaises(ValueError):
-            validate_documents([document, document])
-
-
 class ResponseContractTests(unittest.TestCase):
     def test_final_response_rejects_generic_justification_shape_errors(self):
         from biblioteca_agent.runtime import AgentRuntime
@@ -193,17 +125,18 @@ class ResponseContractTests(unittest.TestCase):
 class ModelConfigurationTests(unittest.TestCase):
     def test_requests_only_accept_model_served_by_replica(self):
         from biblioteca_agent.contracts import QueryRequest
+        from biblioteca_agent.model import model
 
         self.assertEqual(
             QueryRequest(prompt="buscar sobre educación").model_name,
             "qwen",
         )
-        self.assertEqual(
-            QueryRequest(
-                prompt="buscar sobre educación", model_name="qwen3:8b"
-            ).model_name,
-            "qwen3:8b",
-        )
+        for name in model.public_names:
+            with self.subTest(model_name=name):
+                self.assertEqual(
+                    QueryRequest(prompt="buscar sobre educación", model_name=name).model_name,
+                    name,
+                )
         with self.assertRaises(ValueError):
             QueryRequest(prompt="buscar sobre educación", model_name="llama")
 
@@ -230,7 +163,8 @@ class InferenceAdapterTests(unittest.IsolatedAsyncioTestCase):
             id="call-rag-1",
             function=SimpleNamespace(
                 name="classify_intent",
-                arguments=json.dumps({"tipo": "buscar_literatura", "tema": "educacion", "idioma": "es", "filtros": []}),
+                arguments=json.dumps({"tipo": "buscar_literatura", "tema": "educacion", "idioma": "es", "filtros": [],
+                    "requiere_aclaracion": False, "aclaracion": "", "aspecto_aclaracion": ""}),
             ),
         )
         valid_result = {
@@ -265,13 +199,14 @@ class InferenceAdapterTests(unittest.IsolatedAsyncioTestCase):
             chat=SimpleNamespace(completions=SimpleNamespace(create=create))
         )
         runtime.client_for = lambda _model: client
-        runtime.rag = SimpleNamespace(search=lambda _query, _limit: [{"id": "rag-1"}])
         runtime.runtime_prompt = "Prompt de prueba"
 
         result = await runtime.classify("buscar sobre educación", {"filtros": []})
 
         self.assertEqual(result.tipo, "buscar_literatura")
-        self.assertEqual(create.await_args_list[0].kwargs["model"], "biblioteca-qwen3-8b")
+        from biblioteca_agent.model import model
+
+        self.assertEqual(create.await_args_list[0].kwargs["model"], model.served_model)
         self.assertEqual(create.await_count, 1)
         self.assertEqual(create.await_args.kwargs["tool_choice"]["function"]["name"], "classify_intent")
 

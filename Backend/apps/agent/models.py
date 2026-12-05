@@ -4,6 +4,8 @@ import uuid
 from django.db import models
 from django.db.models import Q
 
+from .rag_models import RagDependency, RagEmbedding, RagExample, RagReviewEvent, RagRevision  # noqa: F401
+
 
 MODEL_CHOICES = [("qwen", "Qwen3-4B-Instruct-2507"), ("qwen3", "Qwen3-4B"), ("qwen35", "Qwen3.5-4B")]
 
