@@ -89,7 +89,7 @@ async def smoke():
     if profile is None:
         raise RuntimeError("No hay un perfil Modal activo.")
     credentials = modal_config[profile]
-    deadline = asyncio.get_running_loop().time() + 600
+    deadline = asyncio.get_running_loop().time() + 1200
     while asyncio.get_running_loop().time() < deadline:
         try:
             request = urllib.request.Request(
