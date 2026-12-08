@@ -73,39 +73,37 @@ class QwenServer:
 @app.local_entrypoint()
 async def smoke():
     import asyncio
-    import os
     import urllib.request
-    import tomllib
 
     url = await QwenServer.get_url.aio()
-    config_path = os.path.expanduser("~/.modal.toml")
-    with open(config_path, "rb") as handle:
-        modal_config = tomllib.load(handle)
-    profile = next(
-        (name for name, values in modal_config.items()
-         if isinstance(values, dict) and values.get("active")),
-        None,
-    )
-    if profile is None:
-        raise RuntimeError("No hay un perfil Modal activo.")
-    credentials = modal_config[profile]
+    import os
+    token_id = os.environ.get("MODAL_PROXY_TOKEN_ID")
+    token_secret = os.environ.get("MODAL_PROXY_TOKEN_SECRET")
+    if not token_id or not token_secret:
+        raise RuntimeError("Faltan las variables efímeras del Proxy Token.")
     deadline = asyncio.get_running_loop().time() + 1200
     while asyncio.get_running_loop().time() < deadline:
         try:
             request = urllib.request.Request(
                 f"{url}/health",
                 headers={
-                    "Modal-Key": credentials["token_id"],
-                    "Modal-Secret": credentials["token_secret"],
+                    "Modal-Key": token_id,
+                    "Modal-Secret": token_secret,
                 },
             )
-            await asyncio.to_thread(
-                urllib.request.urlopen,
-                request,
-                timeout=10,
-            )
+            try:
+                await asyncio.to_thread(
+                    urllib.request.urlopen,
+                    request,
+                    timeout=10,
+                )
+            except urllib.request.HTTPError as exc:
+                if exc.code in (401, 403, 503):
+                    await asyncio.sleep(5)
+                    continue
+                raise
             print(f"Modal Qwen server ready: {url}")
             return
         except Exception:
             await asyncio.sleep(5)
-    raise TimeoutError("Modal Qwen server did not become ready within 10 minutes")
+    raise TimeoutError("Modal Qwen server did not become ready within 20 minutes")
