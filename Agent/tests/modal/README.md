@@ -8,7 +8,7 @@ servicio `agent-api` ni se activa accidentalmente en producción.
 
 - Modelo de prueba: `Qwen/Qwen3-4B-Instruct-2507`
 - Nombre servido: `biblioteca-qwen3-4b-instruct-2507`
-- GPU inicial: 1 x NVIDIA A10G
+- GPUs admitidas: NVIDIA L4, L40S o A10G; Modal selecciona una disponible
 - Runtime: vLLM OpenAI-compatible
 - Perfil CLI: configuración local de Modal
 

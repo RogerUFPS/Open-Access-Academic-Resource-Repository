@@ -32,7 +32,7 @@ app = modal.App(APP_NAME)
 
 @app.server(
     image=vllm_image,
-    gpu="A10G:1",
+    gpu=["L4", "L40S", "A10G"],
     port=VLLM_PORT,
     scaledown_window=15 * 60,
     startup_timeout=20 * 60,
