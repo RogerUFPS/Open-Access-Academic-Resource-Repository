@@ -35,6 +35,7 @@ app = modal.App(APP_NAME)
     gpu="A10G:1",
     port=VLLM_PORT,
     scaledown_window=15 * 60,
+    startup_timeout=20 * 60,
     volumes={
         "/root/.cache/huggingface": hf_cache,
         "/root/.cache/vllm": vllm_cache,
@@ -72,15 +73,35 @@ class QwenServer:
 @app.local_entrypoint()
 async def smoke():
     import asyncio
+    import os
     import urllib.request
+    import tomllib
 
     url = await QwenServer.get_url.aio()
+    config_path = os.path.expanduser("~/.modal.toml")
+    with open(config_path, "rb") as handle:
+        modal_config = tomllib.load(handle)
+    profile = next(
+        (name for name, values in modal_config.items()
+         if isinstance(values, dict) and values.get("active")),
+        None,
+    )
+    if profile is None:
+        raise RuntimeError("No hay un perfil Modal activo.")
+    credentials = modal_config[profile]
     deadline = asyncio.get_running_loop().time() + 600
     while asyncio.get_running_loop().time() < deadline:
         try:
+            request = urllib.request.Request(
+                f"{url}/health",
+                headers={
+                    "Modal-Key": credentials["token_id"],
+                    "Modal-Secret": credentials["token_secret"],
+                },
+            )
             await asyncio.to_thread(
                 urllib.request.urlopen,
-                f"{url}/health",
+                request,
                 timeout=10,
             )
             print(f"Modal Qwen server ready: {url}")
