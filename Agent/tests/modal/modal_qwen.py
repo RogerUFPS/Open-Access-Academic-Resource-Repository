@@ -46,6 +46,7 @@ class QwenServer:
     @modal.enter()
     def start(self):
         import subprocess
+        import threading
 
         command = [
             "vllm",
@@ -65,15 +66,28 @@ class QwenServer:
         ]
         self.process = subprocess.Popen(command)
 
+        def monitor_process():
+            returncode = self.process.wait()
+            print(
+                f"vLLM subprocess stopped with return code {returncode}",
+                flush=True,
+            )
+
+        monitor = threading.Thread(target=monitor_process, daemon=True)
+        monitor.start()
+
     @modal.exit()
     def stop(self):
-        self.process.terminate()
+        if self.process.poll() is None:
+            self.process.terminate()
 
 
 @app.local_entrypoint()
 async def smoke():
     import asyncio
+    import json
     import urllib.request
+    import urllib.error
 
     url = await QwenServer.get_url.aio()
     import os
@@ -101,9 +115,76 @@ async def smoke():
                 if exc.code in (401, 403, 503):
                     await asyncio.sleep(5)
                     continue
-                raise
-            print(f"Modal Qwen server ready: {url}")
+                raise RuntimeError(f"health returned HTTP {exc.code}")
+            except urllib.request.URLError as exc:
+                raise RuntimeError(f"health network error: {type(exc.reason).__name__}")
+
+            payload = json.dumps(
+                {
+                    "model": SERVED_MODEL_NAME,
+                    "messages": [
+                        {
+                            "role": "user",
+                            "content": "Responder con una sola palabra.",
+                        }
+                    ],
+                    "tools": [
+                        {
+                            "type": "function",
+                            "function": {
+                                "name": "smoke_check",
+                                "description": "Valida compatibilidad estructurada de herramientas.",
+                                "parameters": {
+                                    "type": "object",
+                                    "properties": {
+                                        "ok": {"type": "boolean"}
+                                    },
+                                    "required": ["ok"],
+                                },
+                            },
+                        }
+                    ],
+                    "tool_choice": "auto",
+                    "max_tokens": 32,
+                },
+                ensure_ascii=False,
+            ).encode("utf-8")
+            chat_request = urllib.request.Request(
+                f"{url}/v1/chat/completions",
+                data=payload,
+                headers={
+                    "Modal-Key": token_id,
+                    "Modal-Secret": token_secret,
+                    "Content-Type": "application/json",
+                },
+                method="POST",
+            )
+            try:
+                with await asyncio.to_thread(
+                    urllib.request.urlopen,
+                    chat_request,
+                    timeout=60,
+                ) as response:
+                    status = response.status
+                    if status != 200:
+                        raise RuntimeError(f"chat returned HTTP {status}")
+                    chat = json.loads(response.read().decode("utf-8"))
+            except urllib.request.HTTPError as exc:
+                raise RuntimeError(f"chat returned HTTP {exc.code}")
+            except urllib.request.URLError as exc:
+                raise RuntimeError(f"chat network error: {type(exc.reason).__name__}")
+
+            choices = chat.get("choices")
+            if not isinstance(choices, list) or not choices:
+                raise RuntimeError("chat response missing choices")
+            message = choices[0].get("message")
+            if not isinstance(message, dict):
+                raise RuntimeError("chat response missing message")
+
+            print("Modal Qwen health: OK")
+            print("Modal Qwen chat/tool-call schema: OK")
             return
-        except Exception:
+        except RuntimeError as exc:
+            print(f"Modal smoke diagnostic: {type(exc).__name__}: {exc}", flush=True)
             await asyncio.sleep(5)
     raise TimeoutError("Modal Qwen server did not become ready within 20 minutes")
