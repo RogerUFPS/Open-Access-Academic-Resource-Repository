@@ -69,6 +69,25 @@ def policy():
     return data
 
 
+EDUCATION_DOMAINS = frozenset({
+    'métodos de enseñanza y estudio',
+    'estudio y enseñanza de las matemáticas',
+    'enseñanza y educación en ciencias naturales',
+    'medios educativos (tecnología educativa)',
+    'formación de docentes',
+    'tecnología digital educativa',
+})
+
+_EDUCATION_EVIDENCE = re.compile(
+    r'\b(?:ensenanza|ensenar|didactic\w*|docencia|docente\w*|pedagog\w*|educacion|'
+    r'educativ\w*|aprendizaje|curricul\w*|profesorado)\b')
+
+
+def education_evidence(topic):
+    """Un dominio educativo exige respaldo léxico explícito en el tema."""
+    return bool(_EDUCATION_EVIDENCE.search(normalize_text(topic)))
+
+
 def resolve_reading(reading, topic, areas, programs):
     """El modelo no selecciona programas. Cada selección requiere una regla y relación reales."""
     rules = policy()
@@ -76,6 +95,7 @@ def resolve_reading(reading, topic, areas, programs):
     profiles = {normalize_text(p['programa']): p for p in rules['programas']}
     facets, accepted, selected = [], set(), set()
     normalized = normalize_text(topic)
+    education_supported = education_evidence(topic)
     covered, expanded = set(), []
     for aspect in reading.aspectos:
         if aspect.dominio not in domains:
@@ -93,6 +113,9 @@ def resolve_reading(reading, topic, areas, programs):
         if not components:
             expanded.append((aspect, None))
     for aspect, origin in expanded:
+        if (aspect.dominio in EDUCATION_DOMAINS and aspect.rol in ('objeto', 'proposito')
+                and not education_supported):
+            continue
         domain = domains[aspect.dominio]
         labels = {normalize_text(n) for n in domain['areas']}
         ids = {a['id'] for a in areas if normalize_text(area_label(a['nombre'])) in labels}
@@ -116,9 +139,7 @@ def resolve_reading(reading, topic, areas, programs):
         facets.append({'texto': topic, 'areas': [], 'programas': [],
                        'relacion': 'sin_correspondencia', 'razon': 'La interpretación omitió parte del tema.'})
     educational = bool(re.search(r'\b(?:ensenanza|ensenar|didactica|teaching|ensino|ensinar)\b', normalized))
-    teaching = {'métodos de enseñanza y estudio', 'estudio y enseñanza de las matemáticas',
-                'enseñanza y educación en ciencias naturales', 'medios educativos (tecnología educativa)',
-                'formación de docentes', 'tecnología digital educativa'}
+    teaching = EDUCATION_DOMAINS
     has_purpose = any(a.dominio in teaching and a.rol == 'proposito' for a, _ in expanded)
     has_subject = any(a.rol == 'objeto' and a.dominio not in teaching | {'otra disciplina'} for a, _ in expanded)
     question = ''

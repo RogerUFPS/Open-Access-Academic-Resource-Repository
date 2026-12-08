@@ -31,7 +31,8 @@ from .dialogue import resolve_turn, render_state, declines_clarification, clarif
 from .academic import NamedFacetVerdict, named_catalog, decode_named, resolve_facets, facet_support, select_diverse, source_facets
 
 from .verification import uncovered_facets
-from .disciplinary import ResearchReading, policy, resolve_reading, source_spans
+from .disciplinary import (EDUCATION_DOMAINS, ResearchReading, education_evidence, policy,
+                           resolve_reading, source_spans)
 
 logger = logging.getLogger(__name__)
 
@@ -288,6 +289,13 @@ class AgentRuntime:
             details['aclaracion_disciplinar'] = question
             details['verificacion_pertinencia'] = {'areas': sorted(accepted), 'programas': sorted(selected), 'facetas': facets}
             details['cobertura_tematica'] = 'parcial' if any(not f['areas'] for f in facets) else 'directa'
+            if not education_evidence(topic):
+                accepted_keys = {(f['texto'], f['rol'], f['dominio']) for f in facets}
+                details['facetas_rechazadas_por_evidencia'] = [
+                    aspect.model_dump() for aspect in reading.aspectos
+                    if aspect.rol in ('objeto', 'proposito')
+                    and aspect.dominio in EDUCATION_DOMAINS
+                    and (aspect.texto, aspect.rol, aspect.dominio) not in accepted_keys]
         return accepted, selected
 
     extract_filters = staticmethod(extract_filters)

@@ -8,7 +8,8 @@ from unittest.mock import AsyncMock, patch
 from biblioteca_agent.academic import select_diverse
 from biblioteca_agent.config import PROJECT_ROOT
 from biblioteca_agent.contracts import QueryRequest
-from biblioteca_agent.disciplinary import ResearchReading, policy, resolve_reading, source_spans
+from biblioteca_agent.disciplinary import (ResearchReading, education_evidence, policy,
+                                           resolve_reading, source_spans)
 from biblioteca_agent.text import normalize_text
 from biblioteca_agent.request_context import analysis
 from biblioteca_agent.runtime import AgentRuntime, Intent
@@ -63,6 +64,34 @@ class PolicyTests(unittest.TestCase):
             ('enseñanza de fracciones', 'objeto', 'métodos de enseñanza y estudio')))
         self.assertIn('contenido', question)
         self.assertIn('nivel educativo', question)
+
+    def test_education_evidence_requires_explicit_markers(self):
+        self.assertTrue(education_evidence('educación ambiental en escuelas rurales'))
+        self.assertTrue(education_evidence('estrategias para enseñar en secundaria'))
+        self.assertTrue(education_evidence('didáctica de las ciencias'))
+        self.assertFalse(education_evidence(
+            'microplásticos como vectores de contaminantes en agua dulce'))
+
+    def test_educational_facet_without_evidence_does_not_accredit_programs(self):
+        topic = 'microplasticos como vectores de contaminantes en agua dulce'
+        accepted, selected, facets, question = resolve(topic, reading(
+            (topic, 'objeto', 'ciencias de la vida y biología'),
+            (topic, 'proposito', 'métodos de enseñanza y estudio')))
+        self.assertNotIn(15, accepted)
+        self.assertFalse({38, 44} & selected)
+        self.assertIn(41, selected)
+        self.assertFalse(any(f['dominio'] == 'métodos de enseñanza y estudio' for f in facets))
+        self.assertFalse(question)
+
+    def test_educational_facet_with_evidence_keeps_programs(self):
+        topic = 'enseñanza de fracciones'
+        accepted, selected, facets, question = resolve(topic, reading(
+            ('fracciones', 'objeto', 'matemáticas'),
+            ('enseñanza de fracciones', 'proposito', 'métodos de enseñanza y estudio')))
+        self.assertIn(15, accepted)
+        self.assertTrue({38, 44} & selected)
+        self.assertTrue(any(f['dominio'] == 'métodos de enseñanza y estudio' for f in facets))
+        self.assertFalse(question)
 
     def test_compound_didactic_domain_preserves_its_subject_without_word_rules(self):
         for topic in ['enseñanza de fracciones', 'didáctica de estructuras algebraicas']:
@@ -168,6 +197,17 @@ class DisciplinaryFlowTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn(19, ids)
         self.assertTrue(ids & {38, 44})
         self.assertIn('nivel educativo', result['busquedas'][0]['justificacion'])
+
+    async def test_rejected_educational_facet_is_traced(self):
+        topic = 'microplasticos como vectores de contaminantes en agua dulce'
+        result = await self.query(topic, reading(
+            (topic, 'objeto', 'ciencias de la vida y biología'),
+            (topic, 'proposito', 'métodos de enseñanza y estudio')))
+        self.assertEqual(self.details['facetas_rechazadas_por_evidencia'], [{
+            'texto': topic, 'rol': 'proposito', 'dominio': 'métodos de enseñanza y estudio'}])
+        self.assertNotIn(15, self.details['verificacion_pertinencia']['areas'])
+        self.assertFalse({38, 44} & set(self.details['verificacion_pertinencia']['programas']))
+        self.assertNotIn(38, {p['id'] for p in result.get('programas_seleccionados', [])})
 
     async def test_weak_explicit_destination_does_not_require_context_for_clear_topic(self):
         result = await self.query('fracciones', reading(('fracciones', 'objeto', 'matemáticas')),
