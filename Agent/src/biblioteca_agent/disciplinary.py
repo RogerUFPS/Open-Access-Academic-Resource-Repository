@@ -24,14 +24,27 @@ class ResearchReading(BaseModel):
     aspectos: list[ResearchAspect] = Field(min_length=1, max_length=8)
 
 
+_STOPWORDS = frozenset({'de', 'del', 'la', 'el', 'los', 'las', 'y', 'e', 'en',
+                        'para', 'por', 'con', 'a', 'como', 'un', 'una'})
+
+
+def _broken_span(phrase):
+    words = phrase.split()
+    return bool(words) and (words[0] in _STOPWORDS or words[-1] in _STOPWORDS)
+
+
 def source_spans(topic):
-    """Opciones literales acotadas: permite materia aislada sin inventar fragmentos."""
-    words = query_text(topic).split()
+    """Opciones literales acotadas: conserva el tema y evita fragmentos rotos."""
+    normalized = query_text(topic)
+    words = normalized.split()
     result = list(dict.fromkeys(source_facets(topic)))
+    if normalized and len(normalized) <= 220 and normalized not in result:
+        result.insert(0, normalized)
     for size in range(1, 7):
         for start in range(len(words) - size + 1):
             phrase = ' '.join(words[start:start + size])
-            if len(phrase) <= 220 and phrase not in result:
+            if (len(phrase) <= 220 and phrase not in result
+                    and not _broken_span(phrase)):
                 result.append(phrase)
             if len(result) >= 128:
                 return result

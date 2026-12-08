@@ -725,6 +725,9 @@ class AgentRuntime:
         def total(p):
             return p["cantidad_revistas_total"]
         maximum = max(total(p) for p in platforms)
+        def distributes_filter(value, syntax):
+            return (isinstance(value, list) and 1 < len(value) <= 3
+                    and syntax["operadores"]["OR"] and not syntax["parentesis"])
         def syntax_score(p):
             syntax = syntax_by_id[p["plataforma_id"]]
             needed = [d for d in filters["filtros"] if str(d["id"]) in selected_filters]
@@ -736,7 +739,8 @@ class AgentRuntime:
                 template = syntax["campos"].get(field, {}).get("plantilla") if field else None
                 value = selected_filters[str(definition["id"])]
                 supported += bool(template and template.count("{}") == 1 and not template.startswith(("filter=", "search=")) and syntax["operadores"]["AND"]
-                    and (not isinstance(value, list) or len(value) == 1 or syntax["operadores"]["OR"] and syntax["parentesis"]))
+                    and (not isinstance(value, list) or len(value) == 1 or syntax["operadores"]["OR"] and syntax["parentesis"]
+                         or distributes_filter(value, syntax)))
             return supported / len(needed)
         platforms.sort(key=lambda p: (-(.6 * syntax_score(p) + .4 * math.log1p(total(p)) / math.log1p(maximum)), -total(p), p["plataforma_id"]))
         platforms = platforms[:3]
@@ -756,7 +760,7 @@ class AgentRuntime:
             # Una frase temática normalizada preserva todos los conceptos del usuario;
             # YAKE no autoriza añadir conceptos ajenos o eliminar términos del tema.
             chains = render_plan(plan, syntax)
-            suffix = ''
+            suffixes = ['']
             applied = []
             for definition in filters["filtros"]:
                 key = str(definition["id"])
@@ -769,9 +773,20 @@ class AgentRuntime:
                 template = syntax["campos"].get(field, {}).get("plantilla") if field else None
                 value = selected_filters[key]
                 values = value if isinstance(value, list) else [value]
-                if template and template.count("{}") == 1 and not template.startswith(("filter=", "search=")) and syntax["operadores"]["AND"] and (len(values) == 1 or syntax["operadores"]["OR"] and syntax["parentesis"]):
-                    expression = template.replace("{}", values[0] if len(values) == 1 else "(" + " OR ".join(values) + ")")
-                    suffix += " AND " + expression
+                usable = bool(template and template.count("{}") == 1
+                              and not template.startswith(("filter=", "search="))
+                              and syntax["operadores"]["AND"])
+                if usable and len(values) == 1:
+                    expression = template.replace("{}", values[0])
+                    suffixes = [suffix + " AND " + expression for suffix in suffixes]
+                    applied.append(definition["nombre"])
+                elif usable and syntax["operadores"]["OR"] and syntax["parentesis"]:
+                    expression = template.replace("{}", "(" + " OR ".join(values) + ")")
+                    suffixes = [suffix + " AND " + expression for suffix in suffixes]
+                    applied.append(definition["nombre"])
+                elif usable and syntax["operadores"]["OR"] and len(chains) * len(suffixes) * len(values) <= 3:
+                    suffixes = [suffix + " AND " + template.replace("{}", value)
+                                for suffix in suffixes for value in values]
                     applied.append(definition["nombre"])
                 else:
                     unapplied.append({"plataforma_id": pid, "plataforma": p["nombre"], "filtro": definition["nombre"]})
@@ -782,7 +797,7 @@ class AgentRuntime:
                 + ("Filtros representados mediante plantillas registradas: " + ", ".join(applied) + "." if applied else "Se conserva el tema sin suponer campos ni frase exacta.")
                 + (" No se interpreta 'reciente' como un rango de años: puede indicar el periodo para delimitar la búsqueda." if contains(normalized, "reciente") and not any(d["clave"] == "fecha_publicacion" and str(d["id"]) in selected_filters for d in filters["filtros"]) else ""))
             searches.extend({"plataforma_id": pid, "plataforma": p["nombre"], "cadena": chain + suffix,
-                "justificacion": justification} for chain in chains)
+                "justificacion": justification} for chain in chains for suffix in suffixes)
         for search in searches:
             note = plan_notes(plan, syntax_by_id[search['plataforma_id']])
             if note:
