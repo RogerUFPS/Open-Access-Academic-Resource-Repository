@@ -61,6 +61,8 @@ class QwenServer:
             "--enable-auto-tool-choice",
             "--tool-call-parser",
             "hermes",
+            "--max-model-len",
+            "81920",
             "--uvicorn-log-level",
             "info",
         ]
