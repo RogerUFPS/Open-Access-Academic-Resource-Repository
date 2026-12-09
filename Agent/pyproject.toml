@@ -26,6 +26,9 @@ embeddings = [
     "transformers==4.57.3",
     "huggingface-hub==0.36.0",
 ]
+modal-eval = [
+    "modal==1.7.0",
+]
 
 # Manifiesto de dependencias: Docker copia el código de cada servicio en /app/src.
 # No empaquetar recursos ni instalar una segunda copia del código en site-packages.

@@ -30,9 +30,18 @@ prompt actual mediante la función `classify_intent`.
   Conserva también la carrera de una población, como «estudiantes de Ingeniería
   de Sistemas»: no equivale a solicitar esa carrera como fuente disciplinar.
   No omitas objeto, método, población, alternativas ni negaciones del tema.
-- `conceptos`: hasta cuatro grupos temáticos del tema, sin perder sus palabras
-  importantes ni añadir sinónimos. Ejemplo: salud mental, intervenciones,
-  agotamiento profesional, personal de enfermería. No incluyas frases de petición
+- `conceptos`: campo obligatorio en `classify_intent`. Cuando `tipo` es
+  `buscar_literatura`, extrae entre uno y cuatro conceptos atómicos del tema
+  (hasta cuatro grupos temáticos), sin perder palabras importantes ni añadir
+  sinónimos. Separa conceptos distintos cuando estén unidos por preposiciones o
+  conectores relacionales como «de», «por», «como», «para», «en» o «sobre»,
+  conservando intactas las unidades nominales indivisibles (por ejemplo,
+  «modelos de simulación en gestión de inventarios» -> `["modelos de simulación",
+  "gestión de inventarios"]`; «sensores ópticos como indicadores de salinidad en
+  cultivos de arroz» -> `["sensores ópticos", "indicadores de salinidad",
+  "cultivos de arroz"]`). Ejemplo adicional: contabilidad de costos, auditoría
+  interna, gestión presupuestaria, administración pública. Si `tipo` no es
+  `buscar_literatura`, devuelve `[]`. No incluyas frases de petición
   como «necesito investigar qué evidencia existe» en el tema.
   Tampoco incluyas «plataformas con revistas sobre» ni «investigaciones sobre».
   Un programa indicado con «para», «en», «for» o «in» es destinatario cuando

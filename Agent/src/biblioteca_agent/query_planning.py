@@ -97,6 +97,21 @@ def _split(text, language):
     return [part for part in parts if part]
 
 
+def _plural_variant(term, language):
+    word = term.strip()
+    if not word or ' ' in word or not word.isalpha():
+        return None
+    if language in ('es', 'pt'):
+        if len(word) >= 4 and word[-1] in 'aeiouáéíóú':
+            return word + 's'
+        return None
+    if language == 'en':
+        if len(word) >= 4 and word.endswith('y') and word[-2] not in 'aeiouy':
+            return word[:-1] + 'ies'
+        return None
+    return None
+
+
 def _expand(text, language):
     alternatives, evidence = [text], []
     for start, end, family, term in matches(text, language):
@@ -106,6 +121,11 @@ def _expand(text, language):
                 if candidate not in alternatives and len(alternatives) < 4:
                     alternatives.append(candidate)
                     evidence.append((term, equivalent, family['id']))
+    variant = _plural_variant(text, language)
+    if (variant and variant != text and variant not in alternatives
+            and len(alternatives) < 4):
+        alternatives.append(variant)
+        evidence.append((text, variant, 'morph-' + language))
     return alternatives, evidence
 
 

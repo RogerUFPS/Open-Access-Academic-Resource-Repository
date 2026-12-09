@@ -127,8 +127,9 @@ def resolve_facets(topic, verdict, areas, programs):
 
 
 def facet_support(program_areas, facets, program_id=None):
-    return [f['texto'] for f in facets if
-            (program_id in f['programas'] if 'programas' in f else set(f['areas']) & set(program_areas))]
+    return list(dict.fromkeys(
+        f['texto'] for f in facets if
+        (program_id in f['programas'] if 'programas' in f else set(f['areas']) & set(program_areas))))
 
 
 def select_diverse(candidates, programs, facets, limit=3):

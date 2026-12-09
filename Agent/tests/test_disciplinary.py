@@ -8,7 +8,8 @@ from unittest.mock import AsyncMock, patch
 from biblioteca_agent.academic import select_diverse
 from biblioteca_agent.config import PROJECT_ROOT
 from biblioteca_agent.contracts import QueryRequest
-from biblioteca_agent.disciplinary import ResearchReading, policy, resolve_reading, source_spans
+from biblioteca_agent.disciplinary import (ResearchReading, education_evidence, policy,
+                                           resolve_reading, source_spans)
 from biblioteca_agent.text import normalize_text
 from biblioteca_agent.request_context import analysis
 from biblioteca_agent.runtime import AgentRuntime, Intent
@@ -63,6 +64,180 @@ class PolicyTests(unittest.TestCase):
             ('enseñanza de fracciones', 'objeto', 'métodos de enseñanza y estudio')))
         self.assertIn('contenido', question)
         self.assertIn('nivel educativo', question)
+
+    def test_education_evidence_requires_explicit_markers(self):
+        self.assertTrue(education_evidence('educación ambiental en escuelas rurales'))
+        self.assertTrue(education_evidence('estrategias para enseñar en secundaria'))
+        self.assertTrue(education_evidence('didáctica de las ciencias'))
+        self.assertFalse(education_evidence(
+            'microplásticos como vectores de contaminantes en agua dulce'))
+
+    def test_educational_facet_without_evidence_does_not_accredit_programs(self):
+        topic = 'microplasticos como vectores de contaminantes en agua dulce'
+        accepted, selected, facets, question = resolve(topic, reading(
+            (topic, 'objeto', 'ciencias de la vida y biología'),
+            (topic, 'proposito', 'métodos de enseñanza y estudio')))
+        self.assertNotIn(15, accepted)
+        self.assertFalse({38, 44} & selected)
+        self.assertIn(41, selected)
+        self.assertFalse(any(f['dominio'] == 'métodos de enseñanza y estudio' for f in facets))
+        self.assertFalse(question)
+
+    def test_educational_facet_with_evidence_keeps_programs(self):
+        topic = 'enseñanza de fracciones'
+        accepted, selected, facets, question = resolve(topic, reading(
+            ('fracciones', 'objeto', 'matemáticas'),
+            ('enseñanza de fracciones', 'proposito', 'métodos de enseñanza y estudio')))
+        self.assertIn(15, accepted)
+        self.assertTrue({38, 44} & selected)
+        self.assertTrue(any(f['dominio'] == 'métodos de enseñanza y estudio' for f in facets))
+        self.assertFalse(question)
+
+    def test_technical_learning_is_not_educational_evidence(self):
+        for phrase in ('aprendizaje automático',
+                       'aprendizaje profundo',
+                       'aprendizaje supervisado',
+                       'aprendizaje por refuerzo',
+                       'machine learning',
+                       'aprendizaje automático para clasificar imágenes satelitales'):
+            with self.subTest(phrase=phrase):
+                self.assertFalse(education_evidence(phrase))
+
+    def test_educational_learning_keeps_evidence(self):
+        for phrase in ('aprendizaje de las matemáticas',
+                       'dificultades de aprendizaje en primaria',
+                       'educación ambiental',
+                       'estrategias para enseñar en secundaria'):
+            with self.subTest(phrase=phrase):
+                self.assertTrue(education_evidence(phrase))
+
+    def test_educational_metodo_without_evidence_does_not_accredit_programs(self):
+        topic = 'microplasticos como vectores de contaminantes en agua dulce'
+        accepted, selected, facets, question = resolve(topic, reading(
+            (topic, 'objeto', 'ciencias de la vida y biología'),
+            (topic, 'metodo', 'métodos de enseñanza y estudio')))
+        self.assertNotIn(15, accepted)
+        self.assertFalse({38, 44, 51} & selected)
+        self.assertIn(41, selected)
+        self.assertFalse(any(f['dominio'] == 'métodos de enseñanza y estudio' for f in facets))
+        self.assertFalse(question)
+
+    def test_educational_metodo_with_evidence_keeps_programs(self):
+        topic = 'enseñanza de fracciones'
+        accepted, selected, facets, question = resolve(topic, reading(
+            ('fracciones', 'objeto', 'matemáticas'),
+            (topic, 'metodo', 'métodos de enseñanza y estudio')))
+        self.assertIn(15, accepted)
+        self.assertTrue({38, 44, 51} & selected)
+        self.assertTrue(any(f['dominio'] == 'métodos de enseñanza y estudio' for f in facets))
+
+    def test_technical_learning_does_not_accredit_education(self):
+        topic = 'aprendizaje automático para clasificar imágenes satelitales'
+        accepted, selected, facets, question = resolve(topic, reading(
+            (topic, 'objeto', 'ciencia de la computación'),
+            (topic, 'proposito', 'métodos de enseñanza y estudio')))
+        self.assertNotIn(15, accepted)
+        self.assertFalse({38, 44} & selected)
+        self.assertIn(14, selected)
+        self.assertFalse(any(f['dominio'] == 'métodos de enseñanza y estudio' for f in facets))
+        self.assertFalse(question)
+
+    def test_ai_technical_terms_are_not_educational_evidence(self):
+        for phrase in (
+            'aprendizaje federado',
+            'transferencia de aprendizaje',
+            'aprendizaje autosupervisado',
+            'aprendizaje multimodal',
+            'aprendizaje continuo',
+            'aprendizaje por imitación',
+            'aprendizaje de máquina',
+            'deep learning',
+            'reinforcement learning',
+            'redes neuronales',
+            'modelos de lenguaje',
+            'inteligencia artificial',
+            'IA',
+            'visión por computador',
+            'procesamiento de lenguaje natural',
+        ):
+            with self.subTest(phrase=phrase):
+                self.assertFalse(education_evidence(phrase))
+
+    def test_ai_terms_with_explicit_education_keep_evidence(self):
+        for phrase in (
+            'aprendizaje automático para enseñar matemáticas en secundaria',
+            'aprendizaje automático para el aprendizaje de las matemáticas en primaria',
+            'inteligencia artificial en educación',
+            'modelos de lenguaje para docentes de secundaria',
+        ):
+            with self.subTest(phrase=phrase):
+                self.assertTrue(education_evidence(phrase))
+
+    def test_federated_learning_facet_is_rejected(self):
+        topic = 'aprendizaje federado para diagnóstico médico distribuido'
+        accepted, selected, facets, question = resolve(topic, reading(
+            (topic, 'objeto', 'ciencia de la computación'),
+            (topic, 'proposito', 'métodos de enseñanza y estudio')))
+        self.assertNotIn(15, accepted)
+        self.assertFalse({38, 44} & selected)
+        self.assertFalse(any(f['dominio'] == 'métodos de enseñanza y estudio' for f in facets))
+        self.assertFalse(question)
+
+    def test_transfer_learning_facet_is_rejected(self):
+        topic = 'transferencia de aprendizaje para clasificar imágenes médicas'
+        accepted, selected, facets, question = resolve(topic, reading(
+            (topic, 'objeto', 'ciencia de la computación'),
+            (topic, 'proposito', 'métodos de enseñanza y estudio')))
+        self.assertNotIn(15, accepted)
+        self.assertFalse({38, 44} & selected)
+        self.assertFalse(any(f['dominio'] == 'métodos de enseñanza y estudio' for f in facets))
+        self.assertFalse(question)
+
+    def test_technical_learning_with_explicit_teaching_keeps_education(self):
+        topic = 'aprendizaje automático para enseñar matemáticas en secundaria'
+        accepted, selected, facets, question = resolve(topic, reading(
+            (topic, 'objeto', 'ciencia de la computación'),
+            (topic, 'proposito', 'métodos de enseñanza y estudio')))
+        self.assertIn(15, accepted)
+        self.assertTrue({38, 44} & selected)
+        self.assertTrue(any(f['dominio'] == 'métodos de enseñanza y estudio' for f in facets))
+
+    def test_technical_learning_with_educational_learning_keeps_education(self):
+        topic = 'aprendizaje automático para el aprendizaje de las matemáticas en primaria'
+        accepted, selected, facets, question = resolve(topic, reading(
+            (topic, 'objeto', 'ciencia de la computación'),
+            (topic, 'proposito', 'métodos de enseñanza y estudio')))
+        self.assertIn(15, accepted)
+        self.assertTrue({38, 44} & selected)
+        self.assertTrue(any(f['dominio'] == 'métodos de enseñanza y estudio' for f in facets))
+
+    def test_language_models_for_teachers_keep_education(self):
+        topic = 'modelos de lenguaje para docentes de secundaria'
+        accepted, selected, facets, question = resolve(topic, reading(
+            (topic, 'objeto', 'ciencia de la computación'),
+            (topic, 'proposito', 'métodos de enseñanza y estudio')))
+        self.assertIn(15, accepted)
+        self.assertTrue({38, 44} & selected)
+        self.assertTrue(any(f['dominio'] == 'métodos de enseñanza y estudio' for f in facets))
+
+    def test_educational_metodo_in_ai_context_is_rejected(self):
+        topic = 'aprendizaje federado para diagnóstico médico distribuido'
+        accepted, selected, facets, question = resolve(topic, reading(
+            (topic, 'objeto', 'medicina y salud'),
+            (topic, 'metodo', 'métodos de enseñanza y estudio')))
+        self.assertNotIn(15, accepted)
+        self.assertFalse({38, 44} & selected)
+        self.assertFalse(any(f['dominio'] == 'métodos de enseñanza y estudio' for f in facets))
+
+    def test_case_024_still_rejects_education(self):
+        topic = 'microplasticos como vectores de contaminantes en agua dulce'
+        accepted, selected, facets, question = resolve(topic, reading(
+            (topic, 'objeto', 'ciencias de la vida y biología'),
+            (topic, 'proposito', 'métodos de enseñanza y estudio')))
+        self.assertNotIn(15, accepted)
+        self.assertFalse({38, 44} & selected)
+        self.assertIn(41, selected)
+        self.assertFalse(any(f['dominio'] == 'métodos de enseñanza y estudio' for f in facets))
 
     def test_compound_didactic_domain_preserves_its_subject_without_word_rules(self):
         for topic in ['enseñanza de fracciones', 'didáctica de estructuras algebraicas']:
@@ -168,6 +343,28 @@ class DisciplinaryFlowTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn(19, ids)
         self.assertTrue(ids & {38, 44})
         self.assertIn('nivel educativo', result['busquedas'][0]['justificacion'])
+
+    async def test_rejected_educational_facet_is_traced(self):
+        topic = 'microplasticos como vectores de contaminantes en agua dulce'
+        result = await self.query(topic, reading(
+            (topic, 'objeto', 'ciencias de la vida y biología'),
+            (topic, 'proposito', 'métodos de enseñanza y estudio')))
+        self.assertEqual(self.details['facetas_rechazadas_por_evidencia'], [{
+            'texto': topic, 'rol': 'proposito', 'dominio': 'métodos de enseñanza y estudio'}])
+        self.assertNotIn(15, self.details['verificacion_pertinencia']['areas'])
+        self.assertFalse({38, 44} & set(self.details['verificacion_pertinencia']['programas']))
+        self.assertNotIn(38, {p['id'] for p in result.get('programas_seleccionados', [])})
+
+    async def test_rejected_educational_metodo_is_traced(self):
+        topic = 'microplasticos como vectores de contaminantes en agua dulce'
+        result = await self.query(topic, reading(
+            (topic, 'objeto', 'ciencias de la vida y biología'),
+            (topic, 'metodo', 'métodos de enseñanza y estudio')))
+        self.assertEqual(self.details['facetas_rechazadas_por_evidencia'], [{
+            'texto': topic, 'rol': 'metodo', 'dominio': 'métodos de enseñanza y estudio'}])
+        self.assertNotIn(15, self.details['verificacion_pertinencia']['areas'])
+        self.assertFalse({38, 44, 51} & set(self.details['verificacion_pertinencia']['programas']))
+        self.assertNotIn(38, {p['id'] for p in result.get('programas_seleccionados', [])})
 
     async def test_weak_explicit_destination_does_not_require_context_for_clear_topic(self):
         result = await self.query('fracciones', reading(('fracciones', 'objeto', 'matemáticas')),
