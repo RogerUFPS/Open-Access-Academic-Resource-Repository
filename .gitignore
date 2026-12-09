@@ -6,3 +6,6 @@ Backend/.agent.env
 ./Agent_N/
 ./guia_implementacion_chat.md
 /Backend/apps/platforms/tests/PRUEBAS.md
+
+# Documentación local: no se publica en GitHub
+/docs/
