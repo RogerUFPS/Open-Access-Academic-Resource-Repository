@@ -82,10 +82,17 @@ _EDUCATION_EVIDENCE = re.compile(
     r'\b(?:ensenanza|ensenar|didactic\w*|docencia|docente\w*|pedagog\w*|educacion|'
     r'educativ\w*|aprendizaje|curricul\w*|profesorado)\b')
 
+# «Aprendizaje automático/profundo» es un término técnico, no una intención educativa.
+_TECHNICAL_LEARNING = re.compile(
+    r'\b(?:aprendizaje\s+(?:automatico|profundo|supervisado|no\s+supervisado|por\s+refuerzo)|'
+    r'machine\s+learning)\b')
+
 
 def education_evidence(topic):
     """Un dominio educativo exige respaldo léxico explícito en el tema."""
-    return bool(_EDUCATION_EVIDENCE.search(normalize_text(topic)))
+    normalized = normalize_text(topic)
+    normalized = _TECHNICAL_LEARNING.sub(' ', normalized)
+    return bool(_EDUCATION_EVIDENCE.search(normalized))
 
 
 def resolve_reading(reading, topic, areas, programs):
@@ -113,7 +120,7 @@ def resolve_reading(reading, topic, areas, programs):
         if not components:
             expanded.append((aspect, None))
     for aspect, origin in expanded:
-        if (aspect.dominio in EDUCATION_DOMAINS and aspect.rol in ('objeto', 'proposito')
+        if (aspect.dominio in EDUCATION_DOMAINS and aspect.rol in ('objeto', 'proposito', 'metodo')
                 and not education_supported):
             continue
         domain = domains[aspect.dominio]

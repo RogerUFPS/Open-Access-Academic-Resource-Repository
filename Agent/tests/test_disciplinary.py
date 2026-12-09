@@ -93,6 +93,56 @@ class PolicyTests(unittest.TestCase):
         self.assertTrue(any(f['dominio'] == 'métodos de enseñanza y estudio' for f in facets))
         self.assertFalse(question)
 
+    def test_technical_learning_is_not_educational_evidence(self):
+        for phrase in ('aprendizaje automático',
+                       'aprendizaje profundo',
+                       'aprendizaje supervisado',
+                       'aprendizaje por refuerzo',
+                       'machine learning',
+                       'aprendizaje automático para clasificar imágenes satelitales'):
+            with self.subTest(phrase=phrase):
+                self.assertFalse(education_evidence(phrase))
+
+    def test_educational_learning_keeps_evidence(self):
+        for phrase in ('aprendizaje de las matemáticas',
+                       'dificultades de aprendizaje en primaria',
+                       'educación ambiental',
+                       'estrategias para enseñar en secundaria'):
+            with self.subTest(phrase=phrase):
+                self.assertTrue(education_evidence(phrase))
+
+    def test_educational_metodo_without_evidence_does_not_accredit_programs(self):
+        topic = 'microplasticos como vectores de contaminantes en agua dulce'
+        accepted, selected, facets, question = resolve(topic, reading(
+            (topic, 'objeto', 'ciencias de la vida y biología'),
+            (topic, 'metodo', 'métodos de enseñanza y estudio')))
+        self.assertNotIn(15, accepted)
+        self.assertFalse({38, 44, 51} & selected)
+        self.assertIn(41, selected)
+        self.assertFalse(any(f['dominio'] == 'métodos de enseñanza y estudio' for f in facets))
+        self.assertFalse(question)
+
+    def test_educational_metodo_with_evidence_keeps_programs(self):
+        topic = 'enseñanza de fracciones'
+        accepted, selected, facets, question = resolve(topic, reading(
+            ('fracciones', 'objeto', 'matemáticas'),
+            (topic, 'metodo', 'métodos de enseñanza y estudio')))
+        self.assertIn(15, accepted)
+        self.assertTrue({38, 44, 51} & selected)
+        self.assertTrue(any(f['dominio'] == 'métodos de enseñanza y estudio' for f in facets))
+
+    def test_technical_learning_does_not_accredit_education(self):
+        topic = 'aprendizaje automático para clasificar imágenes satelitales'
+        accepted, selected, facets, question = resolve(topic, reading(
+            (topic, 'objeto', 'ciencia de la computación'),
+            (topic, 'proposito', 'enseñanza y educación en ciencias naturales')))
+        self.assertNotIn(21, accepted)
+        self.assertNotIn(52, selected)
+        self.assertIn(14, selected)
+        self.assertFalse(any(f['dominio'] == 'enseñanza y educación en ciencias naturales'
+                             for f in facets))
+        self.assertFalse(question)
+
     def test_compound_didactic_domain_preserves_its_subject_without_word_rules(self):
         for topic in ['enseñanza de fracciones', 'didáctica de estructuras algebraicas']:
             _, selected, facets, question = resolve(topic, reading(
@@ -207,6 +257,17 @@ class DisciplinaryFlowTests(unittest.IsolatedAsyncioTestCase):
             'texto': topic, 'rol': 'proposito', 'dominio': 'métodos de enseñanza y estudio'}])
         self.assertNotIn(15, self.details['verificacion_pertinencia']['areas'])
         self.assertFalse({38, 44} & set(self.details['verificacion_pertinencia']['programas']))
+        self.assertNotIn(38, {p['id'] for p in result.get('programas_seleccionados', [])})
+
+    async def test_rejected_educational_metodo_is_traced(self):
+        topic = 'microplasticos como vectores de contaminantes en agua dulce'
+        result = await self.query(topic, reading(
+            (topic, 'objeto', 'ciencias de la vida y biología'),
+            (topic, 'metodo', 'métodos de enseñanza y estudio')))
+        self.assertEqual(self.details['facetas_rechazadas_por_evidencia'], [{
+            'texto': topic, 'rol': 'metodo', 'dominio': 'métodos de enseñanza y estudio'}])
+        self.assertNotIn(15, self.details['verificacion_pertinencia']['areas'])
+        self.assertFalse({38, 44, 51} & set(self.details['verificacion_pertinencia']['programas']))
         self.assertNotIn(38, {p['id'] for p in result.get('programas_seleccionados', [])})
 
     async def test_weak_explicit_destination_does_not_require_context_for_clear_topic(self):

@@ -293,7 +293,7 @@ class AgentRuntime:
                 accepted_keys = {(f['texto'], f['rol'], f['dominio']) for f in facets}
                 details['facetas_rechazadas_por_evidencia'] = [
                     aspect.model_dump() for aspect in reading.aspectos
-                    if aspect.rol in ('objeto', 'proposito')
+                    if aspect.rol in ('objeto', 'proposito', 'metodo')
                     and aspect.dominio in EDUCATION_DOMAINS
                     and (aspect.texto, aspect.rol, aspect.dominio) not in accepted_keys]
         return accepted, selected
