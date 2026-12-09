@@ -82,10 +82,19 @@ _EDUCATION_EVIDENCE = re.compile(
     r'\b(?:ensenanza|ensenar|didactic\w*|docencia|docente\w*|pedagog\w*|educacion|'
     r'educativ\w*|aprendizaje|curricul\w*|profesorado)\b')
 
-# «Aprendizaje automático/profundo» es un término técnico, no una intención educativa.
+# Expresiones técnicas de IA/ML: no expresan una intención educativa por sí mismas.
 _TECHNICAL_LEARNING = re.compile(
-    r'\b(?:aprendizaje\s+(?:automatico|profundo|supervisado|no\s+supervisado|por\s+refuerzo)|'
-    r'machine\s+learning)\b')
+    r'\b(?:'
+    r'aprendizaje\s+(?:automatico|profundo|supervisado|no\s+supervisado|'
+    r'semi\s*supervisado|auto\s*supervisado|autosupervisado|por\s+refuerzo|'
+    r'de\s+refuerzo|federado|multimodal|continuo|por\s+imitacion|de\s+maquina|'
+    r'de\s+representaciones)|'
+    r'transferencia\s+de\s+aprendizaje|'
+    r'machine\s+learning|deep\s+learning|reinforcement\s+learning|'
+    r'redes?\s+neuronales?|modelos?\s+de\s+lenguaje|llm|'
+    r'inteligencia\s+artificial|ia|vision\s+por\s+computador\w*|'
+    r'procesamiento\s+de\s+lenguaje\s+natural'
+    r')\b')
 
 
 def education_evidence(topic):

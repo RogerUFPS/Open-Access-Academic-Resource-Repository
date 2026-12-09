@@ -135,13 +135,109 @@ class PolicyTests(unittest.TestCase):
         topic = 'aprendizaje automático para clasificar imágenes satelitales'
         accepted, selected, facets, question = resolve(topic, reading(
             (topic, 'objeto', 'ciencia de la computación'),
-            (topic, 'proposito', 'enseñanza y educación en ciencias naturales')))
-        self.assertNotIn(21, accepted)
-        self.assertNotIn(52, selected)
+            (topic, 'proposito', 'métodos de enseñanza y estudio')))
+        self.assertNotIn(15, accepted)
+        self.assertFalse({38, 44} & selected)
         self.assertIn(14, selected)
-        self.assertFalse(any(f['dominio'] == 'enseñanza y educación en ciencias naturales'
-                             for f in facets))
+        self.assertFalse(any(f['dominio'] == 'métodos de enseñanza y estudio' for f in facets))
         self.assertFalse(question)
+
+    def test_ai_technical_terms_are_not_educational_evidence(self):
+        for phrase in (
+            'aprendizaje federado',
+            'transferencia de aprendizaje',
+            'aprendizaje autosupervisado',
+            'aprendizaje multimodal',
+            'aprendizaje continuo',
+            'aprendizaje por imitación',
+            'aprendizaje de máquina',
+            'deep learning',
+            'reinforcement learning',
+            'redes neuronales',
+            'modelos de lenguaje',
+            'inteligencia artificial',
+            'IA',
+            'visión por computador',
+            'procesamiento de lenguaje natural',
+        ):
+            with self.subTest(phrase=phrase):
+                self.assertFalse(education_evidence(phrase))
+
+    def test_ai_terms_with_explicit_education_keep_evidence(self):
+        for phrase in (
+            'aprendizaje automático para enseñar matemáticas en secundaria',
+            'aprendizaje automático para el aprendizaje de las matemáticas en primaria',
+            'inteligencia artificial en educación',
+            'modelos de lenguaje para docentes de secundaria',
+        ):
+            with self.subTest(phrase=phrase):
+                self.assertTrue(education_evidence(phrase))
+
+    def test_federated_learning_facet_is_rejected(self):
+        topic = 'aprendizaje federado para diagnóstico médico distribuido'
+        accepted, selected, facets, question = resolve(topic, reading(
+            (topic, 'objeto', 'ciencia de la computación'),
+            (topic, 'proposito', 'métodos de enseñanza y estudio')))
+        self.assertNotIn(15, accepted)
+        self.assertFalse({38, 44} & selected)
+        self.assertFalse(any(f['dominio'] == 'métodos de enseñanza y estudio' for f in facets))
+        self.assertFalse(question)
+
+    def test_transfer_learning_facet_is_rejected(self):
+        topic = 'transferencia de aprendizaje para clasificar imágenes médicas'
+        accepted, selected, facets, question = resolve(topic, reading(
+            (topic, 'objeto', 'ciencia de la computación'),
+            (topic, 'proposito', 'métodos de enseñanza y estudio')))
+        self.assertNotIn(15, accepted)
+        self.assertFalse({38, 44} & selected)
+        self.assertFalse(any(f['dominio'] == 'métodos de enseñanza y estudio' for f in facets))
+        self.assertFalse(question)
+
+    def test_technical_learning_with_explicit_teaching_keeps_education(self):
+        topic = 'aprendizaje automático para enseñar matemáticas en secundaria'
+        accepted, selected, facets, question = resolve(topic, reading(
+            (topic, 'objeto', 'ciencia de la computación'),
+            (topic, 'proposito', 'métodos de enseñanza y estudio')))
+        self.assertIn(15, accepted)
+        self.assertTrue({38, 44} & selected)
+        self.assertTrue(any(f['dominio'] == 'métodos de enseñanza y estudio' for f in facets))
+
+    def test_technical_learning_with_educational_learning_keeps_education(self):
+        topic = 'aprendizaje automático para el aprendizaje de las matemáticas en primaria'
+        accepted, selected, facets, question = resolve(topic, reading(
+            (topic, 'objeto', 'ciencia de la computación'),
+            (topic, 'proposito', 'métodos de enseñanza y estudio')))
+        self.assertIn(15, accepted)
+        self.assertTrue({38, 44} & selected)
+        self.assertTrue(any(f['dominio'] == 'métodos de enseñanza y estudio' for f in facets))
+
+    def test_language_models_for_teachers_keep_education(self):
+        topic = 'modelos de lenguaje para docentes de secundaria'
+        accepted, selected, facets, question = resolve(topic, reading(
+            (topic, 'objeto', 'ciencia de la computación'),
+            (topic, 'proposito', 'métodos de enseñanza y estudio')))
+        self.assertIn(15, accepted)
+        self.assertTrue({38, 44} & selected)
+        self.assertTrue(any(f['dominio'] == 'métodos de enseñanza y estudio' for f in facets))
+
+    def test_educational_metodo_in_ai_context_is_rejected(self):
+        topic = 'aprendizaje federado para diagnóstico médico distribuido'
+        accepted, selected, facets, question = resolve(topic, reading(
+            (topic, 'objeto', 'medicina y salud'),
+            (topic, 'metodo', 'métodos de enseñanza y estudio')))
+        self.assertNotIn(15, accepted)
+        self.assertFalse({38, 44} & selected)
+        self.assertFalse(any(f['dominio'] == 'métodos de enseñanza y estudio' for f in facets))
+
+    def test_case_024_still_rejects_education(self):
+        topic = 'microplasticos como vectores de contaminantes en agua dulce'
+        accepted, selected, facets, question = resolve(topic, reading(
+            (topic, 'objeto', 'ciencias de la vida y biología'),
+            (topic, 'proposito', 'métodos de enseñanza y estudio')))
+        self.assertNotIn(15, accepted)
+        self.assertFalse({38, 44} & selected)
+        self.assertIn(41, selected)
+        self.assertFalse(any(f['dominio'] == 'métodos de enseñanza y estudio' for f in facets))
 
     def test_compound_didactic_domain_preserves_its_subject_without_word_rules(self):
         for topic in ['enseñanza de fracciones', 'didáctica de estructuras algebraicas']:
