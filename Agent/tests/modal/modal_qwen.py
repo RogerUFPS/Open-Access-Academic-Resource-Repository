@@ -1,3 +1,15 @@
+import asyncio
+from contextlib import redirect_stdout
+import hashlib
+import html
+import io
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import time
+
 import modal
 
 
@@ -5,6 +17,13 @@ APP_NAME = "biblioteca-qwen-modal-tests"
 MODEL_NAME = "Qwen/Qwen3-4B-Instruct-2507"
 SERVED_MODEL_NAME = "biblioteca-qwen3-4b-instruct-2507"
 VLLM_PORT = 8000
+AGENT_ROOT = Path(__file__).resolve().parents[2]
+EVALUATION_IMAGE_PATHS = (
+    (AGENT_ROOT / "src", "/app/src"),
+    (AGENT_ROOT / "scripts", "/app/scripts"),
+    (AGENT_ROOT / "resources", "/app/resources"),
+    (AGENT_ROOT / "tests/evaluation", "/app/tests/evaluation"),
+)
 
 vllm_image = (
     modal.Image.from_registry(
@@ -15,8 +34,16 @@ vllm_image = (
     .uv_pip_install(
         "vllm==0.21.0",
         "transformers==5.8.1",
+        "fastapi==0.115.12",
+        "pydantic==2.11.4",
+        "httpx==0.28.1",
+        "openai==3.55.1",
+        "uvicorn==0.34.2",
+        "yake==0.4.8",
     )
 )
+for local_path, remote_path in EVALUATION_IMAGE_PATHS:
+    vllm_image = vllm_image.add_local_dir(local_path, remote_path=remote_path)
 
 hf_cache = modal.Volume.from_name(
     "biblioteca-huggingface-cache",
@@ -84,12 +111,231 @@ class QwenServer:
             self.process.terminate()
 
 
+@app.function(
+    image=vllm_image,
+    gpu=["L4", "L40S", "A10G"],
+    timeout=4 * 60 * 60,
+    startup_timeout=20 * 60,
+    volumes={
+        "/root/.cache/huggingface": hf_cache,
+        "/root/.cache/vllm": vllm_cache,
+    },
+)
+def evaluate_canonical_cases(cases_data: bytes, snapshot_data: bytes, commit_sha: str):
+    import contextlib
+    import logging
+    import sys
+    import urllib.error
+    import urllib.request
+    from pathlib import Path
+    from types import SimpleNamespace
+
+    if len(cases_data) > 1_000_000 or len(snapshot_data) > 50_000_000:
+        raise ValueError("Modal evaluation inputs exceed their size limits.")
+    if not re.fullmatch(r"[a-f0-9]{40}", commit_sha):
+        raise ValueError("A full commit SHA is required.")
+
+    os.environ.update({
+        "AGENT_MODEL_NAME": "qwen",
+        "AGENT_SERVED_MODEL": SERVED_MODEL_NAME,
+        "MODEL_CHECKPOINT": MODEL_NAME,
+        "AGENT_INFERENCE_BASE_URL": f"http://127.0.0.1:{VLLM_PORT}/v1",
+        "AGENT_INFERENCE_API_KEY": "modal-loopback-only",
+        "AGENT_INFERENCE_TIMEOUT_SECONDS": "1800",
+        "AGENT_CLASSIFICATION_MODE": "stable",
+    })
+    sys.path[:0] = ["/app/tests/evaluation", "/app/src"]
+
+    cases_path = Path("/tmp/modal-cases.md")
+    snapshot_path = Path("/tmp/modal-catalog.json")
+    cases_path.write_bytes(cases_data)
+    snapshot_path.write_bytes(snapshot_data)
+    process = subprocess.Popen(
+        [
+            "vllm", "serve", MODEL_NAME, "--host", "0.0.0.0",
+            "--port", str(VLLM_PORT), "--served-model-name", SERVED_MODEL_NAME,
+            "--enable-auto-tool-choice", "--tool-call-parser", "hermes",
+            "--max-model-len", "81920", "--uvicorn-log-level", "error",
+        ],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    try:
+        deadline = time.monotonic() + 20 * 60
+        while time.monotonic() < deadline:
+            if process.poll() is not None:
+                raise RuntimeError(f"vLLM exited before readiness ({process.returncode}).")
+            try:
+                with urllib.request.urlopen(
+                    f"http://127.0.0.1:{VLLM_PORT}/health", timeout=10
+                ):
+                    break
+            except (urllib.error.URLError, urllib.error.HTTPError):
+                time.sleep(5)
+        else:
+            raise TimeoutError("Modal vLLM did not become ready within 20 minutes.")
+
+        gpu = subprocess.run(
+            ["nvidia-smi", "--query-gpu=name", "--format=csv,noheader"],
+            check=True, capture_output=True, text=True, timeout=15,
+        ).stdout.strip()
+        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9 ._-]{1,80}", gpu):
+            raise RuntimeError("Modal GPU identity could not be verified.")
+
+        from canonical_run import run_canonical
+        from harness import canonical, digest
+
+        snapshot = json.loads(snapshot_data)
+        args = SimpleNamespace(
+            cases_file=cases_path,
+            snapshot_file=snapshot_path,
+            catalog_origin="public_snapshot",
+            catalog_sha256=digest(canonical(snapshot)),
+            technical=None,
+            local_qwen=False,
+            modal_qwen=True,
+            gguf_sha256=None,
+            model="qwen",
+            ids="all",
+            max_cases=30,
+            workers=1,
+            case_deadline=600,
+            rag_metadata=None,
+            rag_context_stdin=False,
+            rag_local_producer=False,
+            review_socket=None,
+        )
+        output = io.StringIO()
+        logging.disable(logging.CRITICAL)
+        with contextlib.redirect_stdout(output):
+            return_code = asyncio.run(run_canonical(args))
+
+        lines = output.getvalue().splitlines()
+        if not lines:
+            raise RuntimeError("Canonical Modal runner returned no evidence.")
+        manifest = json.loads(lines[0])
+        manifest.update(
+            commit_sha=commit_sha,
+            modal_gpu=gpu,
+            modal_runtime="Modal GPU + vLLM",
+            return_code=return_code,
+        )
+        lines[0] = json.dumps(manifest, ensure_ascii=False, allow_nan=False)
+        return {"return_code": return_code, "jsonl": "\n".join(lines) + "\n"}
+    finally:
+        if process.poll() is None:
+            process.terminate()
+            try:
+                process.wait(timeout=30)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait(timeout=30)
+
+
+def render_results(cases_path, traces_path, report_path, commit_sha):
+    text = cases_path.read_text(encoding="utf-8").replace("\r\n", "\n")
+    blocks = re.findall(r"^```json[ \t]*\n(.*?)^```[ \t]*$", text, re.M | re.S)
+    if len(blocks) != 1:
+        raise ValueError("Dataset must contain exactly one canonical JSON block.")
+    dataset = json.loads(blocks[0])
+    cases = dataset.get("cases")
+    ids = [f"CASE-{number:03d}" for number in range(1, 31)]
+    if (
+        dataset.get("dataset_id") != "agent-search-quality-es"
+        or dataset.get("version") != "1.0.0"
+        or dataset.get("case_count") != 30
+        or not isinstance(cases, list)
+        or [case.get("case_id") for case in cases] != ids
+    ):
+        raise ValueError("Dataset does not match the canonical 30-case version.")
+
+    rows = [json.loads(line) for line in traces_path.read_text(encoding="utf-8").splitlines()]
+    if not rows or rows[0].get("modo") != "modal_qwen":
+        raise ValueError("Trace file is missing the Modal manifest.")
+    manifest, traces = rows[0], {row.get("id"): row for row in rows[1:]}
+    completed = sum(
+        bool(traces.get(case_id, {}).get("contrato_valido")) for case_id in ids
+    )
+    lines = [
+        "# Modal/Qwen — resultados de los 30 casos",
+        "",
+        f"**Estado técnico:** `{completed}/30` contratos válidos; código de salida `{manifest.get('return_code', 'ver trazas')}`.",
+        f"**Commit:** `{commit_sha}`.",
+        f"**Modelo:** `{manifest.get('checkpoint', MODEL_NAME)}` (`{manifest.get('modelo', SERVED_MODEL_NAME)}`).",
+        f"**GPU Modal:** `{manifest.get('modal_gpu', 'no registrada')}`; runtime `{manifest.get('modal_runtime', 'Modal GPU + vLLM')}`.",
+        f"**Dataset:** `{dataset['dataset_id']}` v{dataset['version']}; SHA-256 `{hashlib.sha256(cases_path.read_bytes()).hexdigest()}`.",
+        f"**Catálogo:** `{manifest.get('catalog_sha256', 'no registrado')}`; vinculación parcial, ver `catalog-binding/report.md`.",
+        "**Alcance:** prompts independientes; referencias y caveats no se enviaron al modelo ni se cargaron en RAG. La evaluación semántica sigue `NOT_RUN`.",
+        "",
+    ]
+    for case in cases:
+        case_id = case["case_id"]
+        row = traces.get(case_id, {})
+        output = row.get("ranking", {}).get("salida_ordenada", {})
+        chain_rows = output.get("cadenas", [])
+        state = output.get("estado", row.get("estado_tecnico", "NOT_RUN"))
+        lines.extend([
+            f"## {case_id}",
+            "",
+            f"**Estado:** `{state}`; contrato válido: `{row.get('contrato_valido', 'NOT_RUN')}`; latencia: `{row.get('segundos_runtime', 'NOT_RUN')}` s.",
+            "",
+            f"**Prompt original:** {html.escape(case['user_prompt'])}",
+            "",
+        ])
+        if not chain_rows:
+            lines.extend(["**Cadena(s) resultante(s):** No se generó ninguna cadena.", ""])
+        else:
+            lines.extend(["**Cadena(s) resultante(s):**", ""])
+            for chain in chain_rows:
+                lines.extend([
+                    f"- Plataforma `{chain.get('plataforma_id', 'genérica')}` ({chain.get('caracteres', 0)} caracteres):",
+                    "",
+                    f"<pre><code>{html.escape(chain.get('cadena', ''))}</code></pre>",
+                    "",
+                ])
+    report_path.write_text("\n".join(lines), encoding="utf-8")
+
+
 @app.local_entrypoint()
-async def smoke():
+async def main(
+    mode: str = "smoke",
+    cases_file: str = "",
+    snapshot_file: str = "",
+    output_file: str = "",
+    commit_sha: str = "",
+):
     import asyncio
     import json
+    import re
+    from pathlib import Path
     import urllib.request
     import urllib.error
+
+    if mode == "evaluate":
+        if not (cases_file and snapshot_file and output_file):
+            raise ValueError("Evaluation requires dataset, snapshot and output paths.")
+        if not re.fullmatch(r"[a-f0-9]{40}", commit_sha):
+            raise ValueError("A full commit SHA is required.")
+        cases_path = Path(cases_file)
+        snapshot_path = Path(snapshot_file)
+        output_path = Path(output_file)
+        cases_data = cases_path.read_bytes()
+        snapshot_data = snapshot_path.read_bytes()
+        result = await evaluate_canonical_cases.remote.aio(
+            cases_data, snapshot_data, commit_sha
+        )
+        output_path.write_text(result["jsonl"], encoding="utf-8")
+        report_path = output_path.with_name("modal-results.md")
+        render_results(cases_path, output_path, report_path, commit_sha)
+        print(
+            f"Modal evaluation evidence saved: {output_path.name}, "
+            f"{report_path.name}; return_code={result['return_code']}"
+        )
+        if result["return_code"]:
+            raise SystemExit(result["return_code"])
+        return
+    if mode != "smoke":
+        raise ValueError("Mode must be 'smoke' or 'evaluate'.")
 
     url = await QwenServer.get_url.aio()
     import os

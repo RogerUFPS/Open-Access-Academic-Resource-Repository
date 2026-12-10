@@ -7,7 +7,8 @@ import unittest
 
 from biblioteca_agent.contracts import RecommendationResponse, QueryState
 from biblioteca_agent.query_planning import (
-    GENERAL_SYNTAX, interpretation_topics, plan_notes, plan_topic, render_plan, vocabulary, safe_proposals,
+    GENERAL_SYNTAX, Group, TopicPlan, interpretation_topics, plan_notes, plan_topic,
+    render_plan, render_plan_with_trace, vocabulary, safe_proposals,
 )
 import test_flow_regressions as fixtures
 from biblioteca_agent.runtime import AgentRuntime, Intent
@@ -71,10 +72,30 @@ class TopicPlanningTests(unittest.TestCase):
         self.assertTrue(plan.rejected)
 
     def test_no_stemming_of_technical_words_or_expansion_of_substrings(self):
-        for topic in ('diabetes', 'síntesis', 'metabioplásticos', 'C++', 'C#', 'COVID-19'):
+        for topic in ('diabetes', 'síntesis', 'metabioplásticos', 'C++', 'C#'):
             plan = plan_topic(topic)
             self.assertEqual(len(plan.groups[0].options), 1)
         self.assertEqual(render_plan(plan_topic('C++ y C#'), GENERAL_SYNTAX), ['c++ AND c#'])
+
+    def test_candidate_covid_family_keeps_its_declared_variants(self):
+        plan = plan_topic('COVID-19')
+        self.assertEqual(plan.groups[0].options, (
+            'covid-19',
+            'covid19',
+            'enfermedad por coronavirus de 2019',
+        ))
+
+    def test_candidate_ai_family_keeps_provenance(self):
+        plan = plan_topic('inteligencia artificial')
+        self.assertEqual(plan.groups[0].options, (
+            'inteligencia artificial',
+            'inteligencia de maquina',
+        ))
+        self.assertIn(
+            ('inteligencia artificial', 'inteligencia de maquina',
+             'es-artificial-intelligence'),
+            plan.provenance,
+        )
 
     def test_shared_population_is_required_for_each_alternative(self):
         plan = plan_topic('ansiedad o depresión en estudiantes')
@@ -95,6 +116,46 @@ class TopicPlanningTests(unittest.TestCase):
         self.assertEqual(chains[0], 'comprension lectora AND educacion primaria')
         self.assertEqual(chains[1], 'aprendizaje automatico AND educacion primaria')
         self.assertTrue(all('primaria' in chain for chain in chains))
+
+    def test_round_robin_gives_each_group_a_first_alternative(self):
+        plan = TopicPlan('dieta y población', (
+            Group(('dieta',), ('dieta', 'alimentación', 'patrón dietético')),
+            Group(('personas mayores',), ('personas mayores', 'adultos mayores')),
+        ))
+        syntax = {'operadores': {'AND': True, 'OR': False}, 'parentesis': False}
+
+        chains, trace = render_plan_with_trace(plan, syntax, limit=3)
+
+        self.assertEqual(chains, [
+            'dieta AND personas mayores',
+            'alimentación AND personas mayores',
+            'dieta AND adultos mayores',
+        ])
+        emitted_alternatives = [
+            row['group_index'] for row in trace
+            if row['kind'] == 'alternative' and row['status'] == 'emitted'
+        ]
+        self.assertEqual(emitted_alternatives, [0, 1])
+
+    def test_collision_is_discarded_before_capacity_is_consumed(self):
+        plan = TopicPlan('cáncer de mama en adultos mayores', (
+            Group(('cancer de mama',), ('cancer de mama', 'cáncer de mama')),
+            Group(('adultos mayores',), ('adultos mayores', 'personas mayores')),
+        ))
+        syntax = {'operadores': {'AND': True, 'OR': False}, 'parentesis': False}
+
+        chains, trace = render_plan_with_trace(plan, syntax, limit=2)
+
+        self.assertEqual(chains, [
+            'cancer de mama AND adultos mayores',
+            'cancer de mama AND personas mayores',
+        ])
+        collisions = [
+            row for row in trace
+            if row['status'] == 'discarded_collision_before_capacity'
+        ]
+        self.assertEqual(len(collisions), 1)
+        self.assertEqual(collisions[0]['collision_type'], 'legacy_content_signature')
 
     def test_no_and_support_is_not_invented(self):
         plan = plan_topic('aguas residuales con humedales construidos')
@@ -161,7 +222,19 @@ class TopicPlanningTests(unittest.TestCase):
     def test_vocabulary_is_explainable_and_not_editorial_data(self):
         version, families = vocabulary()
         self.assertTrue(version)
-        self.assertTrue(all(row['basis'] and set(row) == {'id', 'language', 'terms', 'basis'} for row in families))
+        self.assertTrue(all(
+            row['basis'] and {'id', 'language', 'terms', 'basis'} <= set(row)
+            for row in families
+        ))
+        drafts = [row for row in families if row.get('status') == 'draft']
+        self.assertEqual(len(drafts), 9)
+        self.assertTrue(all(row.get('review_required') is True for row in drafts))
+
+    def test_unreviewed_morphology_is_not_expanded(self):
+        for topic in ('colombia', 'posconflicto', 'confianza'):
+            with self.subTest(topic=topic):
+                plan = plan_topic(topic)
+                self.assertEqual(plan.groups[0].options, (topic,))
 
     def test_public_contract_enforces_three_per_platform(self):
         data = {'estado': 'informacion_insuficiente', 'mensaje': 'Orientación general.',

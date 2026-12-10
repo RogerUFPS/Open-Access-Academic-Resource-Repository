@@ -17,18 +17,10 @@ GGUF Q4_K_M existente y no demuestra equivalencia de calidad con Modal.
 
 ## Configuración
 
-Instalar el CLI en el entorno aislado del operador:
-
-```bash
-python3 -m venv .venv-modal
-.venv-modal/bin/pip install -U modal==1.7.0
-```
-
-Autenticación inicial si no existe un perfil:
-
-```bash
-.venv-modal/bin/modal setup
-```
+Ejecutar la CLI exclusivamente dentro de Docker, con `modal==1.7.0` y el
+perfil montado de solo lectura en `/root/.modal.toml`. No instalar herramientas
+ni guardar tokens en el host, worktree o evidencias. La autenticación inicial
+del perfil se realiza fuera de esta corrida si aún no existe.
 
 Desplegar el servidor:
 
@@ -45,12 +37,34 @@ realizarse desde el perfil Modal autenticado o desde un cliente que aplique el
 mecanismo de autenticación del despliegue. No publicar una URL pública ni
 compartir credenciales en trazas o informes.
 
-## Uso futuro
+## Dataset completo
 
-Las futuras ejecuciones del dataset deben usar Modal para el modo de prueba
-GPU. Los modos `local-qwen`, `stub` y `replay` permanecen disponibles y conservan
-su alcance original.
+La corrida canónica ejecuta el código del Agente dentro de una función GPU de
+Modal y vLLM en el mismo contenedor. No requiere publicar el servidor ni copiar
+tokens Proxy al endpoint. Debe ejecutarse desde el commit local exacto que se
+está evaluando:
+
+```bash
+Agent/tests/modal/modal_eval.sh evaluate \
+  --cases-file docs/agent-quality/07_DATASET_EVALUACION.md \
+  --snapshot-file quality-runs/<run-id>/catalog-binding/public-catalog-snapshot.json \
+  --output-file quality-runs/<run-id>/modal/modal-traces.jsonl \
+  --commit-sha <40-hex-commit>
+```
+
+La función ejecuta CASE-001…CASE-030 en secuencia, con conversación
+independiente y sin cargar las referencias del dataset en RAG. Conserva trazas
+JSONL y genera `modal-results.md` junto al archivo de salida. Los resultados
+semánticos requieren evaluación independiente; la ejecución técnica por sí
+sola no es aceptación.
+
+## Alcance
+
+El servidor OpenAI-compatible y los comandos `deploy`, `url` y `smoke` siguen
+disponibles para validaciones del servicio. La corrida `evaluate` es la vía
+canónica para el dataset completo. Los modos `local-qwen`, `stub` y `replay`
+conservan su alcance original.
 
 - `local-qwen`: hardware del propietario, ejecución real local.
-- `modal-qwen`: prueba rápida o dataset completo en GPU de Modal.
+- `modal-qwen`: Agente y modelo real en GPU de Modal.
 - `stub/replay`: integración técnica; no acredita calidad de generación.
