@@ -184,8 +184,10 @@ def evaluate_canonical_cases(cases_data: bytes, snapshot_data: bytes, commit_sha
 
     cases_path = Path("/tmp/modal-cases.md")
     snapshot_path = Path("/tmp/modal-catalog.json")
+    vllm_log_path = Path("/tmp/modal-vllm.log")
     cases_path.write_bytes(cases_data)
     snapshot_path.write_bytes(snapshot_data)
+    vllm_log = vllm_log_path.open("w", encoding="utf-8")
     process = subprocess.Popen(
         [
             "vllm", "serve", MODEL_NAME, "--host", "127.0.0.1",
@@ -193,14 +195,22 @@ def evaluate_canonical_cases(cases_data: bytes, snapshot_data: bytes, commit_sha
             "--enable-auto-tool-choice", "--tool-call-parser", "hermes",
             "--max-model-len", str(MAX_MODEL_LEN), "--uvicorn-log-level", "error",
         ],
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
+        stdout=vllm_log,
+        stderr=subprocess.STDOUT,
     )
+
+    def startup_diagnostics():
+        vllm_log.flush()
+        return vllm_log_path.read_text(encoding="utf-8", errors="replace")[-4000:]
+
     try:
         deadline = time.monotonic() + 20 * 60
         while time.monotonic() < deadline:
             if process.poll() is not None:
-                raise RuntimeError(f"vLLM exited before readiness ({process.returncode}).")
+                raise RuntimeError(
+                    f"vLLM exited before readiness ({process.returncode}). "
+                    f"Last startup logs: {startup_diagnostics()}"
+                )
             try:
                 with urllib.request.urlopen(
                     f"http://127.0.0.1:{VLLM_PORT}/health", timeout=10
@@ -209,7 +219,10 @@ def evaluate_canonical_cases(cases_data: bytes, snapshot_data: bytes, commit_sha
             except (urllib.error.URLError, urllib.error.HTTPError):
                 time.sleep(5)
         else:
-            raise TimeoutError("Modal vLLM did not become ready within 20 minutes.")
+            raise TimeoutError(
+                f"Modal vLLM did not become ready within 20 minutes. "
+                f"Last startup logs: {startup_diagnostics()}"
+            )
 
         gpu = subprocess.run(
             ["nvidia-smi", "--query-gpu=name", "--format=csv,noheader"],
@@ -267,6 +280,7 @@ def evaluate_canonical_cases(cases_data: bytes, snapshot_data: bytes, commit_sha
             except subprocess.TimeoutExpired:
                 process.kill()
                 process.wait(timeout=30)
+        vllm_log.close()
 
 
 def render_results(cases_path, traces_path, report_path, commit_sha):
