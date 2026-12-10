@@ -49,6 +49,12 @@ sus tokens. El runner valida el formato del SHA y fija el dataset, catálogo,
 perfil servido y proveedor; el coordinador comprueba que el SHA coincide con
 el HEAD limpio antes de lanzar la función.
 
+El snapshot debe provenir de `GET /api/agent/v1/snapshot/`, la vista pública
+canónica del Agente. No usar exportaciones raw de `/api/platforms/public/` y
+`/api/journals/public/`: su envoltura y campos no corresponden al contrato que
+consume el runtime. La función rechaza dataset o catálogo incompatibles antes
+de cargar el modelo o reservar GPU.
+
 ## Evidencia
 
 Guardar bajo `quality-runs/<run-id>/`:

@@ -34,6 +34,11 @@ imports sin descargar los pesos del modelo ni pedir GPU. La imagen usa `pip`
 para evitar la capa helper de uv en GHCR que bloqueó la corrida previa.
 Proceder a `evaluate` solo si el preflight termina con `status: ready`.
 
+El catálogo de entrada debe ser el snapshot canónico `AgentSnapshotView`
+(`GET /api/agent/v1/snapshot/`), no un scrape raw de plataformas y revistas.
+La función valida los 30 casos y el esquema del snapshot antes de iniciar vLLM
+o solicitar una GPU.
+
 Desplegar el servidor:
 
 ```bash

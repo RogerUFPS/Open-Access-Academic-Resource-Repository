@@ -187,6 +187,21 @@ def evaluate_canonical_cases(cases_data: bytes, snapshot_data: bytes, commit_sha
     vllm_log_path = Path("/tmp/modal-vllm.log")
     cases_path.write_bytes(cases_data)
     snapshot_path.write_bytes(snapshot_data)
+    from biblioteca_agent.catalog import _validate_snapshot
+    from canonical_run import run_canonical
+    from dataset import read_versioned
+    from harness import canonical, digest
+
+    _, selected_cases = read_versioned(cases_path, raw=cases_data)
+    if len(selected_cases) != 30:
+        raise ValueError("Modal evaluation requires the canonical 30 cases.")
+    snapshot = _validate_snapshot(json.loads(snapshot_data))
+    if set(snapshot) != {
+        "schema_version", "programas", "areas", "filtros", "plataformas", "revistas"
+    }:
+        raise ValueError("Catalog input is not the canonical Agent snapshot.")
+    catalog_hash = digest(canonical(snapshot))
+
     vllm_log = vllm_log_path.open("w", encoding="utf-8")
     process = subprocess.Popen(
         [
@@ -231,15 +246,11 @@ def evaluate_canonical_cases(cases_data: bytes, snapshot_data: bytes, commit_sha
         if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9 ._-]{1,80}", gpu):
             raise RuntimeError("Modal GPU identity could not be verified.")
 
-        from canonical_run import run_canonical
-        from harness import canonical, digest
-
-        snapshot = json.loads(snapshot_data)
         args = SimpleNamespace(
             cases_file=cases_path,
             snapshot_file=snapshot_path,
             catalog_origin="public_snapshot",
-            catalog_sha256=digest(canonical(snapshot)),
+            catalog_sha256=catalog_hash,
             technical=None,
             local_qwen=False,
             modal_qwen=True,
