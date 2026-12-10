@@ -18,9 +18,21 @@ GGUF Q4_K_M existente y no demuestra equivalencia de calidad con Modal.
 ## Configuración
 
 Ejecutar la CLI exclusivamente dentro de Docker, con `modal==1.7.0` y el
-perfil montado de solo lectura en `/root/.modal.toml`. No instalar herramientas
-ni guardar tokens en el host, worktree o evidencias. La autenticación inicial
-del perfil se realiza fuera de esta corrida si aún no existe.
+perfil montado de solo lectura en `/root/.modal.toml`. No imprimir ni copiar
+sus tokens. Desde la raíz del worktree limpio:
+
+```bash
+docker run --rm --network host --user 0:0 \
+  --mount type=bind,src="$PWD",dst=/repo,readonly \
+  --mount type=bind,src="$HOME/.modal.toml",dst=/root/.modal.toml,readonly \
+  --workdir /repo biblioteca-agent-api:latest sh -c \
+  'python -m pip install --no-cache-dir modal==1.7.0 && Agent/tests/modal/modal_eval.sh preflight'
+```
+
+`preflight` construye la imagen de evaluación y verifica dependencias e
+imports sin descargar los pesos del modelo ni pedir GPU. La imagen usa `pip`
+para evitar la capa helper de uv en GHCR que bloqueó la corrida previa.
+Proceder a `evaluate` solo si el preflight termina con `status: ready`.
 
 Desplegar el servidor:
 
@@ -41,8 +53,9 @@ compartir credenciales en trazas o informes.
 
 La corrida canónica ejecuta el código del Agente dentro de una función GPU de
 Modal y vLLM en el mismo contenedor. No requiere publicar el servidor ni copiar
-tokens Proxy al endpoint. Debe ejecutarse desde el commit local exacto que se
-está evaluando:
+tokens Proxy al endpoint. Utiliza hasta 16,384 tokens de contexto y enlaza
+vLLM a loopback. Debe ejecutarse desde el commit local exacto que se evalúa;
+verificar `git rev-parse HEAD` antes de invocarla:
 
 ```bash
 Agent/tests/modal/modal_eval.sh evaluate \
@@ -64,6 +77,10 @@ El servidor OpenAI-compatible y los comandos `deploy`, `url` y `smoke` siguen
 disponibles para validaciones del servicio. La corrida `evaluate` es la vía
 canónica para el dataset completo. Los modos `local-qwen`, `stub` y `replay`
 conservan su alcance original.
+
+El preflight y la corrida completa son efímeros. El volumen persistente se
+limita a las cachés de Hugging Face y vLLM; las trazas y el Markdown se escriben
+en la carpeta de evidencias montada desde Docker.
 
 - `local-qwen`: hardware del propietario, ejecución real local.
 - `modal-qwen`: Agente y modelo real en GPU de Modal.

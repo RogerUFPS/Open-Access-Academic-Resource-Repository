@@ -17,6 +17,7 @@ APP_NAME = "biblioteca-qwen-modal-tests"
 MODEL_NAME = "Qwen/Qwen3-4B-Instruct-2507"
 SERVED_MODEL_NAME = "biblioteca-qwen3-4b-instruct-2507"
 VLLM_PORT = 8000
+MAX_MODEL_LEN = 16_384
 AGENT_ROOT = Path(__file__).resolve().parents[2]
 EVALUATION_IMAGE_PATHS = (
     (AGENT_ROOT / "src", "/app/src"),
@@ -31,7 +32,7 @@ vllm_image = (
         add_python="3.12",
     )
     .entrypoint([])
-    .uv_pip_install(
+    .pip_install(
         "vllm==0.21.0",
         "transformers==5.8.1",
         "pydantic==2.12.5",
@@ -53,6 +54,34 @@ vllm_cache = modal.Volume.from_name(
 )
 
 app = modal.App(APP_NAME)
+
+
+@app.function(image=vllm_image, timeout=10 * 60)
+def preflight_eval_image():
+    from importlib.metadata import PackageNotFoundError, version
+    import platform
+    import sys
+
+    required = ("vllm", "transformers", "pydantic", "httpx", "openai", "yake")
+    installed = {}
+    for package in required:
+        try:
+            installed[package] = version(package)
+        except PackageNotFoundError as exc:
+            raise RuntimeError(f"Modal image is missing {package}.") from exc
+
+    sys.path[:0] = ["/app/tests/evaluation", "/app/src"]
+    from canonical_run import run_canonical
+    from biblioteca_agent.runtime import AgentRuntime
+
+    return {
+        "status": "ready",
+        "python": platform.python_version(),
+        "packages": installed,
+        "agent_import": AgentRuntime.__name__,
+        "canonical_runner": run_canonical.__name__,
+        "gpu_requested": False,
+    }
 
 
 @app.server(
@@ -87,7 +116,7 @@ class QwenServer:
             "--tool-call-parser",
             "hermes",
             "--max-model-len",
-            "81920",
+            str(MAX_MODEL_LEN),
             "--uvicorn-log-level",
             "info",
         ]
@@ -150,10 +179,10 @@ def evaluate_canonical_cases(cases_data: bytes, snapshot_data: bytes, commit_sha
     snapshot_path.write_bytes(snapshot_data)
     process = subprocess.Popen(
         [
-            "vllm", "serve", MODEL_NAME, "--host", "0.0.0.0",
+            "vllm", "serve", MODEL_NAME, "--host", "127.0.0.1",
             "--port", str(VLLM_PORT), "--served-model-name", SERVED_MODEL_NAME,
             "--enable-auto-tool-choice", "--tool-call-parser", "hermes",
-            "--max-model-len", "81920", "--uvicorn-log-level", "error",
+            "--max-model-len", str(MAX_MODEL_LEN), "--uvicorn-log-level", "error",
         ],
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
@@ -216,6 +245,7 @@ def evaluate_canonical_cases(cases_data: bytes, snapshot_data: bytes, commit_sha
             commit_sha=commit_sha,
             modal_gpu=gpu,
             modal_runtime="Modal GPU + vLLM",
+            max_model_len=MAX_MODEL_LEN,
             return_code=return_code,
         )
         lines[0] = json.dumps(manifest, ensure_ascii=False, allow_nan=False)
@@ -250,7 +280,20 @@ def render_results(cases_path, traces_path, report_path, commit_sha):
     rows = [json.loads(line) for line in traces_path.read_text(encoding="utf-8").splitlines()]
     if not rows or rows[0].get("modo") != "modal_qwen":
         raise ValueError("Trace file is missing the Modal manifest.")
-    manifest, traces = rows[0], {row.get("id"): row for row in rows[1:]}
+    manifest = rows[0]
+    if manifest.get("ids") != ids:
+        raise ValueError("Modal manifest does not declare the canonical 30 cases.")
+    traces = {}
+    last_index = -1
+    for row in rows[1:]:
+        case_id = row.get("id")
+        if case_id not in ids or case_id in traces:
+            raise ValueError("Trace file contains an unknown or duplicate case ID.")
+        index = ids.index(case_id)
+        if index <= last_index:
+            raise ValueError("Trace cases are not in canonical order.")
+        traces[case_id] = row
+        last_index = index
     completed = sum(
         bool(traces.get(case_id, {}).get("contrato_valido")) for case_id in ids
     )
@@ -309,6 +352,10 @@ async def main(
     import urllib.request
     import urllib.error
 
+    if mode == "preflight":
+        result = await preflight_eval_image.remote.aio()
+        print(json.dumps(result, ensure_ascii=False, sort_keys=True))
+        return
     if mode == "evaluate":
         if not (cases_file and snapshot_file and output_file):
             raise ValueError("Evaluation requires dataset, snapshot and output paths.")
@@ -333,7 +380,7 @@ async def main(
             raise SystemExit(result["return_code"])
         return
     if mode != "smoke":
-        raise ValueError("Mode must be 'smoke' or 'evaluate'.")
+        raise ValueError("Mode must be 'preflight', 'smoke' or 'evaluate'.")
 
     url = await QwenServer.get_url.aio()
     import os
