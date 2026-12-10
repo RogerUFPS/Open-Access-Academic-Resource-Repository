@@ -1,4 +1,5 @@
 """Regresiones CPU: reglas reales, clasificador/verificador controlados, sin red."""
+from collections import Counter
 import json
 import os
 from pathlib import Path
@@ -192,7 +193,9 @@ class FlowRegressionTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_yake_runs_once_for_multiple_platforms_without_titles(self):
         response, _ = await self.query('Inteligencia artificial para Ingeniería de Sistemas')
-        self.assertEqual(len(response['busquedas']), 2)
+        counts = Counter(row['plataforma_id'] for row in response['busquedas'])
+        self.assertEqual(set(counts), {3, 5})
+        self.assertTrue(all(1 <= count <= 3 for count in counts.values()))
         self.assertEqual(sum(n == 'yake_extract_keywords' for n, _ in self.executed), 1)
         self.assertFalse(any(n == 'get_platform_journal_title_unified' for n, _ in self.executed))
 

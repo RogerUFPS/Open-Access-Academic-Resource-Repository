@@ -1,6 +1,5 @@
 {
-  "version": "reviewed-equivalents-v1-exp-05",
-  "purpose": "Equivalencias lingüísticas explícitas. No acredita cobertura editorial; no se alimenta del RAG ni de conversaciones. Conserva todas las familias base sin cambios y añade únicamente las cuatro familias nuevas autorizadas.",
+  "version": "reviewed-equivalents-v1-exp-05+draft-exp-d-20261209",
   "families": [
     {"id": "es-bioplastics", "language": "es", "terms": ["bioplásticos", "bioplástico"], "basis": "Número gramatical del mismo material, sin identificar polímeros ni procesos concretos."},
     {"id": "es-microbial-fermentation", "language": "es", "terms": ["fermentación microbiana", "fermentación por microorganismos"], "basis": "Paráfrasis del agente del proceso; no sustituye microorganismos por bacterias, especies ni sustratos."},
@@ -21,6 +20,16 @@
     {"id": "pt-bioplastics", "language": "pt", "terms": ["bioplásticos", "bioplástico"], "basis": "Variação de número do mesmo material."},
     {"id": "pt-machine-learning", "language": "pt", "terms": ["aprendizado de máquina", "aprendizagem de máquina"], "basis": "Denominações portuguesas do mesmo conceito, sem ampliar para inteligência artificial."},
     {"id": "pt-web-applications", "language": "pt", "terms": ["aplicações web", "aplicação web"], "basis": "Variação de número da mesma categoria."},
-    {"id": "pt-databases", "language": "pt", "terms": ["banco de dados", "bancos de dados"], "basis": "Variação de número do mesmo conceito computacional; sem ampliar a sistema de informação."}
+    {"id": "pt-databases", "language": "pt", "terms": ["banco de dados", "bancos de dados"], "basis": "Variação de número do mesmo conceito computacional; sem ampliar a sistema de informação."},
+
+    {"id": "es-dieta-mediterranea", "language": "es", "terms": ["dieta mediterránea", "alimentación mediterránea"], "basis": "draft; descripción de procedencia excluida del replay.", "review_required": true, "status": "draft"},
+    {"id": "es-older-adults", "language": "es", "terms": ["adultos mayores", "personas mayores", "tercera edad", "persona de edad avanzada"], "basis": "draft; descripción de procedencia excluida del replay.", "review_required": true, "status": "draft"},
+    {"id": "es-artificial-intelligence", "language": "es", "terms": ["inteligencia artificial", "inteligencia de máquina"], "basis": "draft; descripción de procedencia excluida del replay.", "review_required": true, "status": "draft"},
+    {"id": "es-diagnostic-imaging", "language": "es", "terms": ["diagnóstico por imagen", "diagnóstico por la imagen", "imagen diagnóstica", "diagnóstico médico por imagen"], "basis": "draft; descripción de procedencia excluida del replay.", "review_required": true, "status": "draft"},
+    {"id": "es-breast-cancer", "language": "es", "terms": ["cáncer de mama", "cáncer mamario", "cáncer de la mama"], "basis": "draft; descripción de procedencia excluida del replay.", "review_required": true, "status": "draft"},
+    {"id": "es-covid19", "language": "es", "terms": ["COVID-19", "COVID19", "enfermedad por coronavirus de 2019"], "basis": "draft; descripción de procedencia excluida del replay.", "review_required": true, "status": "draft"},
+    {"id": "es-primary-health-care", "language": "es", "terms": ["atención primaria", "atención primaria de salud", "asistencia sanitaria de primer nivel"], "basis": "draft; descripción de procedencia excluida del replay.", "review_required": true, "status": "draft"},
+    {"id": "es-microplastics", "language": "es", "terms": ["microplásticos", "micropartículas de plástico"], "basis": "draft; descripción de procedencia excluida del replay.", "review_required": true, "status": "draft"},
+    {"id": "es-superconductivity", "language": "es", "terms": ["superconductores", "superconductividad"], "basis": "draft; descripción de procedencia excluida del replay.", "review_required": true, "status": "draft"}
   ]
 }

@@ -14,6 +14,13 @@ from test_rag_context import EXAMPLE
 from biblioteca_agent.relevance import area_evidence
 
 
+AI_FAMILY_TERMS = ("inteligencia artificial", "inteligencia de maquina")
+
+
+def has_ai_family_term(chain):
+    return any(term in chain for term in AI_FAMILY_TERMS)
+
+
 class ClassificationFlowTests(unittest.IsolatedAsyncioTestCase):
     async def test_invalid_area_evidence_is_dropped_without_losing_intent(self):
         runtime = AgentRuntime()
@@ -112,7 +119,7 @@ class ClassificationFlowTests(unittest.IsolatedAsyncioTestCase):
             prompt="Inteligencia artificial para Ingeniería de Sistemas",
             previous_prompt="Educación en inglés", previous_topic="educacion"))
         self.assertEqual(result["estado"], "ok")
-        self.assertTrue(all(s["cadena"] == "inteligencia artificial" for s in result["busquedas"]))
+        self.assertTrue(all(has_ai_family_term(s["cadena"]) for s in result["busquedas"]))
 
     async def test_classifier_cannot_select_entire_catalog_as_implicit_areas(self):
         with self.assertRaises(ValueError):
@@ -145,7 +152,7 @@ class ClassificationFlowTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["programas_seleccionados"][0]["id"], 12)
         self.assertEqual(result["programas_seleccionados"][0]["puntuacion"], 1)
         self.assertEqual({s["plataforma_id"] for s in result["busquedas"]}, {3, 5})
-        self.assertTrue(all(s["cadena"] == "inteligencia artificial" for s in result["busquedas"]))
+        self.assertTrue(all(has_ai_family_term(s["cadena"]) for s in result["busquedas"]))
         self.assertEqual(result["filtros_no_aplicados"], [])
         context = self.runtime.classify.await_args.args[1]
         self.assertEqual(context["rag"], [])
@@ -184,8 +191,10 @@ class ClassificationFlowTests(unittest.IsolatedAsyncioTestCase):
         result = await self.runtime.run(QueryRequest(prompt="Inteligencia artificial para Ingeniería de Sistemas en español"))
         self.assertEqual(result["estado"], "ok")
         chains = {s["plataforma_id"]: s["cadena"] for s in result["busquedas"]}
-        self.assertEqual(chains[3], "inteligencia artificial AND la(es)")
-        self.assertEqual(chains[5], "inteligencia artificial")
+        self.assertTrue(has_ai_family_term(chains[3]))
+        self.assertIn("la(es)", chains[3])
+        self.assertTrue(has_ai_family_term(chains[5]))
+        self.assertNotIn("la(es)", chains[5])
         self.assertEqual([f["plataforma_id"] for f in result["filtros_no_aplicados"]], [5])
 
     async def test_fabricated_filter_evidence_cannot_enter_search(self):
@@ -193,7 +202,7 @@ class ClassificationFlowTests(unittest.IsolatedAsyncioTestCase):
             filtros=[{"id": 1, "valor": ["es"], "evidencia": "inteligencia artificial"}])
         result = await self.runtime.run(QueryRequest(prompt="inteligencia artificial"))
         self.assertEqual(result["estado"], "ok")
-        self.assertTrue(all(s["cadena"] == "inteligencia artificial" for s in result["busquedas"]))
+        self.assertTrue(all(has_ai_family_term(s["cadena"]) for s in result["busquedas"]))
         self.assertEqual(result["filtros_no_aplicados"], [])
 
     async def test_spanish_and_year_range_come_from_prompt_not_model(self):
@@ -201,7 +210,8 @@ class ClassificationFlowTests(unittest.IsolatedAsyncioTestCase):
         result = await self.runtime.run(QueryRequest(prompt="Inteligencia artificial para Ingeniería de Sistemas en español entre 2020 y 2025"))
         self.assertEqual(result["estado"], "ok")
         scielo = next(s for s in result["busquedas"] if s["plataforma_id"] == 3)
-        self.assertEqual(scielo["cadena"], "inteligencia artificial AND la(es)")
+        self.assertTrue(has_ai_family_term(scielo["cadena"]))
+        self.assertIn("la(es)", scielo["cadena"])
         self.assertEqual({f["filtro"] for f in result["filtros_no_aplicados"]}, {"Idioma", "Fecha de publicación"})
 
     async def test_language_as_research_subject_is_not_a_language_filter(self):
@@ -242,7 +252,7 @@ class ClassificationFlowTests(unittest.IsolatedAsyncioTestCase):
         self.runtime.classify.return_value = Intent(tipo='buscar_literatura', tema='otra cosa inventada', idioma='es', es_seguimiento=True)
         result = await self.runtime.run(QueryRequest(prompt='Ahora sin restricción de idioma, conserva el mismo tema', previous_prompt='Inteligencia artificial para Ingeniería de Sistemas en español', previous_topic='inteligencia artificial'))
         self.assertEqual(result['estado'], 'ok')
-        self.assertTrue(all(s['cadena'] == 'inteligencia artificial' for s in result['busquedas']))
+        self.assertTrue(all(has_ai_family_term(s['cadena']) for s in result['busquedas']))
 
     async def test_new_request_with_temporal_marker_drops_old_program_and_filters(self):
         self.runtime.classify.return_value.es_seguimiento = True
@@ -387,7 +397,7 @@ class ClassificationFlowTests(unittest.IsolatedAsyncioTestCase):
         self.runtime.classify.return_value.es_seguimiento = True
         result = await self.runtime.run(QueryRequest(prompt="Y desde 2023", previous_prompt="Inteligencia artificial para Ingeniería de Sistemas", previous_topic="inteligencia artificial"))
         self.assertEqual(result["estado"], "ok")
-        self.assertTrue(all("inteligencia artificial" in s["cadena"] for s in result["busquedas"]))
+        self.assertTrue(all(has_ai_family_term(s["cadena"]) for s in result["busquedas"]))
         self.assertTrue(result["filtros_no_aplicados"])
 
     async def test_language_list_and_year_range_are_grounded(self):
@@ -410,7 +420,10 @@ class ClassificationFlowTests(unittest.IsolatedAsyncioTestCase):
         result = await self.runtime.run(QueryRequest(prompt="Y en inglés", previous_prompt="Inteligencia artificial para Ingeniería de Sistemas en español"))
         self.assertEqual(result["estado"], "ok")
         self.assertEqual(result["programas_seleccionados"][0]["id"], 12)
-        self.assertTrue(any(s["cadena"] == "inteligencia artificial AND la(en)" for s in result["busquedas"]))
+        self.assertTrue(any(
+            has_ai_family_term(s["cadena"]) and "la(en)" in s["cadena"]
+            for s in result["busquedas"]
+        ))
 
     async def test_broken_script_retries_once_and_returns_controlled_error(self):
         with patch("biblioteca_agent.runtime.run_script", return_value={"error": "unavailable"}) as runner:

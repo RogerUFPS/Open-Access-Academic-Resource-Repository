@@ -9,6 +9,7 @@ from functools import lru_cache
 from itertools import product
 import json
 import re
+import unicodedata
 
 from .config import RESOURCES_DIR
 from .search import build_topic_query
@@ -97,19 +98,24 @@ def _split(text, language):
     return [part for part in parts if part]
 
 
+# EXP-B: no derivar plurales por heurística. Solo se admiten variantes
+# morfológicas revisadas explícitamente, con la misma exigencia que una
+# familia de equivalencias. El mapa se deja vacío en el sandbox: sin revisión
+# humana no se emite ninguna variante.
+REVIEWED_PLURALS = {}
+
+
 def _plural_variant(term, language):
+    """Devuelve solo una variante morfológica revisada, nunca una derivada.
+
+    La heurística anterior generaba `colombias`, `posconflictos` y `confianzas`
+    (nombres propios/abstractos). Sin entrada en REVIEWED_PLURALS se conserva
+    el original.
+    """
     word = term.strip()
-    if not word or ' ' in word or not word.isalpha():
+    if not word:
         return None
-    if language in ('es', 'pt'):
-        if len(word) >= 4 and word[-1] in 'aeiouáéíóú':
-            return word + 's'
-        return None
-    if language == 'en':
-        if len(word) >= 4 and word.endswith('y') and word[-2] not in 'aeiouy':
-            return word[:-1] + 'ies'
-        return None
-    return None
+    return REVIEWED_PLURALS.get((language, word))
 
 
 def _expand(text, language):
@@ -176,10 +182,62 @@ def plan_topic(topic, concepts=(), *, language='es', proposals=(), keywords=()):
 
 
 def render_plan(plan, syntax, *, limit=3):
-    """No truncar alternativas del usuario para hacer sitio a sinónimos."""
+    """Renderiza mediante la política de asignación V1."""
+    chains, _ = render_plan_with_trace(plan, syntax, limit=limit)
+    return chains
+
+
+_SIGNATURE_STOPWORDS = set(
+    "de del la el las los en para por y e con sobre al a un una "
+    "and or in for of the with on ou em o".split()
+)
+
+
+def _signature_tokens(value):
+    """Replica la tokenización histórica del detector de contenido."""
+    decomposed = unicodedata.normalize("NFKD", value.casefold())
+    without_marks = "".join(
+        char for char in decomposed if not unicodedata.combining(char)
+    )
+    tokens = re.findall(r"\w+(?:(?:[./-]\w+)|[+#]+)*", without_marks)
+    return tuple(sorted(token for token in tokens if token not in _SIGNATURE_STOPWORDS))
+
+
+def _surface_key(value):
+    """Clave observacional de grafía; no reescribe el texto emitido."""
+    decomposed = unicodedata.normalize("NFKD", value.casefold())
+    without_marks = "".join(
+        char for char in decomposed if not unicodedata.combining(char)
+    )
+    return "".join(char for char in without_marks if char.isalnum())
+
+
+def _collision_keys(chain):
+    parts = []
+    for part in chain.split(" AND "):
+        part = part.strip()
+        if part and not re.fullmatch(r"[\w.]+:\S+", part):
+            parts.append(part)
+    content = " AND ".join(parts) if parts else chain
+    return _signature_tokens(content), _surface_key(content)
+
+
+def render_plan_with_trace(plan, syntax, *, limit=3):
+    """Asigna cupos con colisiones previas y ronda por grupo.
+
+    El texto original de cada opción se conserva. Las claves normalizadas se
+    usan solo para comparar candidatos; no se usan como texto de salida.
+    """
     limit = max(1, min(3, limit))
     if plan.opaque:
-        return [plan.topic]
+        chain = plan.topic
+        signature, surface = _collision_keys(chain)
+        return [chain], [{
+            "candidate_order": 0, "group_index": None, "option": chain,
+            "chain": chain, "legacy_signature": list(signature),
+            "surface_key": surface, "collision_of": None,
+            "collision_type": None, "status": "emitted",
+        }]
     operators = syntax.get('operadores', {})
     joiner = ' AND ' if operators.get('AND') else ' '
     if operators.get('OR') and syntax.get('parentesis'):
@@ -189,21 +247,104 @@ def render_plan(plan, syntax, *, limit=3):
             # Reservar espacio para filtros sin cortar conceptos originales.
             chain = joiner.join('(' + ' OR '.join(group.originals) + ')' if len(group.originals) > 1
                                 else group.originals[0] for group in plan.groups)
-        return [chain]
+        signature, surface = _collision_keys(chain)
+        return [chain], [{
+            "candidate_order": 0, "group_index": None, "option": chain,
+            "chain": chain, "legacy_signature": list(signature),
+            "surface_key": surface, "collision_of": None,
+            "collision_type": None, "status": "emitted",
+        }]
     required = 1
     for group in plan.groups:
         required *= len(group.originals)
     if required > limit:
-        return [plan.topic]  # Conservar todo el alcance; avisar del límite.
+        chain = plan.topic
+        signature, surface = _collision_keys(chain)
+        return [chain], [{
+            "candidate_order": 0, "group_index": None, "option": chain,
+            "chain": chain, "legacy_signature": list(signature),
+            "surface_key": surface, "collision_of": None,
+            "collision_type": None, "status": "emitted",
+            "note": "required_original_combinations_exceed_limit",
+        }]
     combinations = list(product(*(group.originals for group in plan.groups)))
+    candidates = [
+        {"parts": parts, "group_index": None, "option": None, "kind": "original"}
+        for parts in combinations
+    ]
     base = combinations[0]
-    # Variar grupos diferentes antes de gastar el cupo en combinaciones.
-    for index, group in enumerate(plan.groups):
-        for option in group.options:
-            candidate = base[:index] + (option,) + base[index+1:]
-            if candidate not in combinations:
-                combinations.append(candidate)
-    return list(dict.fromkeys(joiner.join(parts) for parts in combinations))[:limit]
+    # Round-robin: primera alternativa de cada grupo antes de una segunda.
+    group_alternatives = [
+        [option for option in group.options if option not in group.originals]
+        for group in plan.groups
+    ]
+    max_alternatives = max(
+        (len(options) for options in group_alternatives), default=0
+    )
+    for round_index in range(max_alternatives):
+        for index, alternatives in enumerate(group_alternatives):
+            if round_index >= len(alternatives):
+                continue
+            option = alternatives[round_index]
+            candidate = base[:index] + (option,) + base[index + 1:]
+            if not any(row["parts"] == candidate for row in candidates):
+                candidates.append({
+                    "parts": candidate, "group_index": index,
+                    "option": option, "kind": "alternative",
+                    "round_index": round_index + 1,
+                })
+
+    chains = []
+    trace = []
+    seen_legacy = {}
+    seen_surface = {}
+    seen_exact = {}
+    for order, candidate in enumerate(candidates):
+        chain = joiner.join(candidate["parts"])
+        signature, surface = _collision_keys(chain)
+        exact_duplicate = chain in seen_exact
+        legacy_collision = seen_legacy.get(signature)
+        surface_collision = seen_surface.get(surface)
+        collision_type = (
+            "legacy_content_signature" if legacy_collision is not None
+            else "surface_normalization" if surface_collision is not None
+            else "exact_string" if exact_duplicate
+            else None
+        )
+        collision_of = (
+            legacy_collision if legacy_collision is not None
+            else surface_collision if surface_collision is not None
+            else seen_exact.get(chain) if exact_duplicate
+            else None
+        )
+        if collision_type:
+            status = "discarded_collision_before_capacity"
+        elif len(chains) >= limit:
+            status = "not_emitted_capacity"
+        else:
+            status = "emitted"
+            chains.append(chain)
+        trace.append({
+            "candidate_order": order,
+            "kind": candidate["kind"],
+            "round_index": candidate.get("round_index"),
+            "group_index": candidate["group_index"],
+            "option": candidate["option"],
+            "chain": chain,
+            "legacy_signature": list(signature),
+            "surface_key": surface,
+            "collision_of": collision_of,
+            "collision_type": collision_type,
+            "status": status,
+        })
+        if not collision_type:
+            if signature not in seen_legacy:
+                seen_legacy[signature] = order
+            if surface not in seen_surface:
+                seen_surface[surface] = order
+            if chain not in seen_exact:
+                seen_exact[chain] = order
+    return chains, trace
 
 
 def plan_notes(plan, syntax):
