@@ -18,12 +18,15 @@ MODEL_NAME = "Qwen/Qwen3-4B-Instruct-2507"
 SERVED_MODEL_NAME = "biblioteca-qwen3-4b-instruct-2507"
 VLLM_PORT = 8000
 MAX_MODEL_LEN = 16_384
-AGENT_ROOT = Path(__file__).resolve().parents[2]
-EVALUATION_IMAGE_PATHS = (
-    (AGENT_ROOT / "src", "/app/src"),
-    (AGENT_ROOT / "scripts", "/app/scripts"),
-    (AGENT_ROOT / "resources", "/app/resources"),
-    (AGENT_ROOT / "tests/evaluation", "/app/tests/evaluation"),
+AGENT_ROOT = next(
+    (
+        parent
+        for parent in Path(__file__).resolve().parents
+        if parent.name == "Agent"
+        and (parent / "src/biblioteca_agent").is_dir()
+        and (parent / "tests/evaluation").is_dir()
+    ),
+    None,
 )
 
 vllm_image = (
@@ -41,8 +44,14 @@ vllm_image = (
         "yake==0.4.8",
     )
 )
-for local_path, remote_path in EVALUATION_IMAGE_PATHS:
-    vllm_image = vllm_image.add_local_dir(local_path, remote_path=remote_path)
+if AGENT_ROOT is not None:
+    for local_path, remote_path in (
+        (AGENT_ROOT / "src", "/app/src"),
+        (AGENT_ROOT / "scripts", "/app/scripts"),
+        (AGENT_ROOT / "resources", "/app/resources"),
+        (AGENT_ROOT / "tests/evaluation", "/app/tests/evaluation"),
+    ):
+        vllm_image = vllm_image.add_local_dir(local_path, remote_path=remote_path)
 
 hf_cache = modal.Volume.from_name(
     "biblioteca-huggingface-cache",
