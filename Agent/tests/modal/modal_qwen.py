@@ -34,11 +34,9 @@ vllm_image = (
     .uv_pip_install(
         "vllm==0.21.0",
         "transformers==5.8.1",
-        "fastapi==0.115.12",
         "pydantic==2.12.5",
         "httpx==0.28.1",
         "openai==3.55.1",
-        "uvicorn==0.34.2",
         "yake==0.4.8",
     )
 )
