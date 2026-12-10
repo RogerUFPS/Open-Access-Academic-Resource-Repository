@@ -1,4 +1,4 @@
-"""Evaluación explícita desde el contenedor Backend. No persiste chats ni cambia modelos."""
+"""Evaluación explícita: Backend (legado), replay de salida o runtime aislado."""
 import argparse
 import hashlib
 from concurrent.futures import ThreadPoolExecutor
@@ -15,20 +15,63 @@ from scoring import score
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--snapshot-file', type=Path, help='Catálogo público grabado; evita consultar la base de datos.')
-    parser.add_argument('--cases-file', type=Path, default=Path(__file__).with_name('cases.json'))
+    parser.add_argument('--cases-file', type=Path)
     parser.add_argument('--model', choices=['qwen', 'qwen3', 'qwen35'], default='qwen')
-    parser.add_argument('--group', choices=['ajuste', 'reservado', 'todos'], default='ajuste')
+    parser.add_argument('--group', choices=['ajuste', 'reservado', 'todos'])
     parser.add_argument('--ids', default='')
     parser.add_argument('--workers', type=int, choices=[1, 2], default=1)
-    parser.add_argument('--live', action='store_true', help='Autoriza llamadas al endpoint configurado, local o remoto.')
-    parser.add_argument('--replay', type=Path, help='JSONL de respuestas grabadas; evalúa sin Backend ni inferencia.')
-    parser.add_argument('--max-cases', type=int, default=8, help='Máximo de consultas de esta ejecución (1..100).')
-    parser.add_argument('--timeout', type=int, default=900, help='Límite por consulta, incluido arranque en frío (1..900 s).')
+    modes = parser.add_mutually_exclusive_group(required=True)
+    modes.add_argument('--live', action='store_true', help='Modo legado: autoriza llamadas al endpoint configurado.')
+    modes.add_argument('--replay', type=Path, help='Modo legado: puntúa JSONL de salidas, no reinyecta inferencia.')
+    modes.add_argument('--stub', type=Path, help='Fixture estructurado; runtime local con catálogo y RAG fijados.')
+    modes.add_argument('--technical', type=Path, help='30 IDs canónicos; inferencia sintética y catálogo fijado.')
+    modes.add_argument('--local-qwen', action='store_true', help='Runtime canónico; Qwen en loopback literal.')
+    modes.add_argument('--modal-qwen', action='store_true', help='Runtime canónico ejecutado en Modal GPU.')
+    parser.add_argument('--catalog-origin', choices=['public_snapshot', 'synthetic_fixture'])
+    parser.add_argument('--catalog-sha256')
+    parser.add_argument('--gguf-sha256', help='Huella del artefacto local verificado por el operador.')
+    parser.add_argument('--rag-metadata', type=Path, help='Metadatos y huella agregada RAG; no es replay.')
+    parser.add_argument('--rag-context-stdin', action='store_true', help='Ejemplos preseleccionados efímeros autorizados.')
+    parser.add_argument('--rag-local-producer', action='store_true', help='Exige pipe local v2 verificado para la muestra.')
+    parser.add_argument('--review-socket', type=Path, help='Canal Unix efímero de revisión local de cadenas.')
+    parser.add_argument('--case-deadline', type=int, help='Límite opcional del runtime por caso en segundos (1..14400).')
+    parser.add_argument('--max-cases', type=int, help='Máximo (1..100); 30 técnico, 8 otros modos por defecto.')
+    parser.add_argument('--timeout', type=int, help='Límite legado por consulta, incluido arranque en frío (1..900 s).')
     args = parser.parse_args()
-    if args.live == bool(args.replay):
-        parser.error('Seleccione --replay ARCHIVO (sin inferencia) o --live explícitamente.')
+    canonical_mode = bool(args.technical or args.local_qwen or args.modal_qwen)
+    if args.max_cases is None:
+        args.max_cases = 30 if args.technical or args.modal_qwen else 8
     if not 1 <= args.max_cases <= 100:
         parser.error('--max-cases debe estar entre 1 y 100')
+    if canonical_mode:
+        if args.group is not None or args.timeout is not None:
+            parser.error('Los modos canónicos no usan --group ni --timeout; use --ids o --case-deadline.')
+        import asyncio
+        import logging
+        logging.disable(logging.CRITICAL)
+        try:
+            from canonical_run import run_canonical
+            return asyncio.run(run_canonical(args))
+        except Exception as exc:
+            # SDK/settings/validation exceptions may embed private inputs. Never print them.
+            parser.exit(2, f'Entrada o ejecución canónica rechazada ({type(exc).__name__}).\n')
+    if any(value is not None and value is not False for value in
+           (args.catalog_origin, args.catalog_sha256, args.gguf_sha256, args.rag_metadata,
+            args.rag_context_stdin, args.rag_local_producer, args.review_socket, args.case_deadline)):
+        parser.error('Las opciones de fijación canónica requieren --technical, --local-qwen o --modal-qwen.')
+    args.group = args.group or 'ajuste'
+    args.timeout = 900 if args.timeout is None else args.timeout
+    if args.stub:
+        if not (args.cases_file and args.snapshot_file and args.ids):
+            parser.error('--stub requiere --cases-file versionado, --snapshot-file y --ids explícitos.')
+        import asyncio
+        from harness import run_stub
+        try:
+            return asyncio.run(run_stub(args))
+        except (ValueError, OSError, KeyError, TypeError) as exc:
+            # No incluir texto arbitrario del fixture, rutas o argumentos de errores.
+            parser.error(f'Entrada incompatible con el harness ({type(exc).__name__}).')
+    args.cases_file = args.cases_file or Path(__file__).with_name('cases.json')
     if args.replay:
         cases = {c['id']: c for c in json.loads(args.cases_file.read_text())['casos']}
         selected = set(args.ids.split(',')) if args.ids else None
@@ -132,4 +175,4 @@ def main():
 
 
 if __name__ == '__main__':
-    main()
+    sys.exit(main())

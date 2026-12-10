@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "synthetic": true,
+  "dataset_sha256": "1e095d213bb176c0062c8a545588fc29a0bda5f0fc9f1b97bafb09ae6073bb48",
+  "catalog_digest": "71413d4a69453085d2fb5cd768a1de1d1a7a7bf853cccffc25807e0a448c2be7",
+  "cases": {
+    "CASE-002": {
+      "rag_examples": [{
+        "id":"fixture-guide-1","revision_id":9907,"stage":"clarification","scope":"general","language":"es",
+        "prompt":"Fixture de comportamiento, no editorial","context":{},"respuesta":{},
+        "notas":"FIXTURE_REDACTION_SENTINEL","similarity":0.9
+      }],
+      "steps": [
+        {
+          "tool": "classify_intent",
+          "completion": {"id":"stub-1","object":"chat.completion","created":1,"model":"stub",
+            "choices":[{"index":0,"finish_reason":"length","message":{"role":"assistant","content":null}}]}
+        },
+        {
+          "tool": "classify_intent",
+          "completion": {"id":"stub-2","object":"chat.completion","created":1,"model":"stub",
+            "choices":[{"index":0,"finish_reason":"tool_calls","message":{"role":"assistant","tool_calls":[
+              {"id":"stub-intent","type":"function","function":{"name":"classify_intent",
+                "arguments":"{\"tipo\":\"buscar_literatura\",\"tema\":\"Inteligencia artificial en diagnóstico por imagen de cáncer de mama.\",\"idioma\":\"es\",\"requiere_aclaracion\":false,\"aclaracion\":\"\",\"aspecto_aclaracion\":\"\"}"}}
+            ]}}]}
+        },
+        {
+          "tool": "verify_relevance",
+          "completion": {"id":"stub-3","object":"chat.completion","created":1,"model":"stub",
+            "choices":[{"index":0,"finish_reason":"tool_calls","message":{"role":"assistant","tool_calls":[
+              {"id":"stub-reading","type":"function","function":{"name":"verify_relevance",
+                "arguments":"{\"aspectos\":[{\"texto\":\"inteligencia artificial\",\"rol\":\"objeto\",\"dominio\":\"ciencia de la computación\"}]}"}}
+            ]}}]}
+        }
+      ]
+    },
+    "CASE-026": {
+      "rag_examples": [],
+      "steps": [
+        {
+          "tool": "classify_intent",
+          "completion": {"id":"stub-4","object":"chat.completion","created":1,"model":"stub",
+            "choices":[{"index":0,"finish_reason":"tool_calls","message":{"role":"assistant","tool_calls":[
+              {"id":"stub-intent","type":"function","function":{"name":"classify_intent",
+                "arguments":"{\"tipo\":\"buscar_literatura\",\"tema\":\"Superconductores de alta temperatura.\",\"idioma\":\"es\",\"requiere_aclaracion\":false,\"aclaracion\":\"\",\"aspecto_aclaracion\":\"\"}"}}
+            ]}}]}
+        },
+        {
+          "tool": "verify_relevance",
+          "completion": {"id":"stub-5","object":"chat.completion","created":1,"model":"stub",
+            "choices":[{"index":0,"finish_reason":"tool_calls","message":{"role":"assistant","tool_calls":[
+              {"id":"stub-reading","type":"function","function":{"name":"verify_relevance",
+                "arguments":"{\"aspectos\":[{\"texto\":\"superconductores de alta temperatura\",\"rol\":\"objeto\",\"dominio\":\"otra disciplina\"}]}"}}
+            ]}}]}
+        }
+      ]
+    }
+  }
+}
