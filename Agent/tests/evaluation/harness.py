@@ -162,13 +162,23 @@ async def trace_case(request, runtime, snapshot_file, *, fixture_rag=False, revi
     path_token = catalog_path.set(snapshot_file)
     try:
         result = RecommendationResponse.model_validate(await runtime.run(request))
+        expose_chains = (runtime.mode == 'modal_qwen' and not fixture_rag
+                         and not request.rag_examples and not details.get('rag'))
+        chains = []
+        for search in result.busquedas:
+            row = {'plataforma_id': search.plataforma_id, 'caracteres': len(search.cadena)}
+            if expose_chains:
+                row['cadena'] = search.cadena
+            chains.append(row)
         output = {'estado': result.estado,
                   'programas': [{'id': p.id, 'puntuacion': p.puntuacion} for p in result.programas_seleccionados],
                   'plataformas_ordenadas': list(dict.fromkeys(s.plataforma_id for s in result.busquedas)),
-                  'cadenas': [{'plataforma_id': s.plataforma_id, 'caracteres': len(s.cadena)} for s in result.busquedas],
+                  'cadenas': chains,
                   'filtros_no_aplicados': len(result.filtros_no_aplicados)}
-        trace = {'proveedor': 'StubClient' if runtime.mode == 'stub' else 'llama.cpp_local',
-                'modelo_solicitado': model.served_model if fixture_rag else model.name if runtime.mode == 'local_qwen' else None,
+        provider = {'stub': 'StubClient', 'local_qwen': 'llama.cpp_local',
+                    'modal_qwen': 'Modal GPU'}[runtime.mode]
+        trace = {'proveedor': provider,
+                'modelo_solicitado': model.served_model if runtime.mode in ('local_qwen', 'modal_qwen') else None,
                 'plantilla_clasificacion_sha256': digest(runtime.runtime_prompt.encode()),
                 'modo_clasificacion': runtime.classification_mode,
                 'contexto_y_prompt': ('construidos_por_runtime; contenido_omitido'

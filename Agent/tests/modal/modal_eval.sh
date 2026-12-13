@@ -5,19 +5,15 @@ ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/../../.." && pwd)"
 DOCKER="${DOCKER:-docker}"
 MODAL_CLI_IMAGE="${MODAL_CLI_IMAGE:-biblioteca-agent-api:latest}"
 MODAL_CONFIG_FILE="${MODAL_CONFIG_FILE:-$HOME/.modal.toml}"
-APP="$ROOT/Agent/tests/modal/modal_qwen.py"
+APP=/workspace/Agent/tests/modal/modal_qwen.py
 
 if [ "$#" -lt 1 ]; then
-  echo "Uso: modal_eval.sh deploy|url|smoke" >&2
+  echo "Uso: modal_eval.sh preflight|deploy|url|smoke|evaluate [opciones]" >&2
   exit 2
 fi
 
 ACTION="$1"
 shift
-if [ "$#" -gt 0 ]; then
-  echo "La accion no admite argumentos adicionales." >&2
-  exit 2
-fi
 
 if [ ! -r "$MODAL_CONFIG_FILE" ]; then
   echo "No se puede leer el perfil Modal configurado." >&2
@@ -25,14 +21,24 @@ if [ ! -r "$MODAL_CONFIG_FILE" ]; then
 fi
 
 case "$ACTION" in
+  preflight)
+    [ "$#" -eq 0 ] || { echo "preflight no admite argumentos." >&2; exit 2; }
+    set -- run "$APP" --mode preflight
+    ;;
   deploy)
-    set -- deploy --stream-logs /workspace/Agent/tests/modal/modal_qwen.py
+    [ "$#" -eq 0 ] || { echo "deploy no admite argumentos." >&2; exit 2; }
+    set -- deploy --stream-logs "$APP"
     ;;
   url)
+    [ "$#" -eq 0 ] || { echo "url no admite argumentos." >&2; exit 2; }
     set -- app info biblioteca-qwen-modal-tests
     ;;
   smoke)
-    set -- run /workspace/Agent/tests/modal/modal_qwen.py
+    [ "$#" -eq 0 ] || { echo "smoke no admite argumentos." >&2; exit 2; }
+    set -- run "$APP"
+    ;;
+  evaluate)
+    set -- run "$APP" --mode evaluate "$@"
     ;;
   *)
     echo "Accion no soportada: $ACTION" >&2

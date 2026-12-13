@@ -26,6 +26,7 @@ def main():
     modes.add_argument('--stub', type=Path, help='Fixture estructurado; runtime local con catálogo y RAG fijados.')
     modes.add_argument('--technical', type=Path, help='30 IDs canónicos; inferencia sintética y catálogo fijado.')
     modes.add_argument('--local-qwen', action='store_true', help='Runtime canónico; Qwen en loopback literal.')
+    modes.add_argument('--modal-qwen', action='store_true', help='Runtime canónico ejecutado en Modal GPU.')
     parser.add_argument('--catalog-origin', choices=['public_snapshot', 'synthetic_fixture'])
     parser.add_argument('--catalog-sha256')
     parser.add_argument('--gguf-sha256', help='Huella del artefacto local verificado por el operador.')
@@ -37,9 +38,9 @@ def main():
     parser.add_argument('--max-cases', type=int, help='Máximo (1..100); 30 técnico, 8 otros modos por defecto.')
     parser.add_argument('--timeout', type=int, help='Límite legado por consulta, incluido arranque en frío (1..900 s).')
     args = parser.parse_args()
-    canonical_mode = bool(args.technical or args.local_qwen)
+    canonical_mode = bool(args.technical or args.local_qwen or args.modal_qwen)
     if args.max_cases is None:
-        args.max_cases = 30 if args.technical else 8
+        args.max_cases = 30 if args.technical or args.modal_qwen else 8
     if not 1 <= args.max_cases <= 100:
         parser.error('--max-cases debe estar entre 1 y 100')
     if canonical_mode:
@@ -57,7 +58,7 @@ def main():
     if any(value is not None and value is not False for value in
            (args.catalog_origin, args.catalog_sha256, args.gguf_sha256, args.rag_metadata,
             args.rag_context_stdin, args.rag_local_producer, args.review_socket, args.case_deadline)):
-        parser.error('Las opciones de fijación canónica requieren --technical o --local-qwen.')
+        parser.error('Las opciones de fijación canónica requieren --technical, --local-qwen o --modal-qwen.')
     args.group = args.group or 'ajuste'
     args.timeout = 900 if args.timeout is None else args.timeout
     if args.stub:

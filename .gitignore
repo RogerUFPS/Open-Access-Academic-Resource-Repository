@@ -8,5 +8,7 @@ Postgres/.roles.env
 ./Agent_N/
 ./guia_implementacion_chat.md
 /Backend/apps/platforms/tests/PRUEBAS.md
-./quality-runs/
-./docs/
+
+# Documentación local: no se publica en GitHub
+/docs/
+/quality-runs/

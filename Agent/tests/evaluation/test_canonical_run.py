@@ -17,7 +17,11 @@ from biblioteca_agent.model import model, ModelDefinition
 from canonical_run import QUICK, LocalQwenRuntime, local_endpoint, rag_inputs, run_canonical, select_cases
 from dataset import IDS
 from harness import StubClient, canonical, digest, safe_inference_usage
-from test_harness import CATALOG, DATASET, STUB
+
+
+DATASET = Path('/quality-docs/07_DATASET_EVALUACION.md')
+CATALOG = Path('/app/tests/fixtures/harness_catalog.json')
+STUB = Path('/app/tests/fixtures/harness_stub.json')
 
 
 def options(**overrides):
@@ -112,6 +116,38 @@ class CanonicalTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(payload['temperature'], 0)
             self.assertEqual(payload['max_tokens'], 768)
             self.assertFalse(payload['parallel_tool_calls'])
+
+    async def test_modal_mode_runs_only_through_loopback_and_marks_gpu_provider(self):
+        args = options(local_qwen=False, modal_qwen=True, gguf_sha256=None, ids='CASE-001')
+        seen = []
+        make_client = httpx.AsyncClient
+
+        def respond(request):
+            self.assertEqual(str(request.url), 'http://127.0.0.1:8123/v1/chat/completions')
+            self.assertEqual(request.headers['Connection'], 'close')
+            payload = json.loads(request.content)
+            self.assertEqual(payload['model'], 'biblioteca-qwen3-4b-instruct-2507')
+            seen.append(payload)
+            return httpx.Response(200, json=completion('consulta Modal'))
+
+        def transport(**kwargs):
+            self.assertIs(kwargs['trust_env'], False)
+            self.assertIs(kwargs['follow_redirects'], False)
+            return make_client(**kwargs, transport=httpx.MockTransport(respond))
+
+        output = io.StringIO()
+        with (redirect_stdout(output), patch.object(model, 'definition', replace(
+                model.definition, base_url='http://127.0.0.1:8123/v1', api_key='test-only')),
+              patch('canonical_run.AsyncClient', side_effect=transport)):
+            self.assertEqual(await run_canonical(args), 0)
+        manifest, trace = map(json.loads, output.getvalue().splitlines())
+        self.assertEqual(manifest['modo'], 'modal_qwen')
+        self.assertEqual(manifest['inferencia'], 'modal_qwen_gpu')
+        self.assertEqual(manifest['checkpoint'], 'Qwen/Qwen3-4B-Instruct-2507')
+        self.assertEqual(trace['proveedor'], 'Modal GPU')
+        self.assertEqual(trace['modelo_solicitado'], 'biblioteca-qwen3-4b-instruct-2507')
+        self.assertEqual(len(seen), 1)
+        self.assertNotIn('127.0.0.1', output.getvalue())
 
     def test_unvalidated_sdk_metadata_cannot_echo_free_text(self):
         row = {'finish_reason': 'PRIVATE_SENTINEL', 'tokens_entrada': 'PRIVATE_SENTINEL',

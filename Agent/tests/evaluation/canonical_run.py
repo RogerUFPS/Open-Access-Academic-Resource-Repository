@@ -38,8 +38,8 @@ def local_endpoint(value):
 
 
 class LocalQwenRuntime(TraceRuntime):
-    def __init__(self, endpoint):
-        super().__init__('local_qwen')
+    def __init__(self, endpoint, mode='local_qwen'):
+        super().__init__(mode)
         self.endpoint = endpoint
 
     def client_for(self, definition):
@@ -134,11 +134,15 @@ async def run_canonical(args):
         raise ValueError('Se requiere dataset, catálogo, origen y digest explícitos.')
     if args.case_deadline is not None and not 1 <= args.case_deadline <= 14400:
         raise ValueError('Deadline por caso fuera de rango.')
+    modal_qwen = bool(getattr(args, 'modal_qwen', False))
     endpoint = None
-    if args.local_qwen:
+    if args.local_qwen or modal_qwen:
         if model.name != args.model:
             raise ValueError('El perfil solicitado no coincide con el configurado.')
-        sha256(args.gguf_sha256)
+        if args.local_qwen:
+            sha256(args.gguf_sha256)
+        elif args.gguf_sha256:
+            raise ValueError('El GGUF solo aplica a local_qwen.')
         endpoint = local_endpoint(model.base_url)
         if not model.configured():
             raise ValueError('La réplica local no está configurada.')
@@ -181,14 +185,21 @@ async def run_canonical(args):
         raise ValueError('Archivo fijado incompatible.')
     if review:
         send(review, {'control': 'ready'})
-    manifest = {'modo': 'local_qwen' if endpoint else 'technical', 'inferencia': 'local_qwen' if endpoint else 'stub_sintetico',
+    manifest = {'modo': 'modal_qwen' if modal_qwen else 'local_qwen' if endpoint else 'technical',
+                'inferencia': 'modal_qwen_gpu' if modal_qwen else 'local_qwen' if endpoint else 'stub_sintetico',
                 'dataset': dataset['dataset_id'], 'version': dataset['version'], 'dataset_sha256': dataset_hash,
                 'catalog_sha256': catalog_hash, 'catalogo_origen_declarado': args.catalog_origin,
                 'catalogo_schema': snapshot['schema_version'], 'backend': 'NOT_RUN',
                 'rag': rag, 'ids': selection, 'max_cases': args.max_cases,
                 'deadline_caso_segundos': args.case_deadline, 'pipeline_sha256': pipeline_fingerprint(),
                 'fixture_inferencia_sha256': stub_hash}
-    if endpoint:
+    if endpoint and modal_qwen:
+        manifest.update(perfil=args.model, modelo=model.served_model,
+                        checkpoint='Qwen/Qwen3-4B-Instruct-2507', runtime='vLLM',
+                        destino='loopback_literal_dentro_de_modal_gpu',
+                        timeout_sdk_segundos=settings.inference_request_timeout_seconds,
+                        clasificacion=settings.classification_mode)
+    elif endpoint:
         manifest.update(perfil=args.model, gguf_sha256_reportado=args.gguf_sha256,
                         destino='loopback_literal_sin_proxy_ni_redirect',
                         timeout_sdk_segundos=settings.inference_request_timeout_seconds,
@@ -202,7 +213,8 @@ async def run_canonical(args):
             print(json.dumps({'id': case_id, 'estado_tecnico': 'NOT_RUN',
                               'motivo': 'deadline_caso_previo', 'evaluacion_semantica': 'NOT_RUN'}), flush=True)
             continue
-        runtime = LocalQwenRuntime(endpoint) if endpoint else StubRuntime(steps[case_id])
+        runtime = (LocalQwenRuntime(endpoint, mode='modal_qwen' if modal_qwen else 'local_qwen')
+                   if endpoint else StubRuntime(steps[case_id]))
         started = time.monotonic()
         try:
             async with asyncio.timeout(args.case_deadline):
