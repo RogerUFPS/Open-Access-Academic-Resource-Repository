@@ -12,3 +12,8 @@ Postgres/.roles.env
 # Documentación local: no se publica en GitHub
 /docs/
 /quality-runs/
+
+# Documentos de trabajo en la raíz: solo README y AGENTS se publican
+/*.md
+!/README.md
+!/AGENTS.md
