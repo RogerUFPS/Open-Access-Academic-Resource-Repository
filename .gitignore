@@ -1,8 +1,12 @@
 **/.env
 Backend/.agent.env
+Backend/.migrate.env
+Postgres/.roles.env
 **/.env.*
 !**/.env.example
 ./docker-compose.dev.yml
 ./Agent_N/
 ./guia_implementacion_chat.md
 /Backend/apps/platforms/tests/PRUEBAS.md
+./quality-runs/
+./docs/

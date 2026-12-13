@@ -90,6 +90,20 @@ class PlatformSerializersTests(TestCase):
             created_by=cls.system,
         )
 
+    def test_search_syntax_validates_optional_phrase_and_truncation_capabilities(self):
+        fields = {"phrase": '"{}"', "truncation": "{}*", "max_length": "1600",
+                  "boolean_case": "sensitive", "abstract": "ab:{}", "keywords": "kw:{}"}
+        data = {"name": "Sintaxis con frase exacta", "booleans": ["AND", "OR", "NOT"],
+                "parenthesis": True, "fields": fields}
+        serializer = serializers.ValidSintaxisSerializer(data=data)
+        self.assertTrue(serializer.is_valid(), serializer.errors)
+        syntax = serializer.save(created_by=self.system)
+        self.assertEqual(syntax.fields, fields)
+        for key, value in (("phrase", "{}"), ("max_length", "9000"), ("truncation", "*{}")):
+            invalid = serializers.ValidSintaxisSerializer(data={**data, "fields": {**fields, key: value}})
+            self.assertFalse(invalid.is_valid())
+            self.assertIn("fields", invalid.errors)
+
     def test_platform_serializer_create_with_api_key_and_relations(self):
         """Persiste la API Key cifrada y sincroniza relaciones."""
         data = {

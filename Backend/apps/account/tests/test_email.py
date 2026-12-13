@@ -9,21 +9,27 @@ from apps.account.email import EmailDeliveryError, login_link_html, send_email
 
 class ResendEmailTests(SimpleTestCase):
     @override_settings(
-        FRONTEND_LOGIN_URL="https://repositorio-biblioteca-frontend.vercel.app/admin/login",
+        FRONTEND_LOGIN_URL="https://example.org/admin/login",
     )
     def test_credentials_email_login_link_uses_frontend_url(self):
         self.assertEqual(
             login_link_html(),
             (
-                '<p><a href="https://repositorio-biblioteca-frontend.vercel.app/admin/login">'
+                '<p><a href="https://example.org/admin/login">'
                 "Iniciar sesión</a></p>"
-                "<p>https://repositorio-biblioteca-frontend.vercel.app/admin/login</p>"
+                "<p>https://example.org/admin/login</p>"
             ),
         )
 
     @override_settings(FRONTEND_LOGIN_URL='https://example.org/login?x="unsafe"')
     def test_credentials_email_escapes_login_url_for_html(self):
         self.assertIn('x=&quot;unsafe&quot;', login_link_html())
+
+    def test_login_link_requires_an_absolute_http_url(self):
+        for url in ("", "/admin/login", "ftp://example.org/admin/login"):
+            with self.subTest(url=url), override_settings(FRONTEND_LOGIN_URL=url):
+                with self.assertRaisesRegex(EmailDeliveryError, "FRONTEND_LOGIN_URL"):
+                    login_link_html()
 
     @override_settings(
         RESEND_API_KEY="re_test_key",

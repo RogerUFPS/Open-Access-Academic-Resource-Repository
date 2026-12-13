@@ -42,6 +42,8 @@ services:
       target: api
     image: biblioteca-agent-api:latest
     env_file: *agent-env
+    environment:
+      AGENT_EMBEDDINGS_URL: ${AGENT_EMBEDDINGS_URL:-http://agent-embeddings:8000}
     depends_on:
       llama:
         condition: service_healthy
@@ -133,14 +135,18 @@ services:
     pull_policy: never
     restart: "no"
     depends_on:
-      postgres:
-        condition: service_healthy
+      postgres-init:
+        condition: service_completed_successfully
       rustfs-init:
         condition: service_completed_successfully
       agent-embeddings:
         condition: service_started
-    env_file: *backend-env
-    command: ["sh", "-c", "python manage.py migrate --noinput && python manage.py install_delivery_assets && python manage.py prepare_delivery_rag && python manage.py bootstrap_superadmin"]
+    env_file:
+      - path: ./Backend/.env
+      - path: ./Backend/.agent.env
+        required: false
+      - path: ./Backend/.migrate.env
+    command: ["sh", "-ec", "python manage.py migrate --noinput && python manage.py configure_database_access && python manage.py install_delivery_assets && python manage.py prepare_delivery_rag && python manage.py bootstrap_superadmin"]
 
   rabbitmq:
     <<: *service
@@ -174,6 +180,12 @@ services:
     env_file: *backend-env
     ports:
       - "127.0.0.1:8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; r = urllib.request.Request('http://127.0.0.1:8000/api/platforms/public/?page_size=1', headers={'X-Forwarded-Proto': 'https'}); urllib.request.urlopen(r, timeout=4)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
 
   worker:
     <<: *service
@@ -187,6 +199,12 @@ services:
     env_file: *backend-env
     command: ["celery", "-A", "project", "worker",
               "--loglevel=INFO", "--queues=harvesting", "--concurrency=2"]
+    healthcheck: &celery-worker-health
+      test: ["CMD-SHELL", "celery -A project inspect --timeout=5 --destination=celery@$$HOSTNAME ping"]
+      interval: 1m
+      timeout: 12s
+      retries: 3
+      start_period: 30s
 
   beat:
     <<: *service
@@ -199,7 +217,12 @@ services:
         condition: service_healthy
     env_file: *backend-env
     command: ["celery", "-A", "project", "beat", "--loglevel=INFO",
-              "--schedule=/tmp/celerybeat-schedule"]
+              "--schedule=/tmp/celerybeat-schedule", "--pidfile=/tmp/celerybeat.pid"]
+    healthcheck:
+      test: ["CMD-SHELL", "test -s /tmp/celerybeat.pid && kill -0 \"$$(cat /tmp/celerybeat.pid)\""]
+      interval: 30s
+      timeout: 5s
+      retries: 3
 
   agent-worker:
     # Consultas al agente por HTTP, en el servidor privado del agente.
@@ -214,6 +237,9 @@ services:
     env_file: *backend-env
     command: ["celery", "-A", "project", "worker", "--loglevel=WARNING",
               "--queues=agent", "--concurrency=4", "--hostname=agent@%h"]
+    healthcheck:
+      <<: *celery-worker-health
+      test: ["CMD-SHELL", "celery -A project inspect --timeout=5 --destination=agent@$$HOSTNAME ping"]
 
   agent-control:
     # Sustitución secuencial de pesos dentro del servicio único del agente.
@@ -228,6 +254,9 @@ services:
     env_file: *backend-env
     command: ["celery", "-A", "project", "worker", "--loglevel=WARNING",
               "--queues=agent-control", "--concurrency=1", "--hostname=agent-control@%h"]
+    healthcheck:
+      <<: *celery-worker-health
+      test: ["CMD-SHELL", "celery -A project inspect --timeout=5 --destination=agent-control@$$HOSTNAME ping"]
 
   audit-compressor:
     <<: *service
@@ -250,6 +279,12 @@ services:
     env_file: ./Frontend/.env
     ports:
       - "127.0.0.1:3000:3000"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/', {redirect:'error', signal:AbortSignal.timeout(4000)}).then(r=>{if(!r.ok)process.exitCode=1}).catch(()=>{process.exitCode=1})"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
 
   postgres:
     <<: *service
@@ -263,7 +298,7 @@ services:
       - SETGID
       - SETUID
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
       interval: 5s
       timeout: 5s
       retries: 20
@@ -272,9 +307,28 @@ services:
     volumes:
       - postgres-data:/var/lib/postgresql
 
+  postgres-init:
+    <<: *service
+    image: ${LOCAL_POSTGRES_IMAGE:-biblioteca-postgres:18-pgvector}
+    pull_policy: never
+    restart: "no"
+    user: postgres
+    depends_on:
+      postgres:
+        condition: service_healthy
+    env_file: [./Postgres/.env, ./Postgres/.roles.env]
+    volumes:
+      - ./Postgres/provision-roles.sql:/provision-roles.sql:ro
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        : "$${MIGRATOR_PASSWORD:?}" "$${RUNTIME_PASSWORD:?}" "$${AUDIT_PASSWORD:?}"
+        export PGPASSWORD="$$POSTGRES_PASSWORD"
+        exec psql -X -h postgres -U "$$POSTGRES_USER" -d "$$POSTGRES_DB" -f /provision-roles.sql
+
   rustfs:
     <<: *service
-    image: rustfs/rustfs:latest
+    image: rustfs/rustfs@sha256:b81d16a90ee25bd9511280127ca1471788c6e874cf0f0da759645f46b2dc1d74
     ports:
       - "127.0.0.1:9000:9000"
       - "127.0.0.1:9001:9001"
@@ -293,14 +347,14 @@ services:
 
   rustfs-init:
     <<: *service
-    image: rustfs/rc:latest
+    image: rustfs/rc@sha256:7e93fd410a8fe51514f89373e093392c92095b98dc6140335fcfe956810c4c80
     restart: "no"
     depends_on:
       rustfs:
         condition: service_healthy
     env_file:
       - ./RustFS/.env
-    entrypoint: ["/bin/sh", "-c"]
+    entrypoint: ["/bin/sh", "-ec"]
     command:
       - |
         rc alias set local http://rustfs:9000 "$$RUSTFS_ACCESS_KEY" "$$RUSTFS_SECRET_KEY" --region us-east-1 --bucket-lookup path

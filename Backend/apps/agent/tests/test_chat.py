@@ -100,6 +100,29 @@ class AnonymousChatTests(APITestCase):
         finish_turn(submitted.data['id'], result)
         self.assertFalse(ChatTurn.objects.get(pk=submitted.data['id']).unclear)
 
+    def test_generic_variant_survives_worker_validation_and_public_polling(self):
+        turn = self.submit("Salud mental en comunidades rurales")
+        result = {
+            "estado": "ok", "mensaje": "Puedes adaptar esta cadena.",
+            "programas_seleccionados": [], "filtros_no_aplicados": [],
+            "busquedas": [{
+                "plataforma_id": None, "plataforma": "generica", "variante": "bilingue",
+                "cadena": '("salud mental" OR "mental health") AND "comunidades rurales"',
+                "justificacion": "Conserva la población indicada.",
+            }],
+        }
+        with patch("apps.agent.views.cached_public_snapshot", return_value=(SNAPSHOT, '"etag"')), \
+                patch("apps.agent.tasks.AgentClient") as client:
+            client.return_value.__enter__.return_value.query.return_value = {
+                "respuesta": result, "modelo": "qwen", "analisis": {},
+            }
+            process_turn.run(turn.data["id"])
+        response = self.client.get(f"{self.url}{turn.data['id']}/", HTTP_X_CHAT_TOKEN=self.token)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["status"], "completed")
+        self.assertFalse(response.data["unclear"])
+        self.assertEqual(response.data["response"], result)
+
     def test_no_user_relation_and_redaction_even_with_logged_in_account(self):
         self.client.force_login(self.admin)
         self.client.credentials(HTTP_X_FORWARDED_FOR="198.51.100.42", HTTP_USER_AGENT="private-browser")

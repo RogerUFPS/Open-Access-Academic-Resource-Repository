@@ -20,6 +20,21 @@ def uncertain_reply(prompt):
         normalize_text(prompt)))
 
 
+def chosen_interpretation(prompt, state):
+    if not state or not state.aclaracion_pendiente or state.aspectos_preguntados[-1:] != ["sentido"]:
+        return ""
+    text = normalize_text(prompt)
+    if re.search(r"\b(?:no|not|nao|sin|without|sem)\b", text):
+        return ""
+    reply = re.sub(r"^(?:me refiero a|me interesan?|se trata de|i mean|refiro me a)\s+", "", text)
+    matches = [option for option in state.interpretaciones_pendientes
+               if f" {normalize_text(option)} " in f" {reply} "]
+    if len(matches) != 1:
+        return ""
+    option = normalize_text(matches[0])
+    return matches[0] if reply == option or reply != text and reply.startswith(option + " ") else ""
+
+
 def resolve_turn(prompt, previous_topic, intent, claims, previous_claims, definitions, pending=False):
     text = normalize_text(prompt)
     removed, filter_words = set(), set()
@@ -38,7 +53,7 @@ def resolve_turn(prompt, previous_topic, intent, claims, previous_claims, defini
     residual = text
     for claim in claims:
         residual = residual.replace(normalize_text(claim.evidencia), ' ')
-    connectors = set('y e and ahora solo solamente unicamente en in entre de del al el la los las con por favor quiero necesito que sean sin restriccion restricciones idioma idiomas language languages conserva conservar mismo misma tema todos todas cualquier quita quitar elimina eliminar filtro filtros a partir desde hasta remove without any restriction restrictions keep same topic'.split()) | filter_words
+    connectors = set('y e and ahora solo solamente unicamente only apenas somente en in em entre de del al el la los las con por favor quiero necesito que sean publicados publicadas published sin restriccion restricciones idioma idiomas language languages conserva conservar mismo misma tema todos todas cualquier quita quitar elimina eliminar filtro filtros a partir desde hasta remove without any restriction restrictions keep same topic'.split()) | filter_words
     filter_only = bool(previous_topic and (claims or removed) and set(residual.split()) <= connectors)
     independent = bool(re.search(r'\b(?:busco|investigo|investigar|investigaciones|literatura|research|looking)\b', text)) and not filter_only
     marker = bool(re.match(r'^(?:y|e|and|ademas|tambien|ahora|solo|solamente|unicamente|pero|mejor|lo mismo|esas|esos)\b', text))

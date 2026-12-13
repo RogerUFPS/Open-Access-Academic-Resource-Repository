@@ -7,6 +7,8 @@ import httpx
 from django.conf import settings
 from django.core.serializers.json import DjangoJSONEncoder
 
+from .model_choices import MODEL_NAMES
+
 
 class AgentUnavailable(Exception):
     pass
@@ -15,17 +17,17 @@ class AgentUnavailable(Exception):
 def configured_models():
     parsed = urlparse(settings.AGENT_URL)
     available = bool(parsed.scheme in {"http", "https"} and parsed.hostname)
-    return {name: available for name in ("qwen", "qwen3", "qwen35")}
+    return dict.fromkeys(MODEL_NAMES, available)
 
 
 class AgentClient:
     def __init__(self, name, timeout=None):
         url = settings.AGENT_URL.rstrip("/")
-        if name not in configured_models() or not configured_models()[name]:
+        if not configured_models().get(name):
             raise AgentUnavailable("El modelo no tiene un endpoint configurado.")
-        headers = {"Connection": "close"}
-        if settings.AGENT_SERVICE_API_KEY:
-            headers["X-API-Key"] = settings.AGENT_SERVICE_API_KEY
+        if not settings.AGENT_SERVICE_API_KEY.strip():
+            raise AgentUnavailable("AGENT_SERVICE_API_KEY no está configurada.")
+        headers = {"Connection": "close", "X-API-Key": settings.AGENT_SERVICE_API_KEY}
         self.name = name
         timeout = settings.AGENT_TIMEOUT_SECONDS if timeout is None else timeout
         self.deadline = time.monotonic() + timeout
@@ -73,7 +75,7 @@ class AgentClient:
     def query(self, prompt, snapshot, etag, previous_prompt="", previous_topic="", previous_state=None):
         digest = self.sync_catalog(snapshot, etag)
         from .rag_retrieval import retrieve_examples
-        examples = retrieve_examples(prompt, stage="clarification")
+        examples = retrieve_examples(prompt, stage=None)
         return self.call("POST", "/v1/query", json={"prompt": prompt, "model_name": self.name,
             "rag_examples": examples,
             "catalog_digest": digest, "previous_prompt": previous_prompt,

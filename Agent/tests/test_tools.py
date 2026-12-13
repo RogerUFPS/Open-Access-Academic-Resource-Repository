@@ -1,5 +1,6 @@
 import json
 import os
+import runpy
 import subprocess
 import sys
 import tempfile
@@ -56,6 +57,25 @@ class ScriptContractTests(unittest.TestCase):
         self.assertIsNone(by_id[5]["campos"]["title"]["plantilla"])
         self.assertIsNone(by_id[3]["frase_exacta"])
 
+    def test_syntax_defaults_allow_boolean_operators_except_for_explicit_limits(self):
+        handler = runpy.run_path(str(SCRIPTS / "get_valid_sintaxis.py"))["handler"]
+        with patch.dict(handler.__globals__, {"load_snapshot": lambda: {"plataformas": [
+            {"id": 1, "valid_sintaxis": None},
+            {"id": 2, "valid_sintaxis": {"fields": {"title": "ti({})"}}},
+            {"id": 3, "valid_sintaxis": {"booleans": ["AND", "OR"], "parenthesis": False}},
+            {"id": 4, "valid_sintaxis": {"booleans": []}},
+        ]}}):
+            rows = handler({"plataformas": [1, 2, 3, 4]})["sintaxis"]
+        self.assertEqual(rows[0]["operadores"], {"AND": True, "OR": True, "NOT": True})
+        self.assertTrue(rows[0]["parentesis"])
+        self.assertTrue(all(field["plantilla"] is None for field in rows[0]["campos"].values()))
+        self.assertEqual(rows[1]["operadores"], rows[0]["operadores"])
+        self.assertEqual(rows[1]["campos"]["title"]["plantilla"], "ti({})")
+        self.assertIsNone(rows[1]["campos"]["year"]["plantilla"])
+        self.assertFalse(rows[2]["operadores"]["NOT"])
+        self.assertFalse(rows[2]["parentesis"])
+        self.assertFalse(any(rows[3]["operadores"].values()))
+
     def test_platform_filter_ids(self):
         code, body = run_tool(
             "get_platforms_related_to_programs",
@@ -80,6 +100,8 @@ class ScriptContractTests(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertTrue(body["palabras_clave"])
         self.assertTrue(all(0 <= item["relevancia"] <= 1 for item in body["palabras_clave"]))
+        self.assertTrue(all(item["origen"] == "prompt" and "aprendizaje" not in item["termino"]
+                            for item in body["palabras_clave"]))
 
 
 class ResponseContractTests(unittest.TestCase):

@@ -21,7 +21,6 @@ SCRIPT_NAMES = (
     "get_programs_from_areas",
     "get_platforms_related_to_programs",
     "get_valid_sintaxis",
-    "get_platform_journal_title_unified",
     "yake_extract_keywords",
 )
 ALLOWED_SCRIPTS = {name: SCRIPTS_DIR / f"{name}.py" for name in SCRIPT_NAMES}

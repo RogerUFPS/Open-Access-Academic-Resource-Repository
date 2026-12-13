@@ -18,11 +18,15 @@ RUN cmake -S . -B build -DCMAKE_BUILD_TYPE=Release \
 FROM ${LLAMA_IMAGE} AS inference
 USER root
 RUN apt-get update && apt-get install -y --no-install-recommends libopenblas0-pthread python3 \
-    && rm -rf /var/lib/apt/lists/*
+    && rm -rf /var/lib/apt/lists/* \
+    && useradd --system --uid 10001 --create-home --home-dir /home/llama llama \
+    && mkdir -p /models && chown llama:llama /models
 COPY --from=blas-build /src/build/bin/libggml-blas.so /app/libggml-blas.so
 COPY src/biblioteca_agent/profiles.py /app/profiles.py
 COPY deploy/models /app/deploy/models
 COPY deploy/start_router.py /app/start_router.py
+ENV HOME=/home/llama
+USER 10001
 ENTRYPOINT ["python3", "/app/start_router.py"]
 
 # Antes de embeddings: incluso el constructor clásico puede construir solo la

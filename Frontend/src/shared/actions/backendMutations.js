@@ -8,11 +8,6 @@
 import { cookies, headers } from "next/headers";
 import { CSRF_COOKIE_NAME, requiresSecureCookie, SESSION_COOKIE_NAME } from "@/shared/config/cookies";
 
-const API_URL = (
-  process.env.BACKEND_INTERNAL_URL
-  || process.env.NEXT_PUBLIC_API_URL
-  || "https://repositorio-biblioteca-backend.onrender.com"
-).replace(/\/+$/, "");
 const ALLOWED_ACCOUNT_MUTATIONS = [
   ["POST", /^presets\/$/],
   ["PATCH", /^presets\/\d+\/$/],
@@ -128,17 +123,32 @@ async function mutateBackend(path, method, body, timeoutMs = 90000) {
   if (!PUBLIC_MUTATIONS.includes(path) && !jar.get(SESSION_COOKIE_NAME)) {
     return { status: 401, data: { detail: "Inicia sesión para realizar esta operación." } };
   }
+  const apiUrl = (process.env.BACKEND_INTERNAL_URL?.trim() || process.env.NEXT_PUBLIC_API_URL?.trim())
+    ?.replace(/\/+$/, "");
+  let backendOrigin;
+  try {
+    const configuredUrl = new URL(apiUrl);
+    if (["http:", "https:"].includes(configuredUrl.protocol)
+      && !configuredUrl.username && !configuredUrl.password && !configuredUrl.search && !configuredUrl.hash) {
+      backendOrigin = configuredUrl.origin;
+    }
+  } catch {
+    // La acción debe fallar sin reenviar credenciales si la URL falta o es inválida.
+  }
+  if (!backendOrigin) {
+    return { status: 503, data: { detail: "Configura BACKEND_INTERNAL_URL o NEXT_PUBLIC_API_URL para conectar con la API." } };
+  }
   const cookieHeader = () => [...jar].map(([name, value]) => `${name}=${value}`).join("; ");
   // Next.js verifies the browser's Origin against this app's Host for every
   // Server Action. The backend then validates its own origin, CSRF and session;
   // browser Origin/X-Forwarded-* headers are not relayed across these hosts.
   const backendHeaders = {
     Accept: "application/json",
-    Origin: new URL(API_URL).origin,
-    Referer: `${API_URL}/api/accounts/`,
+    Origin: backendOrigin,
+    Referer: `${apiUrl}/api/accounts/`,
   };
   try {
-    const csrf = await fetch(`${API_URL}/api/accounts/auth/csrf/`, {
+    const csrf = await fetch(`${apiUrl}/api/accounts/auth/csrf/`, {
       headers: { ...backendHeaders, Cookie: cookieHeader() },
       cache: "no-store", signal: AbortSignal.timeout(60000), redirect: "error",
     });
@@ -146,7 +156,7 @@ async function mutateBackend(path, method, body, timeoutMs = 90000) {
     if (!csrf.ok) return { status: csrf.status, data: await responseData(csrf), retryAfter: retryAfter(csrf) };
     if (!jar.get(CSRF_COOKIE_NAME)) return { status: 502, data: { detail: "No se pudo obtener el token de seguridad del servidor." } };
 
-    const response = await fetch(`${API_URL}${path}`, {
+    const response = await fetch(`${apiUrl}${path}`, {
       method,
       headers: {
         ...backendHeaders, Cookie: cookieHeader(), "X-CSRFToken": jar.get(CSRF_COOKIE_NAME),

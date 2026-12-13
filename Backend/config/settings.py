@@ -5,6 +5,8 @@ from kombu import Exchange, Queue
 from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
 
+from apps.agent.model_choices import DEFAULT_MODEL, MODEL_NAMES
+
 from .base import *
 from corsheaders.defaults import default_headers
 
@@ -17,7 +19,6 @@ SECRET_KEY = os.getenv("DJANGO_SECRET_KEY", os.getenv("SECRET_KEY"))
 DEBUG = os.getenv("DJANGO_DEBUG", "False").lower() in {"1", "true", "yes", "on"}
 ROOT_URLCONF = "project.urls"
 AUTH_USER_MODEL = "account.User"
-WSGI_APPLICATION = "project.wsgi.application"
 ASGI_APPLICATION = "project.asgi.application"
 
 ALLOWED_HOSTS = [
@@ -60,7 +61,7 @@ CELERY_TASK_DEFAULT_QUEUE = "harvesting"
 # automática salen con 1; la verificación de enlaces pedida a mano, con 5 o 9
 # (apps/platforms/link_queue.py). Las colas del agente no cambian.
 # Cambiar los argumentos de una cola existente exige recrearla en RabbitMQ
-# (Backend/docs/MONITOREO_ENLACES.md §12, despliegue).
+# (Backend/docs/MONITOREO_ENLACES.md, Despliegue de la cola).
 CELERY_TASK_QUEUES = (
     Queue(
         "harvesting", Exchange("harvesting"), routing_key="harvesting",
@@ -117,9 +118,9 @@ SCHEDULER_API_TOKEN = os.getenv("SCHEDULER_API_TOKEN", "")
 AGENT_SNAPSHOT_CACHE_SECONDS = max(
     0, int(os.getenv("AGENT_SNAPSHOT_CACHE_SECONDS", "300"))
 )
-AGENT_DEFAULT_MODEL = os.getenv("AGENT_DEFAULT_MODEL", "qwen")
-if AGENT_DEFAULT_MODEL not in {"qwen", "glm", "llama"}:
-    raise ImproperlyConfigured("AGENT_DEFAULT_MODEL debe ser qwen, glm o llama.")
+AGENT_DEFAULT_MODEL = os.getenv("AGENT_DEFAULT_MODEL", DEFAULT_MODEL)
+if AGENT_DEFAULT_MODEL not in MODEL_NAMES:
+    raise ImproperlyConfigured(f"AGENT_DEFAULT_MODEL debe ser uno de: {', '.join(MODEL_NAMES)}.")
 AGENT_URL = os.getenv("AGENT_URL", "http://biblioteca-agent:8000").strip()
 AGENT_SERVICE_API_KEY = os.getenv("AGENT_SERVICE_API_KEY", "")
 RAG_ENABLED = env_bool("RAG_ENABLED", True)
@@ -135,7 +136,7 @@ if not 0 <= RAG_MIN_SIMILARITY <= 1 or not 0 <= RAG_MAX_SIMILARITY_GAP <= 1:
 AGENT_TIMEOUT_SECONDS = max(60, int(os.getenv("AGENT_TIMEOUT_SECONDS", "5400")))
 AGENT_MAX_PENDING = max(1, int(os.getenv("AGENT_MAX_PENDING", "64")))
 
-# AuditCompressor: consulta de auditoría archivada (solo lectura desde el Backend).
+# AuditCompressor: consulta histórica, archivado, offload y gestión de anomalías.
 AUDIT_COMPRESSOR_URL = os.getenv("AUDIT_COMPRESSOR_URL", "http://audit-compressor:8000").strip()
 AUDIT_COMPRESSOR_API_KEY = os.getenv("AUDIT_COMPRESSOR_API_KEY", "").strip()
 AUDIT_COMPRESSOR_TIMEOUT_SECONDS = max(
@@ -152,10 +153,7 @@ LOGGING = {
     "loggers": {name: {"filters": ["anonymous_chat"]} for name in ("uvicorn.access", "gunicorn.access", "django.server")},
 }
 LINK_FAILURE_FRONTEND_URL = os.getenv("LINK_FAILURE_FRONTEND_URL", "")
-FRONTEND_LOGIN_URL = os.getenv(
-    "FRONTEND_LOGIN_URL",
-    "https://repositorio-biblioteca-frontend.vercel.app/admin/login",
-)
+FRONTEND_LOGIN_URL = os.getenv("FRONTEND_LOGIN_URL", "").strip()
 SECURE_DEPLOYMENT = env_bool("SECURE_DEPLOYMENT", False)
 SECURE_SSL_REDIRECT = SECURE_DEPLOYMENT
 SECURE_HSTS_SECONDS = int(os.getenv(
@@ -288,12 +286,6 @@ S3_ALLOWED_IMAGE_CONTENT_TYPES = tuple(
     ).split(",")
     if item.strip()
 )
-
-SPECTACULAR_SETTINGS = {
-    "TITLE": "API Sistema de Revistas",
-    "DESCRIPTION": "Documentación de los endpoints del sistema.",
-    "VERSION": "1.0.0",
-}
 
 LANGUAGE_CODE = "es-mx"
 TIME_ZONE = "America/Bogota"

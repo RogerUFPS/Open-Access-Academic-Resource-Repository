@@ -104,7 +104,6 @@ APP_PREFIXES = {
 PUBLIC_ACCOUNT_PATHS = {
     "/api/accounts/auth/csrf/",
     "/api/accounts/auth/login/",
-    "/api/accounts/register/",
     "/api/accounts/password/forgot/",
 }
 SELF_ACCOUNT_PATHS = {

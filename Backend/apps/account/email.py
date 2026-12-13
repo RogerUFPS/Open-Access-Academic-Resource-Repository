@@ -2,6 +2,8 @@ from html import escape
 
 import resend
 from django.conf import settings
+from django.core.exceptions import ValidationError
+from django.core.validators import URLValidator
 from requests import RequestException
 
 
@@ -10,7 +12,12 @@ class EmailDeliveryError(Exception):
 
 
 def login_link_html():
-    login_url = escape(settings.FRONTEND_LOGIN_URL, quote=True)
+    login_url = settings.FRONTEND_LOGIN_URL
+    try:
+        URLValidator(schemes=["http", "https"])(login_url)
+    except ValidationError as error:
+        raise EmailDeliveryError("Configura FRONTEND_LOGIN_URL con la URL pública de inicio de sesión.") from error
+    login_url = escape(login_url, quote=True)
     return f'<p><a href="{login_url}">Iniciar sesión</a></p><p>{login_url}</p>'
 
 

@@ -12,7 +12,7 @@ prioridad. La comprobación HTTP sigue en ``services.check_link_context``.
 - Los mensajes se publican después del commit, para que el worker siempre
   encuentre la fila que se le anuncia.
 
-Ver Backend/docs/MONITOREO_ENLACES.md §12.
+Ver Backend/docs/MONITOREO_ENLACES.md.
 """
 
 from __future__ import annotations

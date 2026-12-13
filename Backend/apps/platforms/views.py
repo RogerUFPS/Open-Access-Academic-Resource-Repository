@@ -56,7 +56,7 @@ def requested_by_scheduler(request) -> bool:
 def enqueue_link_check(request, *, mode, priority, **scope):
     """Encola una verificación de enlaces y responde 202 con la ronda.
 
-    Toda verificación es asíncrona (Backend/docs/MONITOREO_ENLACES.md §12):
+    Toda verificación es asíncrona (Backend/docs/MONITOREO_ENLACES.md):
     la respuesta no espera comprobaciones HTTP ni correo.
     """
     idempotency_key = request.headers.get("Idempotency-Key", "").strip() or None

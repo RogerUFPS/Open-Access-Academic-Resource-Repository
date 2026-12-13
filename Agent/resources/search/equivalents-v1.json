@@ -1,13 +1,15 @@
 {
-  "version": "reviewed-equivalents-v1-exp-05",
-  "purpose": "Equivalencias lingüísticas explícitas. No acredita cobertura editorial; no se alimenta del RAG ni de conversaciones. Conserva todas las familias base sin cambios y añade únicamente las cuatro familias nuevas autorizadas.",
+  "version": "reviewed-equivalents-v2",
+  "purpose": "Equivalencias lingüísticas explícitas. No acredita cobertura editorial; no se alimenta del RAG ni de conversaciones.",
   "families": [
     {"id": "es-bioplastics", "language": "es", "terms": ["bioplásticos", "bioplástico"], "basis": "Número gramatical del mismo material, sin identificar polímeros ni procesos concretos."},
     {"id": "es-microbial-fermentation", "language": "es", "terms": ["fermentación microbiana", "fermentación por microorganismos"], "basis": "Paráfrasis del agente del proceso; no sustituye microorganismos por bacterias, especies ni sustratos."},
     {"id": "es-reading", "language": "es", "terms": ["comprensión lectora", "comprensión de lectura"], "basis": "Dos expresiones del mismo fenómeno de comprensión de textos."},
     {"id": "es-primary", "language": "es", "terms": ["educación primaria", "enseñanza primaria"], "basis": "Mismo nivel educativo; no incorpora otros niveles."},
     {"id": "es-higher", "language": "es", "terms": ["educación superior", "enseñanza superior"], "basis": "Mismo nivel educativo; no sustituye por educación universitaria, que puede ser un subconjunto."},
-    {"id": "es-machine-learning", "language": "es", "terms": ["aprendizaje automático", "aprendizaje de máquina"], "basis": "Denominaciones españolas del mismo concepto; no equivalen a toda inteligencia artificial."},
+    {"id": "es-machine-learning", "language": "es", "terms": ["aprendizaje automático", "aprendizaje de máquina", "machine learning"], "basis": "Denominaciones del mismo concepto. El anglicismo se usa también en publicaciones en español; no equivale a toda inteligencia artificial.", "source": "https://www.ibm.com/es-es/think/topics/machine-learning"},
+    {"id": "es-flooding", "language": "es", "terms": ["inundaciones", "inundación", "anegamientos", "anegamiento"], "basis": "En el sentido hídrico, anegar es inundar. No añade causas, tipos de inundación ni ubicaciones.", "source": "https://dle.rae.es/anegar"},
+    {"id": "es-gis", "language": "es", "terms": ["sistemas de información geográfica", "sistema de información geográfica", "SIG", "GIS"], "basis": "Nombre completo y siglas española e inglesa del mismo sistema. Las siglas se ofrecen cuando se menciona el nombre completo.", "source": "https://www.esri.com/es-es/what-is-gis/overview", "expand_from": ["sistemas de información geográfica", "sistema de información geográfica"]},
     {"id": "es-wastewater", "language": "es", "terms": ["aguas residuales", "agua residual"], "basis": "Variación de número; no sustituye por agua potable ni por un contaminante particular."},
     {"id": "es-wetlands", "language": "es", "terms": ["humedales construidos", "humedal construido"], "basis": "Variación de número de la misma técnica; no incorpora humedales naturales."},
     {"id": "es-web-applications", "language": "es", "terms": ["aplicaciones web", "aplicación web"], "basis": "Variación de número; no añade un lenguaje o plataforma."},

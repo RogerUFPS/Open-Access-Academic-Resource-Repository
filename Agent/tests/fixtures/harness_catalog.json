@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "advertencia": "Fixture técnico sintético; los IDs y relaciones no pertenecen al catálogo institucional.",
+  "programas": [{"id": 9901, "nombre": "Ingeniería de Sistemas", "areas": [9902]}],
+  "areas": [{"id": 9902, "nombre": "Ciencia de la computación"}],
+  "filtros": [],
+  "plataformas": [
+    {"id": 9903, "nombre": "Fixture A", "idiomas": [], "idioma_principal": null,
+     "valid_sintaxis": {"booleans": ["AND", "OR"], "parenthesis": true, "fields": {}}},
+    {"id": 9904, "nombre": "Fixture B", "idiomas": [], "idioma_principal": null,
+     "valid_sintaxis": {"booleans": ["AND"], "parenthesis": false, "fields": {}}}
+  ],
+  "revistas": [
+    {"id": 9905, "titulo": "Fixture J1", "programas": [9901], "plataformas": [9903, 9904],
+     "idiomas": [], "tipos_documento": [], "fecha_publicacion": null},
+    {"id": 9906, "titulo": "Fixture J2", "programas": [9901], "plataformas": [9903],
+     "idiomas": [], "tipos_documento": [], "fecha_publicacion": null}
+  ]
+}

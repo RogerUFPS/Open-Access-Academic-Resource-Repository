@@ -9,11 +9,11 @@ logger = logging.getLogger(__name__)
 
 def register_auditlog_models():
     """
-    Registra todos los modelos de la base de datos utilizados en la aplicación web
-    para vigilar de forma continua e inmutable las operaciones de creación,
-    actualización y eliminación.
+    Registra los modelos cubiertos por la bitácora general. El chat anónimo
+    queda fuera; la revisión RAG y las acciones de superadmin tienen su
+    propio historial.
     """
-    from apps.account.models import User
+    from apps.account.models import AccessPreset, User
     from apps.catalog.models import (
         AcademicProgram,
         Country,
@@ -31,10 +31,12 @@ def register_auditlog_models():
     )
     from apps.journal.models import (
         Journal,
+        License,
         SharedJournalAcademicProgram,
         SharedJournalCountry,
         SharedJournalKnowledgeArea,
         SharedJournalLanguage,
+        SharedJournalLicense,
         SharedJournalMaterialType,
         SharedJournalPlatform,
     )
@@ -74,7 +76,9 @@ def register_auditlog_models():
 
         # Revistas
         (Journal, {}),
+        (License, {}),
         (SharedJournalLanguage, {}),
+        (SharedJournalLicense, {}),
         (SharedJournalCountry, {}),
         (SharedJournalKnowledgeArea, {}),
         (SharedJournalMaterialType, {}),
@@ -87,7 +91,8 @@ def register_auditlog_models():
         (Harvest, {}),
 
         # Usuarios (se excluye la contraseña y session_key por seguridad)
-        (User, {"exclude_fields": ["password", "session_key", "mfa_secret"]}),
+        (User, {"exclude_fields": ["password", "session_key", "mfa_secret"], "m2m_fields": {"presets"}}),
+        (AccessPreset, {}),
     ]
 
     for model, kwargs in models_config:

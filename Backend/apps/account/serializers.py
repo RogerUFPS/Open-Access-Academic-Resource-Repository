@@ -79,26 +79,6 @@ class AccessPresetSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError(str(error)) from error
 
 
-class RegistrationSerializer(serializers.Serializer):
-    email = serializers.EmailField()
-    password = serializers.CharField(write_only=True, trim_whitespace=False)
-    full_name = serializers.CharField(required=False, allow_blank=True, max_length=255)
-    collegue_code = serializers.CharField(required=False, allow_blank=True, max_length=64)
-
-    def validate_email(self, value):
-        value = value.strip().lower()
-        if User.all_objects.filter(email__iexact=value).exists():
-            raise serializers.ValidationError("Ya existe una cuenta con este correo.")
-        return value
-
-    def validate_password(self, value):
-        try:
-            validate_password(value)
-        except DjangoValidationError as error:
-            raise serializers.ValidationError(list(error.messages)) from error
-        return value
-
-
 class LoginSerializer(serializers.Serializer):
     email = serializers.EmailField()
     password = serializers.CharField(write_only=True, trim_whitespace=False)

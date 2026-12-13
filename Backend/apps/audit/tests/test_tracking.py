@@ -4,22 +4,24 @@ Suite de pruebas de integracion para la bitacora de auditoria.
 Cubre tres areas criticas:
   1. Aislamiento correcto del actor  - el log almacena al usuario que realizo
      la accion, NO al usuario que esta actualmente autenticado viendo los logs.
-  2. Endpoints publicos              - login, registro y recuperacion de
+   2. Endpoints publicos              - login y recuperacion de
      contrasena NO deben generar entradas en la bitacora.
   3. Regresion CRUD                  - creacion, actualizacion y eliminacion de
      registros siguen generando logs con delta correcto.
 """
 import json
+from unittest.mock import patch
 
-from django.test import Client, TestCase
+from django.test import Client, TestCase, override_settings
 
 from auditlog.context import set_actor
 from auditlog.models import LogEntry
 
-from apps.account.models import User
+from apps.account.models import AccessPreset, User
 from apps.audit.models import AuditLog
 from apps.catalog.models import Country, Institution
 from apps.core.testing import satisfy_superadmin_mfa, system_user
+from apps.journal.models import Journal, License, SharedJournalLicense
 
 
 # ---------------------------------------------------------------------------
@@ -187,6 +189,24 @@ class AuditActorIsolationTests(TestCase):
         )
         self.assertNotEqual(update_log.actor_id, self.roger.pk)
 
+    def test_licenses_and_access_presets_are_audited(self):
+        journal = Journal.objects.create(issn="9999-0010", title="Revista de auditoría", created_by=self.admin)
+        with set_actor(self.roger):
+            journal_license = License.objects.create(name="Licencia de auditoría", created_by=self.roger)
+            link = SharedJournalLicense.objects.create(journal=journal, license=journal_license, created_by=self.roger)
+            preset = AccessPreset.objects.create(name="Preset de auditoría", created_by=self.roger)
+            self.admin.presets.add(preset)
+        for obj in (journal_license, link, preset):
+            self.assertTrue(AuditLog.objects.filter(
+                content_type__model=obj._meta.model_name, object_pk=str(obj.pk),
+                action=LogEntry.Action.CREATE, actor=self.roger,
+            ).exists())
+        entry = AuditLog.objects.get(
+            content_type__model="user", object_pk=str(self.admin.pk),
+            action=LogEntry.Action.UPDATE, actor=self.roger,
+        )
+        self.assertIn("presets", entry.changes)
+
 
 # ---------------------------------------------------------------------------
 # 2.  ENDPOINTS PUBLICOS - no deben generar entradas en la bitacora
@@ -244,7 +264,9 @@ class PublicEndpointAuditSuppressTests(TestCase):
             "El endpoint CSRF es publico y no debe generar entradas de auditoria.",
         )
 
-    def test_forgot_password_no_genera_entradas_en_bitacora(self):
+    @override_settings(FRONTEND_LOGIN_URL="https://example.org/admin/login")
+    @patch("apps.account.views.send_email")
+    def test_forgot_password_no_genera_entradas_en_bitacora(self, send_email):
         """El endpoint de recuperacion de contrasena es publico y no debe
         generar ningun registro en la bitacora."""
         User.objects.create_user(
@@ -266,7 +288,8 @@ class PublicEndpointAuditSuppressTests(TestCase):
             content_type="application/json",
             HTTP_X_CSRFTOKEN=csrf_value,
         )
-        self.assertIn(resp.status_code, {200, 503})
+        self.assertEqual(resp.status_code, 200)
+        send_email.assert_called_once()
         self.assertEqual(
             AuditLog.objects.count(),
             0,

@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 import { platformService } from "@/features/admin/databases/services/platformService";
 import { AlertCircle, Pencil, Plus, Trash2, X } from "lucide-react";
 
-const FIELD_KEYS = ["title", "author", "subject", "issn", "language", "year"];
+const FIELD_KEYS = ["title", "author", "subject", "issn", "language", "year", "abstract", "keywords",
+  "phrase", "truncation", "max_length", "boolean_case"];
 const BOOLEAN_OPTIONS = ["AND", "OR", "XOR", "NAND", "NOR", "NOT"];
 const EMPTY = { name: "", booleans: [], parenthesis: false, fields: Object.fromEntries(FIELD_KEYS.map((key) => [key, ""])) };
 

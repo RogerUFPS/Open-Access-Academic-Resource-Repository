@@ -60,6 +60,8 @@ class SearchSerializer(serializers.Serializer):
     plataforma = serializers.CharField(max_length=500)
     cadena = serializers.CharField(max_length=8000)
     justificacion = serializers.CharField(max_length=8000)
+    variante = serializers.ChoiceField(choices=["precisa", "amplia", "bilingue", "ingles", "portugues", "interpretacion", "original"],
+                                       required=False, allow_null=True)
 
 
 class UnappliedSerializer(serializers.Serializer):
@@ -78,12 +80,14 @@ class AgentResultSerializer(serializers.Serializer):
     def validate(self, data):
         counts = {}
         for search in data["busquedas"]:
-            key = search["plataforma_id"]
+            key = search["plataforma_id"] if search["plataforma_id"] is not None else search["plataforma"]
             counts[key] = counts.get(key, 0) + 1
-            if counts[key] > 3:
-                raise serializers.ValidationError("Máximo tres cadenas por plataforma, incluida la orientación general.")
-        if data["estado"] == "ok" and (data["mensaje"] is not None or not data["programas_seleccionados"] or not data["busquedas"]):
-            raise serializers.ValidationError("Recomendación incompleta.")
+            if counts[key] > (5 if key == "generica" else 3):
+                raise serializers.ValidationError("Se excedió el máximo de cadenas del buscador.")
+        if data["estado"] == "ok":
+            if not data["busquedas"] or (any(row["plataforma_id"] is not None for row in data["busquedas"])
+                    and (data["mensaje"] is not None or not data["programas_seleccionados"])):
+                raise serializers.ValidationError("Recomendación incompleta.")
         if data["estado"] != "ok" and not data["mensaje"]:
             raise serializers.ValidationError("Falta explicación.")
         if data["estado"] in {"fuera_de_tema", "error_sistema"} and any(data[k] for k in ("programas_seleccionados", "busquedas", "filtros_no_aplicados")):

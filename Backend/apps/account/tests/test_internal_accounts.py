@@ -79,6 +79,7 @@ class InternalAccountTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data, [])
 
+    @override_settings(FRONTEND_LOGIN_URL="https://example.org/admin/login")
     @patch("apps.account.views.send_email")
     def test_internal_accounts_cannot_recover_passwords_or_log_in(self, send_email):
         self.client.force_authenticate(None)
