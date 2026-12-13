@@ -1,10 +1,10 @@
 """Regresiones CPU: reglas reales, clasificador/verificador controlados, sin red."""
-from collections import Counter
 import json
 import os
 from pathlib import Path
 import runpy
 import unittest
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
 from biblioteca_agent.config import PROJECT_ROOT
@@ -15,6 +15,7 @@ from biblioteca_agent.request_context import analysis, tool_cache
 from biblioteca_agent.runtime import AgentRuntime, Intent
 from biblioteca_agent.search import build_topic_query
 from biblioteca_agent.text import query_text
+from test_rag_context import EXAMPLE
 
 
 CATALOG = json.loads((PROJECT_ROOT / 'tests/fixtures/catalog.json').read_text())
@@ -121,10 +122,12 @@ class FlowRegressionTests(unittest.IsolatedAsyncioTestCase):
         await self.query('Busco algoritmos concurrentes')
         self.assertEqual(self.runtime.verify_relevance.await_count, 2)
 
-    async def test_explicit_rejection_keeps_destination_in_clarification(self):
+    async def test_unverified_destination_keeps_the_general_strategy(self):
         self.runtime.verify_relevance.return_value = (set(), set())
-        response, _ = await self.query('Inteligencia artificial para Ingeniería de Sistemas')
-        self.assertIn('ingeniería de sistemas', response['mensaje'].lower())
+        response, details = await self.query('Inteligencia artificial para Ingeniería de Sistemas')
+        self.assertEqual(response['estado'], 'ok')
+        self.assertEqual(details['estado_consulta']['programas'], [12])
+        self.assertTrue(all(row['plataforma_id'] is None for row in response['busquedas']))
         self.assertEqual(response['programas_seleccionados'], [])
 
     async def test_initial_clarification_names_and_preserves_explicit_destination(self):
@@ -136,12 +139,54 @@ class FlowRegressionTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn('población', response['mensaje'])
         self.runtime.verify_relevance.assert_not_awaited()
 
+    async def test_recommendation_uses_only_its_examples_and_preserves_topic(self):
+        prompt = "Inteligencia artificial generativa para estudiantes universitarios"
+        self.runtime.classify.return_value.tema = prompt
+        self.runtime.classify.return_value.conceptos = ["inteligencia artificial generativa", "universitarios"]
+        self.runtime.completion = AsyncMock(return_value=SimpleNamespace(choices=[
+            SimpleNamespace(finish_reason="tool_calls", message=SimpleNamespace(tool_calls=[
+                SimpleNamespace(function=SimpleNamespace(name="mapa_conceptos", arguments='{"conceptos":[]}')),
+            ])),
+        ]))
+        example = {**EXAMPLE, "stage": "recommendation", "respuesta": {"mapa_conceptos": {"conceptos": []}}}
+        response, details = await self.query(prompt, rag_examples=[
+            EXAMPLE, example, {**EXAMPLE, "stage": "abstention"},
+        ])
+        self.assertEqual(response["estado"], "ok")
+        platform_queries = {search["cadena"] for search in response["busquedas"] if search["plataforma_id"] is not None}
+        self.assertEqual(platform_queries, {"inteligencia artificial generativa AND estudiantes universitarios"})
+        self.assertEqual([row["stage"] for row in details["rag"]], ["clarification", "recommendation"])
+        call = self.runtime.completion.await_args_list[0]
+        self.assertEqual(call.args[0], "mapa_conceptos")
+        evidence = json.loads(call.kwargs["messages"][1]["content"])
+        self.assertEqual([item["tema"] for item in evidence["ejemplos"]], [example["prompt"]])
+
+    async def test_abstention_uses_phase_examples_and_falls_back_on_invalid_choice(self):
+        self.runtime.classify.return_value = Intent(tipo="fuera_de_tema", tema="receta de cocina", idioma="es")
+        examples = [EXAMPLE, {**EXAMPLE, "stage": "abstention"}]
+        for option, expected_text in [("redirigir", "¿Qué tema"), ("inválida", "no corresponde")]:
+            with self.subTest(option=option):
+                self.runtime.completion = AsyncMock(return_value=SimpleNamespace(choices=[
+                    SimpleNamespace(finish_reason="tool_calls", message=SimpleNamespace(tool_calls=[
+                        SimpleNamespace(function=SimpleNamespace(name="choose_option", arguments=json.dumps({"option": option}))),
+                    ])),
+                ]))
+                response, details = await self.query("Dame una receta de cocina", rag_examples=examples)
+                self.assertEqual(response["estado"], "fuera_de_tema")
+                self.assertEqual(response["busquedas"], [])
+                self.assertIn(expected_text, response["mensaje"])
+                self.assertEqual([row["stage"] for row in details["rag"]], ["clarification", "abstention"])
+                call = self.runtime.completion.await_args
+                self.assertEqual(call.args[0], "abstention")
+                evidence = json.loads(call.kwargs["messages"][1]["content"])
+                self.assertEqual([example["stage"] for example in evidence["rag"]], ["abstention"])
+
     async def test_population_survives_and_does_not_force_its_degree(self):
         self.runtime.classify.return_value.tema = 'ansiedad'
         self.runtime.verify_relevance.return_value = (set(), set())
         response, details = await self.query('Busco estudios sobre ansiedad en estudiantes de Ingeniería de Sistemas')
-        self.assertEqual(response['estado'], 'informacion_insuficiente')
-        self.assertIn('estudiantes de ingenieria de sistemas', response['busquedas'][0]['cadena'])
+        self.assertEqual(response['estado'], 'ok')
+        self.assertIn('estudiantes AND "ingeniería de Sistemas"', response['busquedas'][0]['cadena'])
         self.assertEqual(details['estado_consulta']['programas'], [])
         self.runtime.verify_relevance.assert_awaited_once()
 
@@ -154,16 +199,16 @@ class FlowRegressionTests(unittest.IsolatedAsyncioTestCase):
         response, details = await self.query('Busco inteligencia artificial para detectar cáncer en niños sin datos personales')
         self.assertIn('cancer en niños sin datos personales', details['tema'])
         self.assertEqual(self.runtime.verify_relevance.await_args.args[0], details['tema'])
-        self.assertIn('cancer', response['busquedas'][0]['cadena'])
+        self.assertIn('cáncer', response['busquedas'][0]['cadena'])
 
     async def test_availability_does_not_restrict_semantic_candidates(self):
         self.runtime.classify.return_value.tema = 'aprendizaje automatico'
         self.runtime.verify_relevance.return_value = ({7}, {12})
         response, details = await self.query('Artículos en portugués sobre aprendizaje automático')
         self.assertEqual({p['id'] for p in self.runtime.verify_relevance.await_args.args[2]}, {12, 31})
-        self.assertEqual(response['estado'], 'informacion_insuficiente')
-        self.assertIn('filtros', response['mensaje'])
-        self.assertEqual([p['id'] for p in response['programas_seleccionados']], [12])
+        self.assertEqual(response['estado'], 'ok')
+        self.assertEqual(response['programas_seleccionados'], [])
+        self.assertIn('Idioma', {item['filtro'] for item in response['filtros_no_aplicados']})
 
     async def test_exclusion_is_reported_not_applied_as_inclusion(self):
         response, details = await self.query('Artículos que no estén en inglés sobre inteligencia artificial')
@@ -191,12 +236,10 @@ class FlowRegressionTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(details['filtros_catalogo'], {})
         self.assertEqual(details['estado_consulta']['programas'], [])
 
-    async def test_yake_runs_once_for_multiple_platforms_without_titles(self):
+    async def test_general_and_platform_variants_do_not_depend_on_yake_or_titles(self):
         response, _ = await self.query('Inteligencia artificial para Ingeniería de Sistemas')
-        counts = Counter(row['plataforma_id'] for row in response['busquedas'])
-        self.assertEqual(set(counts), {3, 5})
-        self.assertTrue(all(1 <= count <= 3 for count in counts.values()))
-        self.assertEqual(sum(n == 'yake_extract_keywords' for n, _ in self.executed), 1)
+        self.assertEqual({row['plataforma_id'] for row in response['busquedas']}, {None, 3, 5})
+        self.assertFalse(any(n == 'yake_extract_keywords' for n, _ in self.executed))
         self.assertFalse(any(n == 'get_platform_journal_title_unified' for n, _ in self.executed))
 
     async def test_insufficient_response_needs_no_yake(self):

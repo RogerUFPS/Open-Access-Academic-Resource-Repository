@@ -1,5 +1,6 @@
 .env
 .agent.env
+.migrate.env
 .env.*
 !.env.example
 .git

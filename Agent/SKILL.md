@@ -170,18 +170,16 @@ aunque su aprobación dependa de entidades concretas del Backend.
 ## 3. Selección de plataformas
 
 1. Consulta plataformas relacionadas con programas y filtros.
-2. Obtén su sintaxis y descarta plataformas no configuradas.
-3. Calcula cobertura de revistas distintas, sin sumar duplicados entre programas:
-
-   `revistas = log(1 + total) / log(1 + max_total)`
-
-   Si `max_total` es cero, usa cero.
-4. Calcula `sintaxis` solo con capacidades modeladas y necesarias: operadores,
-   paréntesis y plantillas explícitas. No penalices capacidades `null`.
-   Es la proporción de filtros solicitados representables; sin filtros vale 1,
-   porque una cadena temática simple no requiere operadores ni campos.
-5. Calcula `puntuacion = 0.6 * sintaxis + 0.4 * revistas`, desempata por mayor
-   total de revistas y conserva tres.
+2. Obtén su sintaxis. Si no se declara, usa `AND`, `OR`, `NOT` y paréntesis.
+   Una lista de operadores registrada es exhaustiva, incluso si está vacía;
+   respeta también una declaración explícita de que no hay paréntesis.
+3. Renderiza con las capacidades anteriores. Usa campos únicamente con una
+   plantilla declarada; si una plataforma no representa toda la expresión,
+   conserva la lógica en la consulta general.
+   Solo considera plataformas para las que se pudo construir una cadena.
+4. Ordena por cobertura ponderada de áreas respaldadas, programas cubiertos,
+   filtros representables e ID. Conserva tres. El total de revistas distintas
+   se muestra como dato de cobertura editorial, sin intervenir en el orden.
 
 ## 4. Términos y cadenas
 
@@ -193,8 +191,10 @@ aunque su aprobación dependa de entidades concretas del Backend.
    Si no pueden localizarse sin perder palabras o añaden otras, usa el tema completo.
 3. Planifica los grupos desde los fragmentos del tema, sin perder modificadores.
    Añade únicamente variantes de las familias del
-   [vocabulario revisable](resources/search/equivalents-v1.json), en el mismo
-   idioma. Las propuestas opcionales del clasificador necesitan un original
+    [vocabulario revisable](resources/search/equivalents-v1.json) o del
+    [tesauro local](resources/search/README.md). Si el filtro no excluye el
+    inglés, ofrece traducciones del tesauro cuando cubran todos los bloques.
+    Las propuestas opcionales del clasificador necesitan un original
    literal y una equivalencia de ese vocabulario. Una puntuación E5, un ejemplo
    RAG o un título no autoriza una equivalencia nueva. Ante duda, conserva el
    original sin preguntar por sinónimos. Registra las familias utilizadas y
@@ -205,10 +205,12 @@ aunque su aprobación dependa de entidades concretas del Backend.
    paréntesis si están disponibles; sin ellos genera cadenas simples separadas
    que mantengan el contexto común. Máximo tres por plataforma, contando
    variantes e interpretaciones. No descartes silenciosamente alternativas
-   originales para hacer sitio a sinónimos. Una combinación ambigua conserva el texto
-   y advierte la limitación. Las negaciones temáticas no se convierten
-   automáticamente en NOT. Usa `AND` entre conceptos solo si está soportado. Las alternativas de filtros
-   requieren `OR` y paréntesis explícitamente disponibles.
+    originales para hacer sitio a sinónimos. Si no se puede determinar el
+    alcance de una combinación ambigua, informa la limitación sin presentar
+    el enunciado como cadena. Las negaciones temáticas no se convierten
+    automáticamente en NOT. Usa `AND` entre conceptos solo si está soportado.
+    Si el filtro admite alternativas y no hay paréntesis, reserva cadenas
+    separadas para los valores solicitados antes de añadir sinónimos.
 5. Usa comillas solo si `frase_exacta` es `true`.
 6. Aplica campos y filtros únicamente mediante una plantilla no nula,
    reemplazando `{}` una vez. Idioma usa `language`. La plantilla `year` no
@@ -221,7 +223,11 @@ aunque su aprobación dependa de entidades concretas del Backend.
    Los candidatos que describen el objeto investigado (`restricciones_tematicas`)
    permanecen en el tema y no restringen publicaciones.
 8. Valida operadores, paréntesis, plantillas, términos vacíos y ausencia de
-   capacidades supuestas.
+    capacidades supuestas. Busca ocho expresiones útiles por cadena, antes de
+    los filtros. Si el vocabulario o la sintaxis no lo permiten sin alterar el
+    alcance, devuelve una cadena más corta. Las etiquetas equivalentes de un
+    mismo concepto del tesauro se pueden usar como alternativas; los conceptos
+    relacionados se ofrecen por separado.
 9. No concatenes parámetros HTTP (`filter=`, `search=`) como expresiones booleanas
    de un buscador. Sin un adaptador de API, informa el filtro como no representable.
 10. Justifica con cobertura disciplinar comprobada; no afirmes que el catálogo
@@ -242,9 +248,8 @@ Si faltan áreas o plataformas, planifica una cadena general con AND/OR y
 paréntesis y equivalentes revisados cuando existan, sin campos ni filtros
 de una plataforma. Mantén el original cuando no haya equivalentes seguros.
 La cobertura general o parcial incluye también una alternativa general que
-no acredita una plataforma. Tras cerrar aclaraciones, separa hasta tres
-interpretaciones condicionales que conserven todas las palabras de contenido
-ya conocidas; no las atribuyas al usuario ni afirmes cobertura editorial.
+no acredita una plataforma. Tras cerrar aclaraciones, conserva el tema
+expresado por el usuario sin añadir una interpretación como término de búsqueda.
 No ejecutes YAKE si no utilizarás su resultado. Devuelve
 `informacion_insuficiente` y explica qué dato del catálogo faltó.
 Conserva los programas identificados aunque no tengan revistas. Distingue falta

@@ -61,6 +61,9 @@ def extract_filters(prompt, definitions):
             previous_end, previous_operator, codes_allowed = -1, 'incluir', False
             for match, value in sorted(matches, key=lambda row: row[0].start()):
                 prefix = text[:match.start()]
+                if (definition['clave'] == 'tipo_documento' and match.group() == 'tesis'
+                        and re.search(r'\b(?:para|haciendo|preparando|escribiendo|redactando)\s+(?:una|mi)\s*$', prefix)):
+                    continue
                 coordinated = previous_end >= 0 and bool(re.fullmatch(r'\s*(?:,\s*(?:(?:y|e|and|o|or|ou)\s*)?|(?:y|e|and|o|or|ou)\s+)', text[previous_end:match.start()]))
                 if definition['clave'] == 'idioma':
                     labelled = re.search(r'\b(?:idiomas?|languages?)\s*:?\s*$', prefix)
@@ -93,4 +96,21 @@ def exclusion_labels(claims, definitions):
     names = {d['id']: d['nombre'] for d in definitions}
     return list(dict.fromkeys(names[c.id] + ' (excluir: ' + ', '.join(c.valor) + ')'
                              for c in claims if c.operador == 'excluir'))
+
+
+def explicit_publication_languages(prompt, claims, definitions):
+    """Identifica evidencia literal de idioma de publicación, separada del tema."""
+    text = normalize_text(prompt)
+    language_ids = {item['id'] for item in definitions if item['clave'] == 'idioma'}
+    tail = re.search(r'[,;]\s*(?:en|in|em)\s+([^,;.!?]+)[.!?]?\s*$', prompt, re.I)
+    trailing = f' {normalize_text(tail[1])} ' if tail else ''
+    protected = set()
+    for claim in claims:
+        if claim.id not in language_ids:
+            continue
+        evidence = normalize_text(claim.evidencia)
+        prefix = r'\b(?:idiomas?|languages?|publicad[oa]s?|published)\s+(?:(?:en|in|em)\s+)?'
+        if f' {evidence} ' in trailing or re.search(prefix + re.escape(evidence) + r'\b', text):
+            protected.add((claim.id, evidence))
+    return protected
 

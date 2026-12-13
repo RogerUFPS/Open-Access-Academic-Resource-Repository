@@ -1,5 +1,5 @@
 {
-  "version": 2,
+  "version": 3,
   "procedencia": "Política editorial local basada en las relaciones del catálogo público. No se dispone de evidencia curricular oficial; las equivalencias nuevas requieren revisión humana. Regla de propósito y materia confirmada por el usuario el 2026-11-28.",
   "dominios": [
     {
@@ -710,6 +710,9 @@
         "gerencia general",
         "transformación digital"
       ],
+      "anclas_por_dominio": {
+        "medicina y salud": ["gerencia", "auditoría", "calidad asistencial", "gestión hospitalaria"]
+      },
       "procedencia": "Relaciones del catálogo y delimitación editorial por especialidad del nombre; no equivale a currículo oficial."
     },
     {
@@ -718,6 +721,9 @@
         "medicina y salud",
         "salud y seguridad del personal"
       ],
+      "anclas_por_dominio": {
+        "medicina y salud": ["salud laboral", "salud ocupacional", "seguridad en el trabajo", "seguridad y salud en el trabajo"]
+      },
       "procedencia": "Relaciones del catálogo y delimitación editorial por especialidad del nombre; no equivale a currículo oficial."
     },
     {
@@ -732,6 +738,9 @@
       "dominios": [
         "conflictos sociales"
       ],
+      "anclas_por_dominio": {
+        "conflictos sociales": ["conflicto armado", "conflictos armados", "problemática fronteriza", "conflictos fronterizos"]
+      },
       "procedencia": "Relaciones del catálogo y delimitación editorial por especialidad del nombre; no equivale a currículo oficial."
     },
     {

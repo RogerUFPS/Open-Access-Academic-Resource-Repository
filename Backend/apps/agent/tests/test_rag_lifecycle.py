@@ -66,12 +66,13 @@ class RagSeedsTests(LifecycleFixtures):
     def test_startup_command_creates_only_drafts_and_is_idempotent(self):
         output = StringIO()
         call_command("seed_rag_examples", stdout=output)
-        self.assertIn("4 borradores creados", output.getvalue())
-        self.assertEqual(RagExample.objects.count(), 4)
+        self.assertIn("24 borradores creados", output.getvalue())
+        self.assertEqual(RagExample.objects.count(), 24)
+        self.assertEqual(RagExample.objects.filter(seed_source="concept-map-v1").count(), 20)
         self.assertFalse(RagRevision.objects.exclude(review_status="pending").exists())
         self.assertFalse(RagExample.objects.exclude(status="draft").exists())
         before = list(RagRevision.objects.order_by("pk").values())
-        self.assertEqual(seed_examples(), {"created": 0, "skipped": 4})
+        self.assertEqual(seed_examples(), {"created": 0, "skipped": 24})
         self.assertEqual(before, list(RagRevision.objects.order_by("pk").values()))
 
     def test_seed_depends_on_real_path_including_areas_and_syntax(self):
@@ -111,11 +112,11 @@ class RagSeedsTests(LifecycleFixtures):
         Program = type(self.program)
         Program.objects.filter(pk=self.program.pk).update(name="Programa renombrado por humano")
         self.assertEqual(seed_examples()["created"], 0)
-        self.assertEqual(RagExample.objects.count(), 4)
+        self.assertEqual(RagExample.objects.count(), 24)
 
     def test_no_real_journal_platform_path_means_no_catalog_seed(self):
         SharedJournalPlatform.objects.filter(pk=self.platform_link.pk).update(deleted_at=timezone.now())
-        self.assertEqual(seed_examples()["created"], 3)
+        self.assertEqual(seed_examples()["created"], 23)
         self.assertFalse(RagExample.objects.filter(seed_source=CATALOG_SOURCE).exists())
 
     def test_source_keys_do_not_depend_on_local_ids(self):

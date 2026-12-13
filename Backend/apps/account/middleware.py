@@ -15,7 +15,7 @@ class AuditDisableForPublicMiddleware:
     Deshabilita el registro de auditoría (django-auditlog) para los
     endpoints públicos que no requieren autenticación.
 
-    Esto evita que operaciones como login, registro y recuperación de
+    Esto evita que operaciones como login y recuperación de
     contraseña generen entradas en la bitácora, ya que en esos flujos
     el usuario aún no está autenticado y no existe un «actor» válido.
 
@@ -23,7 +23,6 @@ class AuditDisableForPublicMiddleware:
     del módulo de permisos:
         - /api/accounts/auth/csrf/
         - /api/accounts/auth/login/
-        - /api/accounts/register/
         - /api/accounts/password/forgot/
     """
 

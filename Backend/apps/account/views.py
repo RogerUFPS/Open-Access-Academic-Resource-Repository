@@ -52,7 +52,6 @@ from .serializers import (
     InviteSerializer,
     LoginSerializer,
     ProfileSerializer,
-    RegistrationSerializer,
     UserAdminUpdateSerializer,
     UserPermissionsSerializer,
     UserSerializer,
@@ -323,6 +322,10 @@ class SuperadminAccountsView(APIView):
             return Response({"email": ["Ya existe una cuenta con este correo."]}, status=409)
         if User.objects.filter(pending_superadmin=True, is_active=True).exists():
             return Response({"detail": "Ya existe una transferencia superadmin pendiente."}, status=409)
+        try:
+            login_link = login_link_html()
+        except EmailDeliveryError as error:
+            return Response({"detail": str(error)}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
         password = temporary_password()
         try:
             with transaction.atomic():
@@ -338,7 +341,7 @@ class SuperadminAccountsView(APIView):
                         "<p>Tu contraseña temporal es:</p>"
                         f"<p><strong>{escape(password)}</strong></p>"
                         "<p>Debes cambiarla y configurar MFA al iniciar sesión.</p>"
-                        f"{login_link_html()}")
+                        f"{login_link}")
                 except EmailDeliveryError:
                     transaction.set_rollback(True)
                     return Response({"detail": "No se pudo entregar el correo de invitación."}, status=503)
@@ -396,17 +399,6 @@ class SessionView(APIView):
             request.user.save(update_fields=["session_key"])
         logout(request)
         return Response(status=status.HTTP_204_NO_CONTENT)
-
-
-class RegisterView(APIView):
-    permission_classes = [AllowAny]
-
-    @method_decorator(csrf_protect)
-    def post(self, request):
-        serializer = RegistrationSerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-        user = User.objects.create_user(**serializer.validated_data)
-        return Response(UserSerializer(user).data, status=status.HTTP_201_CREATED)
 
 
 class MeView(APIView):
@@ -482,6 +474,10 @@ class ForgotPasswordView(APIView):
     def post(self, request):
         serializer = ForgotPasswordSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
+        try:
+            login_link = login_link_html()
+        except EmailDeliveryError as error:
+            return Response({"detail": str(error)}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
         email = serializer.validated_data["email"].strip()
         # Superadmin recovery deliberately queries only current, active accounts.
         users = User.objects.exclude(code__in=INTERNAL_USER_CODES)
@@ -504,7 +500,7 @@ class ForgotPasswordView(APIView):
                     "<p>Tu contraseña provisional es:</p>"
                     f"<p><strong>{escape(password)}</strong></p>"
                     "<p>Inicia sesión y cámbiala antes de continuar.</p>"
-                    f"{login_link_html()}"
+                    f"{login_link}"
                 ),
             )
         except EmailDeliveryError:

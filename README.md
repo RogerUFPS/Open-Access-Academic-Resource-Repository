@@ -64,9 +64,11 @@ GPU. Ejecutar estos comandos desde la raíz (Bash; en PowerShell usar `Copy-Item
 
 ```bash
 cp Backend/.env.example Backend/.env
+cp Backend/.migrate.env.example Backend/.migrate.env
 cp Frontend/.env.example Frontend/.env
 cp Agent/.env.example Agent/.env
 cp Postgres/.env.example Postgres/.env
+cp Postgres/.roles.env.example Postgres/.roles.env
 cp RabbitMQ/.env.example RabbitMQ/.env
 cp RustFS/.env.example RustFS/.env
 cp AuditCompressor/.env.example AuditCompressor/.env
@@ -76,11 +78,11 @@ Editar las copias antes de arrancar:
 
 | Configuración | Valores que deben concordar |
 | --- | --- |
-| PostgreSQL | Backend: `DATABASE_HOST=postgres`, puerto `5432`, `DATABASE_SSLMODE=disable`; nombre, usuario y contraseña iguales a los `POSTGRES_*` de PostgreSQL |
+| PostgreSQL | Misma base `POSTGRES_DB`; `postgres:5432` y `DATABASE_SSLMODE=disable` en Django. En `Postgres/.roles.env`, asignar contraseñas distintas a `biblioteca_migrator`, `biblioteca_runtime` y `biblioteca_audit`; copiar cada una al archivo consumidor indicado en su plantilla |
 | Desarrollo HTTP | Backend: `DJANGO_DEBUG=1`, `SECURE_DEPLOYMENT=0` para cookies sin `Secure`; frontend: `SECURE_DEPLOYMENT=0` |
 | Correo y acceso inicial | Backend: `SECRET_KEY`, `SUPERADMIN_EMAIL`, `RESEND_API_KEY`, `DEFAULT_FROM_EMAIL` y `FRONTEND_LOGIN_URL=http://localhost:3000/admin/login` |
 | RabbitMQ | Credenciales del broker iguales a las de `CELERY_BROKER_URL` del backend |
-| Agente | Backend: `AGENT_URL=http://biblioteca-agent:8000`, `AGENT_DEFAULT_MODEL=qwen`; `AGENT_SERVICE_API_KEY` igual a `AGENT_API_KEY` del agente |
+| Agente | Backend: `AGENT_URL=http://biblioteca-agent:8000`, `AGENT_DEFAULT_MODEL` (`qwen`, `qwen3` o `qwen35`); `AGENT_SERVICE_API_KEY` debe coincidir con `AGENT_API_KEY` de la API privada y del codificador |
 | Programador | Backend: `SCHEDULER_API_URL=http://backend:8000` y un `SCHEDULER_API_TOKEN` propio |
 | Imágenes | Backend: credenciales RustFS coincidentes, `S3_ENDPOINT=http://rustfs:9000`, `S3_PUBLIC_ENDPOINT=http://localhost:9000`, bucket `imagenes` |
 | Auditorías | AuditCompressor: datos `DATABASE_*` de la misma base, credenciales S3 de RustFS, bucket `auditorias`, `AUDIT_ENCRYPTION_KEY`; misma `AUDIT_COMPRESSOR_API_KEY` en el backend |
@@ -97,7 +99,8 @@ después de `Backend/.env` y puede sobrescribir valores.
 Para generar `AUDIT_ENCRYPTION_KEY` (32 bytes aleatorios en base64):
 
 ```bash
-python3 -c "import base64, secrets; print(base64.b64encode(secrets.token_bytes(32)).decode())"
+docker run --rm python:3.12-slim \
+  python -c 'import base64, secrets; print(base64.b64encode(secrets.token_bytes(32)).decode())'
 ```
 
 Conservar esa clave junto al respaldo de los snapshots: perderla impide leer
@@ -107,7 +110,9 @@ permiso `DELETE` sobre las fuentes con offload.
 El frontend usa `NEXT_PUBLIC_API_URL` para consultas públicas desde el navegador
 y `BACKEND_INTERNAL_URL` para el servidor y los rewrites. El cliente
 administrativo usa rutas del mismo origen y las Server Actions gestionan las
-mutaciones de cuentas, cosechas y control del agente. Configurar CORS y CSRF
+mutaciones de cuentas, cosechas y control del agente. Las acciones necesitan
+`BACKEND_INTERNAL_URL` o `NEXT_PUBLIC_API_URL`; los correos de acceso necesitan
+`FRONTEND_LOGIN_URL` con la URL pública del inicio de sesión. Configurar CORS y CSRF
 para el origen del frontend y conservar las barras finales de las rutas Django.
 
 En HTTPS, coordinar `__Host-sessionid` y `__Host-csrftoken` en frontend y backend,
@@ -122,10 +127,14 @@ imágenes. Las claves privadas no deben exponerse como `NEXT_PUBLIC_*`.
 docker compose --env-file Agent/.env build
 docker compose --env-file Agent/.env up -d
 docker compose ps -a
-docker compose logs --tail=100 backend-init backend agent-api llama audit-compressor
+docker compose logs --tail=100 postgres-init rustfs-init backend-init backend agent-api llama audit-compressor
 ```
 
-`backend-init` aplica migraciones, instala la imagen temporal compartida,
+El archivo `docs/manual-despliegue.md` incluye el procedimiento
+para volúmenes existentes, respaldo y restauración.
+
+`postgres-init` aprovisiona pgvector y los roles locales. `backend-init` aplica
+migraciones, concede los permisos de ejecución, instala la imagen temporal compartida,
 importa e indexa el corpus RAG autorizado de entrega y ejecuta
 `bootstrap_superadmin`. En una base
 nueva necesita Resend operativo: envía la contraseña temporal a `SUPERADMIN_EMAIL`;
@@ -148,9 +157,9 @@ detiene la inicialización y permite reintentar sin duplicar contenido.
 
 Los entornos de cada servicio se leen mediante `env_file`. La interpolación
 `${...}` del Compose y los argumentos de construcción del frontend se toman de
-la terminal o del archivo pasado con `--env-file`. Editar solo `Frontend/.env`
-no cambia los argumentos de `next build`. Reconstruir el frontend al cambiar
-URLs incorporadas en la construcción o nombres de cookies.
+la terminal o de los archivos pasados con `--env-file`. Para personalizar el
+frontend, añadir `--env-file Frontend/.env` después de `--env-file Agent/.env`
+en la invocación de Compose y reconstruir la imagen.
 
 ## Accesos y persistencia
 
@@ -222,8 +231,9 @@ Multilingual-e5-small, compartida por los trabajadores del Backend, y conserva
 los pesos en `agent-embeddings-cache`. La consulta y los textos no se almacenan
 allí ni se usan para entrenar el modelo.
 
-El Backend consulta pgvector, comprueba dependencias por lotes y entrega hasta
-tres ejemplos pertinentes de la fase correspondiente. El agente los utiliza
+El Backend codifica la consulta una vez, busca en pgvector y comprueba
+dependencias por lotes. Entrega hasta tres ejemplos pertinentes por fase:
+aclaración, recomendación y abstención. El agente los utiliza
 como guías, sin copiar temas, filtros ni relaciones. Si faltan ejemplos elegibles,
 el codificador está ocupado/no disponible o la similitud no alcanza los límites
 calibrados, se continúa sin RAG. La indexación manual e idempotente se ejecuta con:
@@ -267,20 +277,19 @@ docker compose --env-file Agent/.env stop
 docker compose --env-file Agent/.env up -d postgres
 docker compose cp Postgres/sync-from-remote.sh postgres:/tmp/sync-from-remote.sh
 docker compose exec postgres sh /tmp/sync-from-remote.sh
-docker compose --env-file Agent/.env run --rm --no-deps backend-init
 docker compose --env-file Agent/.env up -d
 ```
 
 La base remota solo se lee; los cambios locales se pierden. La copia puede
 incluir usuarios y sesiones; los workers reactivados pueden ejecutar tareas
-pendientes y enviar correos. `LOCAL_POSTGRES_IMAGE` no migra volúmenes entre
-versiones mayores. Aunque Django apunte a una base externa, `backend-init`
-conserva su dependencia del servicio PostgreSQL local en Compose.
+pendientes y enviar correos. El arranque aprovisiona los roles locales y aplica
+las migraciones sobre la copia. `LOCAL_POSTGRES_IMAGE` no migra volúmenes entre
+versiones mayores.
 
 ## Automatización y pruebas
 
 Mantener una sola instancia de `beat`. Su horario es UTC: reconciliación del
-agente cada 30 s, cosechas pendientes cada 5 min, enlaces cada 4 h, enlaces
+agente cada 30 s, reconciliación RAG cada 2 min, cosechas pendientes cada 5 min, enlaces cada 4 h, enlaces
 fallidos cada 15 min y auditoría diariamente a las 03:00. Los semestres se
 interpretan en `America/Bogota`, con 7 días de gracia por defecto. Scheduler
 usa una cuenta interna creada por migración y un token, sin ID de usuario en
@@ -292,10 +301,10 @@ preparado, las comprobaciones habituales son:
 ```bash
 # Agente sin descargar ni cargar modelos.
 docker compose --env-file Agent/.env --profile test run --build --rm --no-deps agent-tests
-# Subconjunto: agente del backend, cuentas y scheduler.
-docker compose --profile test run --rm --no-deps backend-tests
-# Suite completa Django; requiere backend construido y PostgreSQL accesible.
-docker compose exec backend python manage.py test --noinput
+# Subconjunto Django; exportar previamente POSTGRES_USER y POSTGRES_PASSWORD
+# de un rol de pruebas en un clúster aislado.
+docker compose --profile test run --rm --no-deps \
+  -e POSTGRES_USER -e POSTGRES_PASSWORD backend-tests
 ```
 
 Las pruebas Django requieren un usuario capaz de crear la base de pruebas.
@@ -320,17 +329,9 @@ Las pruebas de funcionamiento no demuestran exactitud académica de los modelos.
 
 ## Incidencias conocidas en la revisión
 
-- El registro de construcción aportado muestra `Illegal instruction (core dumped)`
-  y código `132` al instalar extensiones DuckDB en AuditCompressor. Ese intento
-  de construcción completa no terminó correctamente. El paso combina la
-  importación de DuckDB con la instalación de `postgres` y `httpfs`: aislar
-  primero la importación y después cada extensión en el mismo entorno. Comprobar
-  CPU, arquitectura y compatibilidad de binarios; el registro no confirma la
-  causa. El aviso sobre Buildx ausente no demuestra explicar el código `132`.
-- El backend valida `AGENT_DEFAULT_MODEL` contra los alias heredados `qwen`,
-  `glm`, `llama`, aunque el agente y el panel usan `qwen`, `qwen3`, `qwen35`.
-  Mantener `qwen` como valor inicial hasta corregir esa validación en
-  [settings.py](Backend/config/settings.py).
+- Para construir AuditCompressor, revisar la compatibilidad de las dependencias
+  binarias de DuckDB y de las extensiones `postgres` y `httpfs` con la CPU y
+  arquitectura del servidor.
 - Existe el script de sincronización remota de PostgreSQL, pero ya no el
   servicio `postgres-sync`; su ejecución manual está descrita arriba.
 - Si el directorio público falla, revisar CORS y publicación de recursos. Si
@@ -338,3 +339,5 @@ Las pruebas de funcionamiento no demuestran exactitud académica de los modelos.
   faltan imágenes, revisar `S3_PUBLIC_ENDPOINT`, acceso al bucket y CSP.
 - RabbitMQ reserva un umbral de disco libre de `1GB`; revisar espacio y logs
   cuando deje de aceptar publicaciones.
+- Para una cola de cosecha existente sin prioridad, consultar el
+  [despliegue de la cola de monitoreo](Backend/docs/MONITOREO_ENLACES.md#despliegue-de-la-cola).

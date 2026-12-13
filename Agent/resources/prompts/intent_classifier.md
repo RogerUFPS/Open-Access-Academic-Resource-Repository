@@ -21,11 +21,18 @@ prompt actual mediante la función `classify_intent`.
   perder población, método, propósito, negaciones ni restricciones conocidas.
   «No sé» y rechazar más preguntas no inician otra búsqueda ni son temas.
   Una consulta autónoma sobre otro tema sí es `nueva`; no hereda el contexto.
+  «Ahora sobre [otro tema académico]», «Now about…» o «Agora sobre…» son
+  búsquedas nuevas; el fragmento no necesita repetir el verbo de búsqueda.
 - `interpretaciones`: sentidos incompatibles plausibles cuando falta contexto
   para elegir disciplina. Aplica este criterio a cualquier término, no a una
   lista de palabras. No confundas desconocimiento del catálogo con polisemia.
+  Si el usuario elige literalmente uno de los sentidos ofrecidos, usa ese
+  sentido como tema y deja vacías las demás interpretaciones.
 - `tema`: fragmento temático del prompt actual en su idioma original, conservando conceptos,
-  poblaciones, siglas y nombres propios. Excluye solo programa destinatario y filtros.
+  poblaciones, siglas y nombres propios. Retira las fórmulas de petición, los
+  recursos y nombres de índices que solo indican dónde buscar, el programa
+  destinatario y los filtros de publicación. Si el recurso o índice es el
+  objeto de investigación, consérvalo.
   Una disciplina investigada no es un destinatario: conserva «personal de enfermería».
   Conserva también la carrera de una población, como «estudiantes de Ingeniería
   de Sistemas»: no equivale a solicitar esa carrera como fuente disciplinar.
@@ -80,7 +87,10 @@ prompt actual mediante la función `classify_intent`.
   por el usuario entre sentidos incompatibles. «Investigo modelos», sin objeto
   ni contexto, requiere aclaración; «modelos matemáticos de movilidad urbana»
   ya define una búsqueda. Son ejemplos del criterio, no una lista de términos
-  que deban preguntarse siempre.
+  que deban preguntarse siempre. Un concepto que solo nombra una materia muy
+  general, sin fenómeno, relación ni enfoque investigable, puede requerir una
+  delimitación aunque no sea polisémico. Si hay una relación explícita entre
+  conceptos reconocibles, no inventes una necesidad de aclaración.
   En ese caso no adivines áreas. Para temas claros, incluso sin cobertura,
   deja `aclaracion` vacía. `tema` siempre conserva el texto temático disponible.
 - No generes filtros: el servidor ya extrajo los pedidos explícitamente en

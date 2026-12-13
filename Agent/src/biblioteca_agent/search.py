@@ -36,7 +36,7 @@ def build_topic_query(topic, concepts, keywords, syntax, destinations=()):
     represented = set(" ".join(groups).split())
     if not groups or any(not set(g.split()) <= set(topic.split()) for g in groups):
         groups = [topic]
-    elif not tokens <= represented:
+    elif not tokens <= represented or len(groups) > 1:
         # El modelo puede omitir modificadores como 'efectividad' o 'prevenir'.
         # Recuperarlos del tema, no de títulos ni de sinónimos generados.
         spans = [re.search(r"(?<!\w)" + re.escape(g) + r"(?!\w)", topic) for g in groups]
@@ -50,7 +50,10 @@ def build_topic_query(topic, concepts, keywords, syntax, destinations=()):
                     recovered = []
                     break
                 gap = topic[end:span.start()].strip()
-                recovered.append((gap + " " if set(gap.split()) - noise else "") + span.group())
+                if recovered and gap in {'', 'de', 'del', 'of', 'do', 'da', 'dos', 'das'}:
+                    recovered[-1] = " ".join(part for part in (recovered[-1], gap, span.group()) if part)
+                else:
+                    recovered.append((gap + " " if set(gap.split()) - noise else "") + span.group())
                 end = span.end()
             tail = topic[end:].strip()
             if recovered and set(tail.split()) - noise:

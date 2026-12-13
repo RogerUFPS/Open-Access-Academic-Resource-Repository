@@ -1,5 +1,6 @@
 """Contratos HTTP y de respuesta final del agente."""
 
+from collections import Counter
 from typing import Literal
 from uuid import uuid4
 
@@ -8,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 from .config import settings
 from .model import model
 from .filters import FilterClaim
+from .concept_map import Variant
 
 
 class QueryState(BaseModel):
@@ -50,10 +52,17 @@ class QueryRequest(BaseModel):
     previous_prompt: str = Field(default="", max_length=4000)
     previous_topic: str = Field(default="", max_length=4000)
     previous_state: QueryState | None = None
-    rag_examples: list[RagExample] = Field(default_factory=list, max_length=3)
+    rag_examples: list[RagExample] = Field(default_factory=list, max_length=9)
     catalog_digest: str | None = Field(default=None, pattern=r"^[a-f0-9]{64}$")
     return_analysis: bool = False
     model_name: str = Field(default_factory=lambda: model.name, min_length=1, max_length=120)
+
+    @field_validator("rag_examples")
+    @classmethod
+    def limit_examples_per_stage(cls, examples: list[RagExample]) -> list[RagExample]:
+        if any(count > 3 for count in Counter(example.stage for example in examples).values()):
+            raise ValueError("Cada fase admite hasta tres ejemplos RAG.")
+        return examples
 
     @field_validator("model_name")
     @classmethod
@@ -79,6 +88,7 @@ class SearchResult(BaseModel):
     plataforma: str = Field(min_length=1)
     cadena: str = Field(min_length=1)
     justificacion: str = Field(min_length=1)
+    variante: Variant | None = None
 
 
 class UnappliedFilter(BaseModel):
@@ -100,20 +110,17 @@ class RecommendationResponse(BaseModel):
     def validate_message(self) -> "RecommendationResponse":
         counts = {}
         for search in self.busquedas:
-            key = search.plataforma_id
+            key = search.plataforma_id if search.plataforma_id is not None else search.plataforma
             counts[key] = counts.get(key, 0) + 1
-            if counts[key] > 3:
-                raise ValueError("Máximo tres cadenas por plataforma, incluida la orientación general.")
+            if counts[key] > (5 if key == "generica" else 3):
+                raise ValueError("Se excedió el máximo de cadenas del buscador.")
         if self.estado in {"fuera_de_tema", "error_sistema"} and (
             self.programas_seleccionados or self.busquedas or self.filtros_no_aplicados
         ):
             raise ValueError("Un rechazo o error no puede incluir recomendaciones.")
-        if self.estado == "ok" and self.mensaje is not None:
-            raise ValueError("mensaje debe ser null cuando estado es ok.")
-        if self.estado == "ok" and not self.programas_seleccionados:
-            raise ValueError(
-                "programas_seleccionados no puede estar vacío cuando estado es ok."
-            )
+        if self.estado == "ok" and any(search.plataforma_id is not None for search in self.busquedas):
+            if not self.programas_seleccionados or self.mensaje is not None:
+                raise ValueError("Una recomendación por plataforma requiere programas y mensaje nulo.")
         if self.estado == "ok" and not self.busquedas:
             raise ValueError("busquedas no puede estar vacío cuando estado es ok.")
         if self.estado != "ok" and not self.mensaje:

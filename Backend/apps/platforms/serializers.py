@@ -68,6 +68,12 @@ VALID_SINTAXIS_FIELD_KEYS = (
     "issn",
     "language",
     "year",
+    "abstract",
+    "keywords",
+    "phrase",
+    "truncation",
+    "max_length",
+    "boolean_case",
 )
 
 
@@ -162,6 +168,14 @@ class ValidSintaxisSerializer(
                 raise serializers.ValidationError(
                     f"El valor de la clave '{key}' debe ser una cadena de texto."
                 )
+        for key, accepted in {"phrase": {'"{}"'}, "truncation": {"{}*"},
+                              "boolean_case": {"sensitive", "insensitive"}}.items():
+            if value.get(key) and value[key] not in accepted:
+                raise serializers.ValidationError(f"Valor inválido para '{key}': use {', '.join(sorted(accepted))}.")
+        length = value.get("max_length", "")
+        if length and (not length.isascii() or not length.isdecimal()
+                       or len(length) > 4 or not 1 <= int(length) <= 8000):
+            raise serializers.ValidationError("'max_length' debe ser un entero de 1 a 8000.")
 
         return value
 

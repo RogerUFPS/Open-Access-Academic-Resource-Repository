@@ -55,6 +55,16 @@ class RetrievalTests(TestCase):
         self.example("other-stage", stage="recommendation")
         self.assertEqual([r["revision_id"] for r in self.search()], [valid.pk])
 
+    def test_all_stages_share_the_encoder_but_rank_independently(self):
+        clarification = self.example("clarify", similarity=0.99)
+        recommend = self.example("recommend", stage="recommendation", similarity=0.86)
+        abstain = self.example("abstain", stage="abstention", similarity=0.84)
+        self.example("weak-recommend", stage="recommendation", similarity=0.83, guidance="Guía secundaria.")
+        with patch("apps.agent.rag_retrieval.encode", return_value=[vector()]) as encoder:
+            results = retrieve_examples("Consulta suficientemente clara", stage=None)
+        encoder.assert_called_once_with(["Consulta suficientemente clara"], "query")
+        self.assertEqual([row["revision_id"] for row in results], [clarification.pk, recommend.pk, abstain.pk])
+
     def test_inactive_historical_revision_cannot_replace_current_proposal(self):
         old = self.example("history")
         new = propose_revision(actor=self.actor, example=old.example, content={**CONTENT, "guidance": "Guía nueva"})

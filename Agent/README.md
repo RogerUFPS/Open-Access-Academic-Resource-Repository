@@ -28,7 +28,7 @@ defecto). El único [Compose](../docker-compose.yml) construye y conecta ambos
 servicios mediante los targets `api` e `inference` del mismo Dockerfile. El target
 `embeddings` sirve E5 en `agent-embeddings`, con una sola instancia CPU y pesos
 persistentes. Las revisiones aprobadas y su recuperación pertenecen al Backend;
-la API del agente recibe como máximo tres ejemplos por solicitud. No mantiene
+la API del agente recibe hasta tres ejemplos por fase y solicitud. No mantiene
 un índice local ni carga ejemplos desde archivos. Ver la
 [etapa 5](../Backend/docs/rag_etapa_5.md).
 
@@ -43,6 +43,16 @@ separado del RAG. Las propuestas del generador sin respaldo conservan el
 original; no se usa similitud como prueba de equivalencia. Se generan hasta
 tres cadenas por plataforma según sus operadores y agrupación declarados,
 con orientación general cuando la cobertura sea parcial o insuficiente.
+Los grupos alternativos usan `OR` y los conceptos distintos, `AND`, según la
+sintaxis registrada. Si no hay una declaración, se admiten `AND`, `OR`, `NOT`
+y paréntesis. Una lista registrada de operadores se respeta tal cual. Los
+campos de título, año, idioma y otros requieren plantillas explícitas. La
+cadena general conserva los operadores que requiere la consulta.
+El planificador busca siempre ocho expresiones temáticas
+distintas, excluyendo operadores, filtros y flexiones repetidas. Si el
+vocabulario o la sintaxis no permiten ocho sin perder el alcance, devuelve la
+mejor consulta más corta. El tesauro UNESCO aporta equivalencias vinculadas al
+mismo concepto y términos relacionados como sugerencias separadas.
 
 La [etapa 8](../Backend/docs/rag_etapa_8.md) documenta la validación final del
 chat, las respuestas reales, los tiempos y la memoria en CPU, junto con las
@@ -62,15 +72,18 @@ nuevo sobre esos volúmenes. No usar `down -v` si se desean conservar los datos.
 
 Si todavía existe el despliegue independiente, antes del primer arranque detener
 y eliminar sus contenedores `biblioteca-agent-api-1` y `biblioteca-agent-llama-1`
-(proyecto Compose `biblioteca-agent`), sin eliminar volúmenes. El nombre de la
-API coincide con el del nuevo despliegue y no pueden coexistir. El Compose raíz
-usa el proyecto `biblioteca` y el servidor de inferencia `biblioteca-llama-1`.
+(proyecto Compose `biblioteca-agent`), sin eliminar volúmenes. Ambos despliegues
+pueden competir por el mismo puerto y los mismos volúmenes. El Compose raíz
+deriva el nombre del proyecto de la carpeta si no se indica `COMPOSE_PROJECT_NAME`
+o `-p`. Para acceder al servidor de inferencia usa `docker compose exec llama`
+desde la raíz, independientemente del nombre del contenedor.
 
 ## Configuración del Backend
 
 En `Backend/.env`, configurar `AGENT_URL=http://biblioteca-agent:8000`
 para el Compose raíz y `AGENT_SERVICE_API_KEY` con el mismo valor de
-`AGENT_API_KEY`. Mantener `agent-worker` y `agent-control`: siguen procesando
+`AGENT_API_KEY`. La API privada y el codificador rechazan peticiones protegidas
+si falta la clave. Mantener `agent-worker` y `agent-control`: siguen procesando
 consultas y sustituciones de modelo; son trabajadores de tareas, no réplicas de
 inferencia. Para Backend en el host y agente en Docker,
 usar `AGENT_URL=http://127.0.0.1:8001`. Las variables antiguas
@@ -101,7 +114,8 @@ automáticamente. Cada modelo conserva su plantilla nativa de conversación.
 solo utiliza texto.
 
 La API y el router comparten estos perfiles. `MODEL_ENV_FILE` selecciona el
-perfil inicial; por defecto `Agent/deploy/models/qwen.env`. La selección activa
+perfil inicial; por defecto `Agent/deploy/models/qwen.env`. En una instalación
+nueva, usa el mismo alias en `AGENT_DEFAULT_MODEL` del Backend. La selección activa
 se guarda en `agent-data` y se restaura al reiniciar; las selecciones retiradas
 vuelven a Qwen. `AGENT_MODEL_ROUTER=true` habilita la sustitución sin recrear
 contenedores. El panel administrativo permite seleccionar uno de los tres.

@@ -8,25 +8,34 @@ previstas para las etapas 6 y 7.
 ## Recorrido de una consulta
 
 1. El Backend sincroniza el snapshot del catálogo con el agente.
-2. Antes de pedir inferencia, busca embeddings elegibles de la fase necesaria.
+2. Antes de pedir inferencia, busca embeddings elegibles de las tres fases.
    Si no existen, continúa sin llamar al codificador.
-3. `agent-embeddings` representa el mensaje actual con E5. No recibe cookies,
+3. `agent-embeddings` representa una sola vez el mensaje actual con E5. No recibe cookies,
    IP ni credenciales del visitante; solo la clave del servicio privado.
 4. PostgreSQL ordena vecinos por distancia coseno. La búsqueda es exacta:
    no necesita entrenar ni reconstruir un índice aproximado para este volumen.
 5. El Backend comprueba dependencias por lotes, descarta duplicados y aplica
-   el umbral absoluto y la cercanía al mejor vecino válido. Devuelve entre cero
-   y tres ejemplos completos, con un presupuesto total de 4000 caracteres.
+   el umbral absoluto y la cercanía al mejor vecino válido dentro de cada fase.
+   Devuelve hasta tres ejemplos completos y 4000 caracteres por fase.
 6. El agente recibe las guías junto a la solicitud autenticada. Las referencias
-   a ejemplo/versión/puntuación quedan en el análisis administrativo. No se
+   a ejemplo, versión, puntuación y fase de los ejemplos usados quedan en el
+   análisis administrativo. No se
    conservan como estado de otra conversación ni se vuelven fuentes editoriales.
 
-La integración actual aporta ejemplos de `clarification` a la interpretación
-inicial. El selector admite también `recommendation` y `abstention`, probadas
-por separado; sus usos en la planificación y redacción corresponden a etapas
-posteriores. Un ejemplo de recomendación no se introduce en la fase de aclaración.
+Los ejemplos de `clarification` guían la interpretación inicial. En
+`recommendation`, si hay dos agrupaciones distintas construidas a partir del
+tema, los ejemplos orientan la elección entre ellas. `abstention` orienta si
+conviene ofrecer una redirección a una búsqueda académica después de que el
+agente determine que la petición está fuera de alcance. Estas dos decisiones
+son opcionales y conservan la respuesta base si no hay ejemplos, si no se puede
+elegir una opción válida o si falla la inferencia auxiliar. Los ejemplos no
+deciden cobertura editorial, permisos, filtros ni sintaxis de plataforma.
 El RAG no es todavía un buscador semántico del catálogo ni un diccionario de
 sinónimos: solo recupera ejemplos humanos del comportamiento esperado.
+
+Si se actualizan los servicios por separado, despliega `agent-api` antes que
+los workers de Django: la versión nueva acepta las solicitudes anteriores y el
+contrato ampliado de hasta nueve ejemplos.
 
 Implementación: [rag_retrieval.py](../apps/agent/rag_retrieval.py),
 [cliente del agente](../apps/agent/client.py),

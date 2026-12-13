@@ -42,9 +42,25 @@ class PolicyTests(unittest.TestCase):
         self.assertTrue(all(len(s) <= 220 for s in spans))
 
     def test_policy_has_version_provenance_and_no_unknown_domains(self):
-        self.assertEqual(policy()['version'], 2)
+        self.assertEqual(policy()['version'], 3)
         self.assertEqual(len(policy()['digest']), 64)
         self.assertTrue(all(p['procedencia'] for p in policy()['programas']))
+
+    def test_broad_domain_alone_does_not_establish_specialization(self):
+        profiles = [row['programa'] for row in policy()['programas'] if row.get('anclas_por_dominio')]
+        areas = [{'id': 1, 'nombre': 'medicina y salud'}, {'id': 2, 'nombre': 'conflictos sociales'}]
+        programs = [{'id': index, 'nombre': name, 'areas': [1, 2]} for index, name in enumerate(profiles, 1)]
+        catalog = {'areas': areas, 'programas': programs}
+        for topic, domain, expected in (
+            ('prevención de enfermedades crónicas', 'medicina y salud', set()),
+            ('auditoría de la calidad asistencial', 'medicina y salud', {1}),
+            ('riesgos para la salud ocupacional', 'medicina y salud', {2}),
+            ('polarización de discursos públicos', 'conflictos sociales', set()),
+            ('desplazamiento por conflicto armado', 'conflictos sociales', {3}),
+        ):
+            with self.subTest(topic=topic):
+                _, selected, _, _ = resolve(topic, reading((topic, 'objeto', domain)), catalog)
+                self.assertEqual(selected, expected)
 
     def test_math_teaching_requires_subject_and_purpose(self):
         value = reading(('fracciones', 'objeto', 'matemáticas'),
@@ -342,7 +358,7 @@ class DisciplinaryFlowTests(unittest.IsolatedAsyncioTestCase):
         ids = {p['id'] for p in result['programas_seleccionados']}
         self.assertIn(19, ids)
         self.assertTrue(ids & {38, 44})
-        self.assertIn('nivel educativo', result['busquedas'][0]['justificacion'])
+        self.assertTrue(any(row['plataforma_id'] is not None for row in result['busquedas']))
 
     async def test_rejected_educational_facet_is_traced(self):
         topic = 'microplasticos como vectores de contaminantes en agua dulce'
@@ -369,22 +385,32 @@ class DisciplinaryFlowTests(unittest.IsolatedAsyncioTestCase):
     async def test_weak_explicit_destination_does_not_require_context_for_clear_topic(self):
         result = await self.query('fracciones', reading(('fracciones', 'objeto', 'matemáticas')),
                                   'Fracciones para Enfermería')
-        self.assertEqual(result['estado'], 'informacion_insuficiente', result)
-        self.assertIn('enfermería', result['mensaje'])
-        self.assertIn('no exige añadir contexto', result['mensaje'])
+        self.assertEqual(result['estado'], 'ok', result)
+        self.assertEqual(self.details['omision_plataformas'], 'destinatario_sin_correspondencia')
         self.assertEqual(self.details['estado_consulta']['programas'], [7])
         self.assertEqual(result['programas_seleccionados'], [])
 
     async def test_no_catalog_support_does_not_blame_user_context(self):
         result = await self.query('evolución estelar', reading(
             ('evolución estelar', 'objeto', 'astronomía y astrofísica')))
-        self.assertEqual(result['estado'], 'informacion_insuficiente', result)
-        self.assertIn('no significa que falte contexto', result['mensaje'])
+        self.assertEqual(result['estado'], 'ok', result)
+        self.assertEqual(self.details['omision_plataformas'], 'sin_correspondencia_disciplinar')
         self.assertEqual(result['programas_seleccionados'], [])
 
-    async def test_explicit_program_without_journals_is_retained(self):
+    async def test_supported_method_cannot_replace_unverified_research_object(self):
+        topic = 'efectos negativos y positivos de la energia nuclear'
+        result = await self.query(topic, reading(
+            (topic, 'objeto', 'enseñanza y educación en ciencias naturales'),
+            (topic, 'metodo', 'ciencias de la vida y biología')))
+        self.assertEqual(result['estado'], 'ok')
+        self.assertTrue(result['busquedas'])
+        self.assertEqual(result['programas_seleccionados'], [])
+        self.assertTrue(all(row['plataforma_id'] is None for row in result['busquedas']))
+
+    async def test_explicit_program_without_journals_is_retained_only_in_state(self):
         result = await self.query('diseño de puentes', reading(
             ('diseño de puentes', 'objeto', 'ingeniería civil')),
             'Diseño de puentes para Tecnología en Obras Civiles')
-        self.assertEqual(result['estado'], 'informacion_insuficiente', result)
-        self.assertEqual([p['id'] for p in result['programas_seleccionados']], [28])
+        self.assertEqual(result['estado'], 'ok', result)
+        self.assertEqual(self.details['estado_consulta']['programas'], [28])
+        self.assertEqual(result['programas_seleccionados'], [])

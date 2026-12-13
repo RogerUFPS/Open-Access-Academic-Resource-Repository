@@ -24,6 +24,9 @@ class ApplicationPermissionTests(SimpleTestCase):
         self.assertFalse(self.allowed("post", "/api/journals/public/"))
         self.assertFalse(self.allowed("get", "/api/journals/"))
 
+    def test_public_registration_route_is_gone(self):
+        self.assertEqual(self.client.post("/api/accounts/register/").status_code, 404)
+
     def test_granting_a_write_permission_also_grants_view(self):
         permissions = normalize_permissions({
             "catalog": {"knowledge-areas": {"update": True}},

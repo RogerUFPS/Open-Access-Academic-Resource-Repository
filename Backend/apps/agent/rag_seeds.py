@@ -20,6 +20,99 @@ GENERAL_SEEDS = (
 )
 CATALOG_SOURCE = "catalog-program-clarification-v1"
 
+MAP_SEEDS = (
+    ("salud-dolor-lumbar", "Busco información sobre el dolor lumbar en fisioterapeutas.", (
+        ("objeto", "dolor lumbar", "lumbalgia", "low back pain"),
+        ("poblacion", "fisioterapeutas", "terapeutas físicos", "physical therapists"),
+    )),
+    ("salud-asma", "¿Qué estudios hay sobre asma infantil y exposición al humo de tabaco?", (
+        ("objeto", "asma infantil", "asma pediátrica", "childhood asthma"),
+        ("contexto", "exposición al humo de tabaco", "exposición al humo del tabaco", "tobacco smoke exposure"),
+    )),
+    ("salud-audicion", "Me interesa la pérdida auditiva en trabajadores de fábricas.", (
+        ("objeto", "pérdida auditiva", "hipoacusia", "hearing loss"),
+        ("poblacion", "trabajadores de fábricas", "obreros de fábrica", "factory workers"),
+    )),
+    ("salud-rehabilitacion", "Busco rehabilitación pulmonar para pacientes con EPOC.", (
+        ("metodo", "rehabilitación pulmonar", "rehabilitación respiratoria", "pulmonary rehabilitation"),
+        ("poblacion", "pacientes con EPOC", "pacientes con enfermedad pulmonar obstructiva crónica", "patients with COPD"),
+    )),
+    ("salud-embarazo", "Busco estudios de anemia ferropénica en mujeres embarazadas.", (
+        ("objeto", "anemia ferropénica", "anemia por deficiencia de hierro", "iron deficiency anemia"),
+        ("poblacion", "mujeres embarazadas", "gestantes", "pregnant women"),
+    )),
+    ("ingenieria-fugas", "Quiero literatura sobre detección de fugas en redes de agua.", (
+        ("metodo", "detección de fugas", "localización de fugas", "leak detection"),
+        ("contexto", "redes de agua", "redes de distribución de agua", "water distribution networks"),
+    )),
+    ("ingenieria-vibracion", "Investigo el aislamiento de vibraciones en maquinaria industrial.", (
+        ("objeto", "aislamiento de vibraciones", "aislamiento vibratorio", "vibration isolation"),
+        ("contexto", "maquinaria industrial", "máquinas industriales", "industrial machinery"),
+    )),
+    ("ingenieria-ruido", "Busco reducción del ruido en sistemas de ventilación.", (
+        ("objeto", "reducción del ruido", "atenuación del ruido", "noise reduction"),
+        ("contexto", "sistemas de ventilación", "sistemas ventilatorios", "ventilation systems"),
+    )),
+    ("ingenieria-corrosion", "Busco artículos sobre corrosión por picaduras del acero inoxidable.", (
+        ("objeto", "corrosión por picaduras", "corrosión por picado", "pitting corrosion"),
+        ("contexto", "acero inoxidable", "aceros inoxidables", "stainless steel"),
+    )),
+    ("ingenieria-efluentes", "Quiero estudiar la recuperación de calor de efluentes industriales.", (
+        ("objeto", "recuperación de calor", "recuperación térmica", "heat recovery"),
+        ("contexto", "efluentes industriales", "efluentes de procesos industriales", "industrial effluents"),
+    )),
+    ("social-presupuestos", "Busco estudios de participación ciudadana en presupuestos municipales.", (
+        ("objeto", "participación ciudadana", "participación cívica", "citizen participation"),
+        ("contexto", "presupuestos municipales", "presupuesto municipal", "municipal budgets"),
+    )),
+    ("social-transporte", "Quiero investigar accesibilidad del transporte público en barrios periféricos.", (
+        ("objeto", "accesibilidad del transporte público", "acceso al transporte público", "public transport accessibility"),
+        ("contexto", "barrios periféricos", "barrios de la periferia", "peripheral neighborhoods"),
+    )),
+    ("social-cuidado", "Me interesa el trabajo de cuidados no remunerado en hogares rurales.", (
+        ("objeto", "cuidados no remunerado", "trabajo de cuidados no remunerado", "unpaid care work"),
+        ("contexto", "hogares rurales", "hogares del medio rural", "rural households"),
+    )),
+    ("social-arriendo", "Busco estudios de segregación residencial y alquiler de vivienda.", (
+        ("objeto", "segregación residencial", "segregación espacial residencial", "residential segregation"),
+        ("contexto", "alquiler de vivienda", "arrendamiento residencial", "housing rental"),
+    )),
+    ("social-desplazamiento", "Necesito estudios sobre redes de apoyo de personas desplazadas internamente.", (
+        ("objeto", "redes de apoyo", "redes de apoyo social", "support networks"),
+        ("poblacion", "personas desplazadas internamente", "población desplazada interna", "internally displaced persons"),
+    )),
+    ("humanidades-oralidad", "Quiero investigar narrativa oral en comunidades indígenas.", (
+        ("objeto", "narrativa oral", "relatos orales", "oral narratives"),
+        ("poblacion", "comunidades indígenas", "comunidades originarias", "Indigenous communities"),
+    )),
+    ("humanidades-prensa", "Busco prensa obrera en América Latina.", (
+        ("objeto", "prensa obrera", "prensa de trabajadores", "labor press"),
+        ("contexto", "América Latina", "Latinoamérica", "Latin America"),
+    )),
+    ("humanidades-memoria", "Busco archivos fotográficos para estudiar memoria urbana.", (
+        ("metodo", "archivos fotográficos", "archivos de fotografía", "photographic archives"),
+        ("objeto", "memoria urbana", "memoria de la ciudad", "urban memory"),
+    )),
+    ("humanidades-teatro", "Quiero literatura sobre teatro de títeres y memoria colectiva.", (
+        ("objeto", "teatro de títeres", "teatro de marionetas", "puppet theatre"),
+        ("objeto", "memoria colectiva", "memoria compartida", "collective memory"),
+    )),
+    ("humanidades-conservacion", "Busco conservación de manuscritos en bibliotecas patrimoniales.", (
+        ("metodo", "conservación de manuscritos", "preservación de manuscritos", "manuscript preservation"),
+        ("contexto", "bibliotecas patrimoniales", "bibliotecas de patrimonio", "heritage libraries"),
+    )),
+)
+
+
+def map_seed(concepts):
+    return {"mapa_conceptos": {"conceptos": [
+        {"rol": role, "texto_usuario": anchor, "terminos": [
+            {"texto": anchor, "idioma": "es", "tipo": "canonico"},
+            {"texto": alternative, "idioma": "es", "tipo": "sinonimo"},
+            {"texto": english, "idioma": "en", "tipo": "traduccion"},
+        ]} for role, anchor, alternative, english in concepts
+    ]}}
+
 
 def create_seed(*, key, source, content, dependencies=(), using="default"):
     with transaction.atomic(using=using):
@@ -44,6 +137,15 @@ def seed_examples(*, using="default"):
         added = create_seed(key=key, source="general-v1", using=using, content={
             "stage": stage, "scope": "general", "language": "es", "user_message": prompt,
             "expected_response": response, "guidance": guidance,
+        })
+        created += added
+        skipped += not added
+
+    for slug, prompt, concepts in MAP_SEEDS:
+        added = create_seed(key=f"rag-map-{slug}-v1", source="concept-map-v1", using=using, content={
+            "stage": "recommendation", "scope": "general", "language": "es", "user_message": prompt,
+            "expected_response": map_seed(concepts),
+            "guidance": "Usar anclas literales y separar ideas investigables. Revisar que cada alternativa conserve el alcance.",
         })
         created += added
         skipped += not added

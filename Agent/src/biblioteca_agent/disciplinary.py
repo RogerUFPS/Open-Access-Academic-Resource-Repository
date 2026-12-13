@@ -62,6 +62,10 @@ def policy():
     domains = {d['nombre'] for d in data['dominios']}
     if any(set(p['dominios']) - domains for p in data['programas']):
         raise ValueError('Dominio desconocido en política')
+    for profile in data['programas']:
+        for domain, anchors in profile.get('anclas_por_dominio', {}).items():
+            if domain not in profile['dominios'] or not anchors or not all(normalize_text(a) for a in anchors):
+                raise ValueError('Evidencia de especialidad inválida')
     if any(c['dominio'] not in domains or c['rol'] not in ('objeto', 'proposito')
            for d in data['dominios'] for c in d.get('componentes', [])):
         raise ValueError('Composición disciplinar inválida')
@@ -136,11 +140,14 @@ def resolve_reading(reading, topic, areas, programs):
         labels = {normalize_text(n) for n in domain['areas']}
         ids = {a['id'] for a in areas if normalize_text(area_label(a['nombre'])) in labels}
         supported = {}
+        span = ' ' + normalize_text(aspect.texto) + ' '
         for program in programs:
             profile = profiles.get(normalize_text(program['nombre']))
             overlap = ids.intersection(program.get('areas', []))
             if profile and aspect.dominio in profile['dominios'] and overlap:
-                supported[str(program['id'])] = sorted(overlap)
+                anchors = profile.get('anclas_por_dominio', {}).get(aspect.dominio, ())
+                if not anchors or any(f' {normalize_text(anchor)} ' in span for anchor in anchors):
+                    supported[str(program['id'])] = sorted(overlap)
         ids = {a for values in supported.values() for a in values}
         accepted.update(ids)
         selected.update(int(p) for p in supported)

@@ -80,42 +80,54 @@ def pending_revisions(limit=32, after_id=0):
             pk__in=eligible_embeddings().values("revision_id")).order_by("pk").values_list("pk", flat=True)[:limit]
 
 
-def retrieve_examples(query, *, stage="clarification"):
-    """Sin caché de chats, consultas ni resultados: comprobar vigencia cada vez."""
-    if not settings.RAG_ENABLED or stage not in RagRevision.Stage.values or not query.strip():
+def _select_stage_examples(candidates, issues):
+    results, seen, remaining, best = [], set(), 4000, None
+    for row in candidates:
+        revision = row.revision
+        if revision.pk in issues or revision.content_hash in seen or revision.calculate_hash() != revision.content_hash:
+            continue
+        similarity = 1-float(row.distance)
+        if best is not None and best-similarity > settings.RAG_MAX_SIMILARITY_GAP:
+            break  # Los siguientes vecinos, ordenados por distancia, son aún más débiles.
+        item = {"id": str(revision.example_id), "revision_id": revision.pk,
+            "stage": revision.stage, "scope": revision.scope, "language": revision.language,
+            "prompt": revision.user_message, "context": revision.context,
+            "respuesta": revision.expected_response, "notas": revision.guidance,
+            "similarity": round(similarity, 6)}
+        size = len(json.dumps(item, ensure_ascii=False))
+        if size > remaining:
+            continue  # No recortar una guía y perder sus condiciones/negaciones.
+        if best is None:
+            best = similarity
+        remaining -= size
+        seen.add(revision.content_hash)
+        results.append(item)
+        if len(results) == 3:
+            break
+    return results
+
+
+def retrieve_examples(query, *, stage=RagRevision.Stage.CLARIFICATION):
+    """Recupera una fase; con stage=None comparte el embedding entre todas."""
+    if not settings.RAG_ENABLED or not query.strip():
+        return []
+    if stage is not None and stage not in RagRevision.Stage.values:
         return []
     try:
         queryset = eligible_embeddings(stage)
         if not queryset.exists():
             return []  # No cargar E5 para un catálogo sin ejemplos aprobados/indexados.
         vector = encode([query], "query")[0]
-        candidates = list(queryset.annotate(distance=CosineDistance("vector", vector)).filter(
+        ranked = queryset.annotate(distance=CosineDistance("vector", vector)).filter(
             distance__lte=1-settings.RAG_MIN_SIMILARITY).order_by("distance", "revision_id").select_related(
-                "revision", "revision__example").prefetch_related("revision__dependencies")[:32])
+                "revision", "revision__example").prefetch_related("revision__dependencies")
+        groups = (
+            [list(ranked.filter(revision__stage=phase)[:32]) for phase in RagRevision.Stage.values]
+            if stage is None else [list(ranked[:32])]
+        )
+        candidates = [row for group in groups for row in group]
         issues = dependency_issues([row.revision for row in candidates])
-        results, seen, remaining, best = [], set(), 4000, None
-        for row in candidates:
-            revision = row.revision
-            if revision.pk in issues or revision.content_hash in seen or revision.calculate_hash() != revision.content_hash:
-                continue
-            item = {"id": str(revision.example_id), "revision_id": revision.pk,
-                "stage": revision.stage, "scope": revision.scope, "language": revision.language,
-                "prompt": revision.user_message, "context": revision.context,
-                "respuesta": revision.expected_response, "notas": revision.guidance,
-                "similarity": round(1-float(row.distance), 6)}
-            size = len(json.dumps(item, ensure_ascii=False))
-            if size > remaining:
-                continue  # No recortar una guía y perder sus condiciones/negaciones.
-            similarity = 1-float(row.distance)
-            if best is None:
-                best = similarity
-            elif best-similarity > settings.RAG_MAX_SIMILARITY_GAP:
-                continue  # No completar el cupo con vecinos secundarios débiles.
-            remaining -= size
-            seen.add(revision.content_hash)
-            results.append(item)
-            if len(results) == 3:
-                break
+        results = [item for group in groups for item in _select_stage_examples(group, issues)]
         current = dict(RagRevision.objects.filter(
             pk__in=[item["revision_id"] for item in results], review_status="approved",
             example__status="approved", example__active_revision_id=F("pk"),

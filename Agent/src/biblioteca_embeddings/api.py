@@ -78,7 +78,9 @@ app = FastAPI(title="Codificador privado del agente", lifespan=lifespan)
 
 def authenticate(x_api_key: str | None = Header(default=None)):
     key = os.getenv("AGENT_API_KEY", "")
-    if key and (not x_api_key or not secrets.compare_digest(key, x_api_key)):
+    if not key.strip():
+        raise HTTPException(503, "AGENT_API_KEY no está configurada.")
+    if not x_api_key or not secrets.compare_digest(key.encode(), x_api_key.encode()):
         raise HTTPException(401, "Clave inválida.")
 
 

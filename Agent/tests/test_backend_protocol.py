@@ -8,6 +8,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from fastapi import HTTPException
+from fastapi.testclient import TestClient
 from biblioteca_agent import api, snapshots
 from biblioteca_agent.config import PROJECT_ROOT, RESOURCES_DIR
 from biblioteca_agent.contracts import QueryRequest
@@ -16,6 +17,16 @@ from biblioteca_agent.tool_runner import run_script
 
 
 class BackendProtocolTests(unittest.IsolatedAsyncioTestCase):
+    def test_private_routes_fail_closed_while_health_remains_available(self):
+        client = TestClient(api.app)
+        path = "/v1/catalog/snapshots/" + "0" * 64
+        with patch.object(api, "settings", SimpleNamespace(api_key="")):
+            self.assertEqual(client.get("/health").status_code, 200)
+            self.assertEqual(client.get(path).status_code, 503)
+        with patch.object(api, "settings", SimpleNamespace(api_key="fixture-secret")):
+            self.assertEqual(client.get(path, headers={"X-API-Key": "incorrecta"}).status_code, 401)
+            self.assertEqual(client.get(path, headers={"X-API-Key": "fixture-secret"}).status_code, 200)
+
     async def test_drain_counts_running_and_admitted_waiters_and_rejects_new_queries(self):
         started, release = asyncio.Event(), asyncio.Event()
         previous_slots = api.runtime.request_slots

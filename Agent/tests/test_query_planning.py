@@ -7,15 +7,106 @@ import unittest
 
 from biblioteca_agent.contracts import RecommendationResponse, QueryState
 from biblioteca_agent.query_planning import (
-    GENERAL_SYNTAX, Group, TopicPlan, interpretation_topics, plan_notes, plan_topic,
-    render_plan, render_plan_with_trace, vocabulary, safe_proposals,
+    GENERAL_SYNTAX, MIN_QUERY_TERMS, plan_notes, plan_topic, render_plan,
+    render_recommendation, safe_proposals, term_count, vocabulary,
 )
+from biblioteca_agent.thesaurus import labels_and_relations
 import test_flow_regressions as fixtures
+from biblioteca_agent.interpretation import clean_topic
 from biblioteca_agent.runtime import AgentRuntime, Intent
 from biblioteca_agent.request_context import analysis
 
 
+FLOOD_TOPIC = 'inundaciones mediante aprendizaje automático y sistemas de información geográfica'
+
+
 class TopicPlanningTests(unittest.TestCase):
+    def test_preserves_user_boolean_operators_and_precedence_in_general_query(self):
+        topic = '(energía eólica OR energía solar) AND almacenamiento AND NOT baterías'
+        plan = plan_topic(topic, ['energia eolica', 'energia solar'])
+        expected = '(energia eolica OR energia solar) AND almacenamiento AND NOT baterias'
+        self.assertEqual(render_recommendation(plan, GENERAL_SYNTAX), [expected])
+        cleaned = clean_topic('Busca ' + topic, [], [])
+        self.assertEqual(render_recommendation(plan_topic(cleaned), GENERAL_SYNTAX), [expected])
+        self.assertEqual(render_recommendation(plan, {
+            'operadores': {'AND': True, 'OR': True, 'NOT': False}, 'parentesis': True,
+        }), [])
+        self.assertEqual(term_count('bosques AND NOT (mineria OR urbanizacion) AND colombia'), 2)
+
+    def test_does_not_offer_a_partly_translated_chain(self):
+        syntax = {'operadores': {'AND': True, 'OR': True, 'NOT': True}, 'parentesis': False}
+        incomplete = plan_topic('cambio climático y arrecifes de coral', use_thesaurus=True, allow_english=True)
+        self.assertEqual(render_recommendation(incomplete, syntax), ['cambio climatico AND arrecifes de coral'])
+        complete = plan_topic('cambio climático y biodiversidad', use_thesaurus=True, allow_english=True)
+        self.assertIn('climate change AND biodiversity', render_recommendation(complete, syntax))
+        self.assertNotIn('climate change AND biodiversidad', render_recommendation(complete, syntax))
+
+    def test_compound_keeps_its_modifier_when_the_classifier_separates_it(self):
+        plan = plan_topic('biodiversidad marina', ['biodiversidad', 'marina'], use_thesaurus=True)
+        self.assertEqual(render_recommendation(plan, GENERAL_SYNTAX), ['biodiversidad marina'])
+
+    def test_unesco_labels_are_distinguished_from_associated_concepts(self):
+        alternatives, related = labels_and_relations('industria pesquera', 'es', allow_english=True)
+        self.assertIn('fishing industry', {term for term, _ in alternatives})
+        self.assertTrue(related)
+        self.assertTrue(all('vocabularies.unesco.org/thesaurus/concept' in source
+                            for _, source in (*alternatives, *related)))
+        plan = plan_topic('industria pesquera', use_thesaurus=True, allow_english=True)
+        self.assertIn('fishing industry', render_recommendation(plan, GENERAL_SYNTAX)[0])
+        self.assertNotIn('fishing industry', render_recommendation(
+            plan_topic('industria pesquera', use_thesaurus=True), GENERAL_SYNTAX)[0])
+        self.assertTrue(all(term not in {option for group in plan.groups for option in group.options}
+                            for term, _ in plan.related))
+        interdisciplinary = plan_topic('competencia digital e industria pesquera',
+                                       use_thesaurus=True, allow_english=True)
+        self.assertGreaterEqual(term_count(render_recommendation(interdisciplinary, GENERAL_SYNTAX)[0]), 4)
+
+    def test_unesco_access_terms_do_not_turn_related_subjects_into_synonyms(self):
+        aliases, _ = labels_and_relations('proteccion de datos', 'es', allow_english=True)
+        self.assertNotIn('cibercrimen', {term for term, _ in aliases})
+        aliases, _ = labels_and_relations('calentamiento global', 'es', allow_english=True)
+        self.assertNotIn('efecto invernadero', {term for term, _ in aliases})
+        aliases, _ = labels_and_relations('sueño', 'es', allow_english=True)
+        self.assertNotIn('dreams', {term for term, _ in aliases})
+
+    def test_explicit_exclusion_uses_only_supported_syntax(self):
+        plan = plan_topic('políticas educativas pero no sobre videojuegos', use_thesaurus=True)
+        general = render_recommendation(plan, GENERAL_SYNTAX)[0]
+        self.assertTrue(general.endswith(' AND NOT videojuegos'))
+        self.assertEqual(term_count(general), term_count(general.removesuffix(' AND NOT videojuegos')))
+        syntax = {'operadores': {'AND': True, 'NOT': False}, 'parentesis': False}
+        self.assertTrue(all('videojuegos' not in chain for chain in render_recommendation(plan, syntax)))
+        self.assertIn('Exclusión solicitada no aplicada', plan_notes(plan, syntax))
+
+    def test_generic_groups_multiple_exclusions_and_platform_can_use_an_equivalent(self):
+        plan = plan_topic('políticas educativas excepto videojuegos o robótica')
+        self.assertEqual(render_recommendation(plan, GENERAL_SYNTAX),
+                         ['politicas educativas AND NOT (videojuegos OR robotica)'])
+        syntax = {'operadores': {'AND': True, 'OR': False, 'NOT': True}, 'parentesis': False}
+        self.assertEqual(render_recommendation(plan, syntax),
+                         ['politicas educativas AND NOT videojuegos AND NOT robotica'])
+
+    def test_eight_terms_count_boolean_operands_not_plurals_or_words_in_a_phrase(self):
+        plan = plan_topic(FLOOD_TOPIC)
+        chains = render_plan(plan, GENERAL_SYNTAX, minimum_terms=MIN_QUERY_TERMS)
+        self.assertEqual(len(chains), 1)
+        self.assertEqual(term_count(chains[0]), 8)
+        self.assertTrue(all(term in chains[0] for term in (
+            'anegamientos', 'machine learning', 'sistemas de informacion geografica OR', ' OR sig OR gis')))
+        self.assertNotIn(' OR inundacion ', chains[0])
+        self.assertEqual(term_count('(inundacion OR inundaciones)'), 1)
+        self.assertEqual(term_count('ingeniería de sistemas'), 1)
+
+    def test_compound_is_not_split_into_unrelated_words(self):
+        plan = plan_topic('ingeniería de sistemas', ['ingeniería', 'sistemas'])
+        self.assertEqual(render_plan(plan, GENERAL_SYNTAX), ['ingenieria de sistemas'])
+
+    def test_strict_queries_do_not_fall_back_to_raw_text_or_unsupported_operators(self):
+        syntax = {'operadores': {'AND': True, 'OR': False}, 'parentesis': False}
+        self.assertEqual(render_plan(plan_topic(FLOOD_TOPIC), syntax, minimum_terms=MIN_QUERY_TERMS), [])
+        self.assertEqual(render_plan(plan_topic(FLOOD_TOPIC + ' sin datos personales'),
+                                     GENERAL_SYNTAX, minimum_terms=MIN_QUERY_TERMS), [])
+
     def test_bioplastics_keeps_product_process_and_goal_without_adding_subtypes(self):
         plan = plan_topic('producción de bioplásticos mediante fermentación microbiana', language='es')
         chain = render_plan(plan, GENERAL_SYNTAX)[0]
@@ -72,30 +163,10 @@ class TopicPlanningTests(unittest.TestCase):
         self.assertTrue(plan.rejected)
 
     def test_no_stemming_of_technical_words_or_expansion_of_substrings(self):
-        for topic in ('diabetes', 'síntesis', 'metabioplásticos', 'C++', 'C#'):
+        for topic in ('diabetes', 'síntesis', 'metabioplásticos', 'C++', 'C#', 'COVID-19'):
             plan = plan_topic(topic)
             self.assertEqual(len(plan.groups[0].options), 1)
         self.assertEqual(render_plan(plan_topic('C++ y C#'), GENERAL_SYNTAX), ['c++ AND c#'])
-
-    def test_candidate_covid_family_keeps_its_declared_variants(self):
-        plan = plan_topic('COVID-19')
-        self.assertEqual(plan.groups[0].options, (
-            'covid-19',
-            'covid19',
-            'enfermedad por coronavirus de 2019',
-        ))
-
-    def test_candidate_ai_family_keeps_provenance(self):
-        plan = plan_topic('inteligencia artificial')
-        self.assertEqual(plan.groups[0].options, (
-            'inteligencia artificial',
-            'inteligencia de maquina',
-        ))
-        self.assertIn(
-            ('inteligencia artificial', 'inteligencia de maquina',
-             'es-artificial-intelligence'),
-            plan.provenance,
-        )
 
     def test_shared_population_is_required_for_each_alternative(self):
         plan = plan_topic('ansiedad o depresión en estudiantes')
@@ -116,46 +187,6 @@ class TopicPlanningTests(unittest.TestCase):
         self.assertEqual(chains[0], 'comprension lectora AND educacion primaria')
         self.assertEqual(chains[1], 'aprendizaje automatico AND educacion primaria')
         self.assertTrue(all('primaria' in chain for chain in chains))
-
-    def test_round_robin_gives_each_group_a_first_alternative(self):
-        plan = TopicPlan('dieta y población', (
-            Group(('dieta',), ('dieta', 'alimentación', 'patrón dietético')),
-            Group(('personas mayores',), ('personas mayores', 'adultos mayores')),
-        ))
-        syntax = {'operadores': {'AND': True, 'OR': False}, 'parentesis': False}
-
-        chains, trace = render_plan_with_trace(plan, syntax, limit=3)
-
-        self.assertEqual(chains, [
-            'dieta AND personas mayores',
-            'alimentación AND personas mayores',
-            'dieta AND adultos mayores',
-        ])
-        emitted_alternatives = [
-            row['group_index'] for row in trace
-            if row['kind'] == 'alternative' and row['status'] == 'emitted'
-        ]
-        self.assertEqual(emitted_alternatives, [0, 1])
-
-    def test_collision_is_discarded_before_capacity_is_consumed(self):
-        plan = TopicPlan('cáncer de mama en adultos mayores', (
-            Group(('cancer de mama',), ('cancer de mama', 'cáncer de mama')),
-            Group(('adultos mayores',), ('adultos mayores', 'personas mayores')),
-        ))
-        syntax = {'operadores': {'AND': True, 'OR': False}, 'parentesis': False}
-
-        chains, trace = render_plan_with_trace(plan, syntax, limit=2)
-
-        self.assertEqual(chains, [
-            'cancer de mama AND adultos mayores',
-            'cancer de mama AND personas mayores',
-        ])
-        collisions = [
-            row for row in trace
-            if row['status'] == 'discarded_collision_before_capacity'
-        ]
-        self.assertEqual(len(collisions), 1)
-        self.assertEqual(collisions[0]['collision_type'], 'legacy_content_signature')
 
     def test_no_and_support_is_not_invented(self):
         plan = plan_topic('aguas residuales con humedales construidos')
@@ -213,42 +244,126 @@ class TopicPlanningTests(unittest.TestCase):
         self.assertIn('bioplasticos', chain)
         self.assertEqual(chain.count('contexto'), 440)
 
-    def test_interpretations_require_all_known_context_and_remain_separate(self):
-        self.assertEqual(interpretation_topics('modelos', ['modelos educativos', 'modelos matemáticos']),
-                         [('modelos educativos', 'modelos educativos'), ('modelos matematicos', 'modelos matemáticos')])
-        self.assertEqual(interpretation_topics('modelos en estudiantes', ['modelos matemáticos']), [('modelos en estudiantes', '')])
-        self.assertEqual(interpretation_topics('modelos sin datos personales', ['modelos con datos personales']), [('modelos sin datos personales', '')])
-
     def test_vocabulary_is_explainable_and_not_editorial_data(self):
         version, families = vocabulary()
         self.assertTrue(version)
-        self.assertTrue(all(
-            row['basis'] and {'id', 'language', 'terms', 'basis'} <= set(row)
-            for row in families
-        ))
-        drafts = [row for row in families if row.get('status') == 'draft']
-        self.assertEqual(len(drafts), 9)
-        self.assertTrue(all(row.get('review_required') is True for row in drafts))
+        required = {'id', 'language', 'terms', 'basis', 'expand_from'}
+        self.assertTrue(all(row['basis'] and required <= set(row) <= required | {'source', 'surface_terms'}
+                            for row in families))
+        self.assertTrue(all(row['source'].startswith('https://') for row in families if 'source' in row))
 
-    def test_unreviewed_morphology_is_not_expanded(self):
-        for topic in ('colombia', 'posconflicto', 'confianza'):
-            with self.subTest(topic=topic):
-                plan = plan_topic(topic)
-                self.assertEqual(plan.groups[0].options, (topic,))
-
-    def test_public_contract_enforces_three_per_platform(self):
+    def test_public_contract_enforces_variant_budgets(self):
         data = {'estado': 'informacion_insuficiente', 'mensaje': 'Orientación general.',
                 'programas_seleccionados': [], 'filtros_no_aplicados': [], 'busquedas': [
-                    {'plataforma_id': None, 'plataforma': 'generica', 'cadena': 'modelos', 'justificacion': 'Orientación.'}] * 4}
+                     {'plataforma_id': None, 'plataforma': 'generica', 'cadena': 'modelos', 'justificacion': 'Orientación.'}] * 6}
         with self.assertRaises(ValueError):
             RecommendationResponse.model_validate(data)
-        data['busquedas'] = data['busquedas'][:3]
+        data['busquedas'] = data['busquedas'][:5]
         RecommendationResponse.model_validate(data)
 
 
 class PlanningRuntimeTests(unittest.IsolatedAsyncioTestCase):
     asyncSetUp = fixtures.FlowRegressionTests.asyncSetUp
     query = fixtures.FlowRegressionTests.query
+
+    async def test_platform_without_registered_syntax_uses_defaults_without_fields(self):
+        script = self.runtime.script
+
+        async def with_defaults(name, args):
+            result = await script(name, args)
+            if name == 'get_valid_sintaxis':
+                for row in result['sintaxis']:
+                    if row['plataforma_id'] == 3:
+                        row.update(configurada=False, **GENERAL_SYNTAX)
+                        row['campos'] = {}
+            return result
+
+        self.runtime.script = with_defaults
+        prompt = '(Inteligencia artificial OR aprendizaje automático) AND educación AND NOT programación'
+        self.runtime.classify.return_value = Intent(tipo='buscar_literatura', tema='inteligencia artificial', idioma='es')
+        response, _ = await self.query(prompt)
+        expected = prompt
+        self.assertEqual({(search['plataforma_id'], search['cadena']) for search in response['busquedas']},
+                         {(3, expected), (None, expected)})
+
+    async def test_explicit_exclusion_survives_in_general_when_platform_does_not_allow_it(self):
+        prompt = 'Inteligencia artificial en educación, pero no sobre programación'
+        self.runtime.classify.return_value = Intent(tipo='buscar_literatura', tema=prompt, idioma='es')
+        response, _ = await self.query(prompt)
+        self.assertTrue(any(row['plataforma_id'] is None and row['cadena'].endswith(' AND NOT programación')
+                            for row in response['busquedas']))
+        self.assertTrue(any(row['plataforma_id'] == 5 and row['filtro'] == 'Exclusión temática: programación'
+                            for row in response['filtros_no_aplicados']))
+
+    async def test_model_cannot_move_explicit_publication_languages_back_into_theme(self):
+        prompt = 'Aprendizaje automático para Ingeniería de Sistemas, en español o portugués'
+        self.runtime.classify.return_value = Intent(tipo='buscar_literatura', tema=prompt, idioma='es',
+                                                   restricciones_tematicas=['español', 'portugues'])
+        response, details = await self.query(prompt)
+        self.assertEqual(details['filtros_catalogo'], {'1': ['es', 'pt']})
+        self.assertNotIn('portugues', details['tema'])
+        self.assertTrue(any(row['cadena'].endswith(' AND (la(es) OR la(pt))') for row in response['busquedas']))
+
+    async def test_short_supported_query_is_returned_without_copying_the_request(self):
+        self.runtime.classify.return_value = Intent(tipo='buscar_literatura', tema='inundaciones', idioma='es')
+        response, details = await self.query('Busca sobre inundaciones')
+        self.assertEqual(details['tema'], 'inundaciones')
+        self.assertEqual(details['mapa_conceptos']['concepts'][0]['anchor'], 'inundaciones')
+        self.assertTrue(response['busquedas'])
+        self.assertTrue(all('busca sobre' not in row['cadena'] for row in response['busquedas']))
+
+    async def test_strategy_keeps_scope_and_filter_when_platform_can_group(self):
+        self.runtime.classify.return_value = Intent(tipo='buscar_literatura', tema=FLOOD_TOPIC, idioma='es')
+        response, details = await self.query(f'Busca sobre {FLOOD_TOPIC} en español o portugués')
+        self.assertEqual(response['estado'], 'ok')
+        self.assertTrue(response['busquedas'])
+        for search in response['busquedas']:
+            self.assertNotIn('busca', search['cadena'])
+            if search['plataforma_id'] == 3:
+                self.assertIn(' AND (la(es) OR la(pt))', search['cadena'])
+        self.assertTrue(any(row['plataforma_id'] is None for row in response['busquedas']))
+        self.assertIn('Idioma', {row['filtro'] for row in response['filtros_no_aplicados']})
+
+    async def test_request_mentioning_an_index_yields_a_neutral_query(self):
+        self.runtime.classify.return_value = Intent(tipo='buscar_literatura', tema='economía laboral', idioma='es')
+        response, _ = await self.query('Quiero artículos indexados en Scopus y Web of Science sobre economía laboral')
+        self.assertEqual(response['programas_seleccionados'], [])
+        searches = {row['plataforma']: row['cadena'] for row in response['busquedas']}
+        self.assertEqual(searches, {'Scopus': 'TITLE-ABS-KEY("economía laboral")',
+                                  'Web of Science': 'TS=("economía laboral")', 'generica': '"economía laboral"'})
+        self.assertTrue(all(row['plataforma_id'] is None for row in response['busquedas']))
+
+    async def test_resource_modifier_and_academic_purpose_are_not_search_terms(self):
+        prompts = (
+            ('Recomiéndame artículos científicos sobre innovación docente', 'innovacion docente'),
+            ('Estoy haciendo una tesis y necesito investigar la innovación docente', 'innovacion docente'),
+        )
+        self.runtime.classify.return_value = Intent(tipo='buscar_literatura', tema='innovación docente', idioma='es')
+        for prompt, expected_topic in prompts:
+            with self.subTest(prompt=prompt):
+                response, details = await self.query(prompt)
+                self.assertEqual(details['tema'], expected_topic)
+                self.assertTrue(response['busquedas'])
+                self.assertNotRegex(str(response['busquedas']), 'cientificos|haciendo|tesis')
+
+    async def test_platform_with_more_relevant_programs_wins_over_journal_volume(self):
+        script = self.runtime.script
+
+        async def skew_volume(name, args):
+            result = await script(name, args)
+            if name == 'get_platforms_related_to_programs':
+                for platform in result['plataformas']:
+                    if platform['plataforma_id'] == 3:
+                        platform['programas'] = [
+                            row for row in platform['programas'] if row['programa_id'] == 12
+                        ]
+                        platform['cantidad_revistas_total'] = 900
+            return result
+
+        self.runtime.script = skew_volume
+        response, _ = await self.query('Inteligencia artificial')
+        self.assertEqual(response['estado'], 'ok')
+        self.assertEqual(list(dict.fromkeys(row['plataforma_id'] for row in response['busquedas'])), [None, 5, 3])
 
     async def test_bad_auxiliary_proposal_never_forces_another_classification(self):
         arguments = Intent(tipo='buscar_literatura', tema='fermentación microbiana', idioma='es').model_dump()
@@ -268,33 +383,33 @@ class PlanningRuntimeTests(unittest.IsolatedAsyncioTestCase):
         self.runtime.classify.return_value = Intent(tipo='buscar_literatura', tema=topic, idioma='es',
             equivalentes_propuestos=[{'original': 'bioplásticos', 'equivalente': 'PHA'}])
         result, details = await self.query(topic)
-        self.assertEqual(result['estado'], 'informacion_insuficiente')
+        self.assertEqual(result['estado'], 'ok')
         self.assertEqual(result['programas_seleccionados'], [])
         self.assertIsNone(result['busquedas'][0]['plataforma_id'])
-        self.assertIn(' OR ', result['busquedas'][0]['cadena'])
+        self.assertTrue(any(' OR ' in row['cadena'] for row in result['busquedas']))
         self.assertIn(' AND ', result['busquedas'][0]['cadena'])
         self.assertNotIn('pha', result['busquedas'][0]['cadena'])
-        self.assertTrue(details['planes_generales'][0]['propuestas_descartadas'])
+        self.assertTrue(details['mapa_conceptos']['concepts'])
 
     async def test_platform_variants_keep_registered_filters_on_every_query(self):
         self.runtime.classify.return_value = Intent(tipo='buscar_literatura', tema='aprendizaje automático', idioma='es')
         result, details = await self.query('Aprendizaje automático para Ingeniería de Sistemas en español')
         self.assertEqual(result['estado'], 'ok')
         self.assertTrue(all(count <= 3 for count in Counter(row['plataforma_id'] for row in result['busquedas']).values()))
-        self.assertTrue(details['plan_busqueda']['equivalencias'])
+        self.assertTrue(any(term['source'] == 'vocabulario'
+                            for group in details['mapa_conceptos']['concepts'] for term in group['terms']))
         unsupported = {row['plataforma_id'] for row in result['filtros_no_aplicados']}
         for row in result['busquedas']:
             if row['plataforma_id'] not in unsupported:
                 self.assertIn('la(es)', row['cadena'])
 
-    async def test_closed_clarification_returns_conditional_senses_without_platform_claims(self):
+    async def test_closed_clarification_keeps_user_topic_without_assuming_a_sense(self):
         state = QueryState(tema='modelos', rondas_aclaracion=2, aclaracion_pendiente=True,
                            interpretaciones_pendientes=['modelos educativos', 'modelos computacionales'])
         self.runtime.classify.return_value = Intent(tipo='buscar_literatura', tema='modelos', idioma='es')
         result, details = await self.query('No sé', previous_state=state)
-        self.assertEqual(len(result['busquedas']), 2)
-        self.assertTrue(all(row['plataforma_id'] is None for row in result['busquedas']))
-        self.assertTrue(all('condicional' in row['justificacion'] for row in result['busquedas']))
+        self.assertEqual([(row['plataforma_id'], row['cadena']) for row in result['busquedas']],
+                         [(None, '"modelos educativos"'), (None, '"modelos computacionales"')])
         self.assertEqual(details['estado_consulta']['rondas_aclaracion'], 2)
         self.runtime.verify_relevance.assert_not_awaited()
 
@@ -307,7 +422,6 @@ class PlanningRuntimeTests(unittest.IsolatedAsyncioTestCase):
         response, details = await self.query('Aprendizaje automático para Ingeniería de Sistemas')
         self.assertEqual(response['estado'], 'ok')
         general = [row for row in response['busquedas'] if row['plataforma_id'] is None]
-        self.assertEqual(len(general), 1)
-        self.assertIn(' OR ', general[0]['cadena'])
-        self.assertIn('No acredita cobertura editorial', general[0]['justificacion'])
+        self.assertTrue(general)
+        self.assertTrue(any(' OR ' in row['cadena'] for row in general))
         self.assertEqual(details['cobertura_tematica'], 'parcial')

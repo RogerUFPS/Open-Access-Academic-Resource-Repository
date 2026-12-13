@@ -160,7 +160,7 @@ class ClarificationTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(response['filtros_no_aplicados'])
         self.runtime.verify_relevance.assert_not_awaited()
 
-    async def test_late_disciplinary_question_uses_same_budget(self):
+    async def test_disciplinary_doubt_does_not_reopen_resolved_search(self):
         _, state, _ = await self.turn('Investigo modelos', question='¿Qué objeto desea modelar?', aspect='objeto')
         state.update(rondas_aclaracion=2, preguntas_realizadas=['¿Qué objeto?', '¿Qué aplicación?'],
                      aspectos_preguntados=['objeto', 'proposito'])
@@ -169,9 +169,10 @@ class ClarificationTests(unittest.IsolatedAsyncioTestCase):
             return set(), set()
         self.runtime.verify_relevance.side_effect = verification
         response, last, details = await self.turn('La movilidad urbana', state, operation='refinar')
-        self.assertTrue(last['aclaracion_cerrada'])
+        self.assertFalse(last['aclaracion_pendiente'])
         self.assertEqual(last['rondas_aclaracion'], 2)
-        self.assertFalse(details['aclaracion']['pregunta_emitida'])
+        self.assertEqual(details['omision_plataformas'], 'lectura_disciplinar_no_concluyente')
+        self.assertEqual(response['estado'], 'ok')
         self.assertTrue(response['busquedas'])
 
     async def test_uncertainty_is_not_new_topic_even_if_classifier_calls_it_new(self):

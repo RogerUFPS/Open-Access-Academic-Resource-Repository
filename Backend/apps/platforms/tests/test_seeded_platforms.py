@@ -9,6 +9,15 @@ from apps.platforms import models, services
 
 
 class SeededHarvestPlatformTests(TestCase):
+    def test_seeded_article_search_syntax_enables_phrases_without_wildcards(self):
+        for name in ("DOAJ", "OpenAlex"):
+            with self.subTest(platform=name):
+                syntax = models.Platform.objects.get(name__iexact=name).valid_sintaxis
+                self.assertTrue(syntax.parenthesis)
+                self.assertEqual(set(syntax.booleans), {"AND", "OR", "NOT"})
+                self.assertEqual(syntax.fields.get("phrase"), '"{}"')
+                self.assertNotIn("truncation", syntax.fields)
+
     def test_doaj_and_openalex_are_published_with_delivery_image(self):
         expected = {
             "DOAJ": {

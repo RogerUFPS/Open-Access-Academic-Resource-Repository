@@ -69,9 +69,9 @@ app = FastAPI(
 
 
 def authenticate(x_api_key: str | None = Header(default=None)) -> None:
-    if settings.api_key and (
-        x_api_key is None or not secrets.compare_digest(x_api_key, settings.api_key)
-    ):
+    if not settings.api_key.strip():
+        raise HTTPException(status_code=503, detail="AGENT_API_KEY no está configurada.")
+    if not x_api_key or not secrets.compare_digest(x_api_key.encode(), settings.api_key.encode()):
         raise HTTPException(status_code=401, detail="API key inválida.")
 
 

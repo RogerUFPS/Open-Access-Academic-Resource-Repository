@@ -36,6 +36,8 @@ class Command(BaseCommand):
         if not revisions:
             self.stdout.write("No hay revisiones de entrega pendientes de indexación.")
             return
+        if not settings.AGENT_SERVICE_API_KEY.strip():
+            raise CommandError("Configura AGENT_SERVICE_API_KEY con la clave de agent-embeddings.")
         timeout = options["timeout"] if options["timeout"] is not None else settings.RAG_BOOTSTRAP_TIMEOUT_SECONDS
         deadline = time.monotonic() + max(0, timeout)
         while True:

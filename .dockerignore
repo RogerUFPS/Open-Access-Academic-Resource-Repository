@@ -1,6 +1,8 @@
 Backend_Service/.env
 **/.git
 **/.env
+Backend/.migrate.env
+Postgres/.roles.env
 **/.env.*
 !**/.env.example
 **/__pycache__

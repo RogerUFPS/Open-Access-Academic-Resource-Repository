@@ -95,7 +95,7 @@ class DeliveryCorpusTests(TestCase):
         self.assertTrue(any(key == row["key"] for key, _ in result["unavailable"]))
         self.assertFalse(RagExample.objects.filter(key=row["key"]).exists())
 
-    @override_settings(RAG_ENABLED=True)
+    @override_settings(RAG_ENABLED=True, AGENT_SERVICE_API_KEY="encoder-test")
     def test_startup_waits_for_matching_encoder_and_indexes_approved_corpus(self):
         response = MagicMock()
         response.json.return_value = {"ready": True, "model_id": MODEL_ID}
@@ -105,7 +105,7 @@ class DeliveryCorpusTests(TestCase):
             call_command("prepare_delivery_rag", stdout=StringIO())
         self.assertEqual(index.call_count, 71)
 
-    @override_settings(RAG_ENABLED=True)
+    @override_settings(RAG_ENABLED=True, AGENT_SERVICE_API_KEY="encoder-test")
     def test_unready_encoder_fails_startup_without_duplicating_imported_data(self):
         response = MagicMock()
         response.json.return_value = {"ready": False, "model_id": MODEL_ID}

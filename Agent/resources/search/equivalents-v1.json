@@ -1,12 +1,15 @@
 {
-  "version": "reviewed-equivalents-v1-exp-05+draft-exp-d-20261209",
+  "version": "reviewed-equivalents-v2",
+  "purpose": "Equivalencias lingüísticas explícitas. No acredita cobertura editorial; no se alimenta del RAG ni de conversaciones.",
   "families": [
     {"id": "es-bioplastics", "language": "es", "terms": ["bioplásticos", "bioplástico"], "basis": "Número gramatical del mismo material, sin identificar polímeros ni procesos concretos."},
     {"id": "es-microbial-fermentation", "language": "es", "terms": ["fermentación microbiana", "fermentación por microorganismos"], "basis": "Paráfrasis del agente del proceso; no sustituye microorganismos por bacterias, especies ni sustratos."},
     {"id": "es-reading", "language": "es", "terms": ["comprensión lectora", "comprensión de lectura"], "basis": "Dos expresiones del mismo fenómeno de comprensión de textos."},
     {"id": "es-primary", "language": "es", "terms": ["educación primaria", "enseñanza primaria"], "basis": "Mismo nivel educativo; no incorpora otros niveles."},
     {"id": "es-higher", "language": "es", "terms": ["educación superior", "enseñanza superior"], "basis": "Mismo nivel educativo; no sustituye por educación universitaria, que puede ser un subconjunto."},
-    {"id": "es-machine-learning", "language": "es", "terms": ["aprendizaje automático", "aprendizaje de máquina"], "basis": "Denominaciones españolas del mismo concepto; no equivalen a toda inteligencia artificial."},
+    {"id": "es-machine-learning", "language": "es", "terms": ["aprendizaje automático", "aprendizaje de máquina", "machine learning"], "basis": "Denominaciones del mismo concepto. El anglicismo se usa también en publicaciones en español; no equivale a toda inteligencia artificial.", "source": "https://www.ibm.com/es-es/think/topics/machine-learning"},
+    {"id": "es-flooding", "language": "es", "terms": ["inundaciones", "inundación", "anegamientos", "anegamiento"], "basis": "En el sentido hídrico, anegar es inundar. No añade causas, tipos de inundación ni ubicaciones.", "source": "https://dle.rae.es/anegar"},
+    {"id": "es-gis", "language": "es", "terms": ["sistemas de información geográfica", "sistema de información geográfica", "SIG", "GIS"], "basis": "Nombre completo y siglas española e inglesa del mismo sistema. Las siglas se ofrecen cuando se menciona el nombre completo.", "source": "https://www.esri.com/es-es/what-is-gis/overview", "expand_from": ["sistemas de información geográfica", "sistema de información geográfica"]},
     {"id": "es-wastewater", "language": "es", "terms": ["aguas residuales", "agua residual"], "basis": "Variación de número; no sustituye por agua potable ni por un contaminante particular."},
     {"id": "es-wetlands", "language": "es", "terms": ["humedales construidos", "humedal construido"], "basis": "Variación de número de la misma técnica; no incorpora humedales naturales."},
     {"id": "es-web-applications", "language": "es", "terms": ["aplicaciones web", "aplicación web"], "basis": "Variación de número; no añade un lenguaje o plataforma."},
@@ -20,16 +23,6 @@
     {"id": "pt-bioplastics", "language": "pt", "terms": ["bioplásticos", "bioplástico"], "basis": "Variação de número do mesmo material."},
     {"id": "pt-machine-learning", "language": "pt", "terms": ["aprendizado de máquina", "aprendizagem de máquina"], "basis": "Denominações portuguesas do mesmo conceito, sem ampliar para inteligência artificial."},
     {"id": "pt-web-applications", "language": "pt", "terms": ["aplicações web", "aplicação web"], "basis": "Variação de número da mesma categoria."},
-    {"id": "pt-databases", "language": "pt", "terms": ["banco de dados", "bancos de dados"], "basis": "Variação de número do mesmo conceito computacional; sem ampliar a sistema de informação."},
-
-    {"id": "es-dieta-mediterranea", "language": "es", "terms": ["dieta mediterránea", "alimentación mediterránea"], "basis": "draft; descripción de procedencia excluida del replay.", "review_required": true, "status": "draft"},
-    {"id": "es-older-adults", "language": "es", "terms": ["adultos mayores", "personas mayores", "tercera edad", "persona de edad avanzada"], "basis": "draft; descripción de procedencia excluida del replay.", "review_required": true, "status": "draft"},
-    {"id": "es-artificial-intelligence", "language": "es", "terms": ["inteligencia artificial", "inteligencia de máquina"], "basis": "draft; descripción de procedencia excluida del replay.", "review_required": true, "status": "draft"},
-    {"id": "es-diagnostic-imaging", "language": "es", "terms": ["diagnóstico por imagen", "diagnóstico por la imagen", "imagen diagnóstica", "diagnóstico médico por imagen"], "basis": "draft; descripción de procedencia excluida del replay.", "review_required": true, "status": "draft"},
-    {"id": "es-breast-cancer", "language": "es", "terms": ["cáncer de mama", "cáncer mamario", "cáncer de la mama"], "basis": "draft; descripción de procedencia excluida del replay.", "review_required": true, "status": "draft"},
-    {"id": "es-covid19", "language": "es", "terms": ["COVID-19", "COVID19", "enfermedad por coronavirus de 2019"], "basis": "draft; descripción de procedencia excluida del replay.", "review_required": true, "status": "draft"},
-    {"id": "es-primary-health-care", "language": "es", "terms": ["atención primaria", "atención primaria de salud", "asistencia sanitaria de primer nivel"], "basis": "draft; descripción de procedencia excluida del replay.", "review_required": true, "status": "draft"},
-    {"id": "es-microplastics", "language": "es", "terms": ["microplásticos", "micropartículas de plástico"], "basis": "draft; descripción de procedencia excluida del replay.", "review_required": true, "status": "draft"},
-    {"id": "es-superconductivity", "language": "es", "terms": ["superconductores", "superconductividad"], "basis": "draft; descripción de procedencia excluida del replay.", "review_required": true, "status": "draft"}
+    {"id": "pt-databases", "language": "pt", "terms": ["banco de dados", "bancos de dados"], "basis": "Variação de número do mesmo conceito computacional; sem ampliar a sistema de informação."}
   ]
 }

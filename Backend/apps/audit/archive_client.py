@@ -1,7 +1,6 @@
-"""Cliente HTTP de AuditCompressor para consultar auditoría archivada.
+"""Cliente HTTP de AuditCompressor para consultar auditoría histórica y resolver anomalías.
 
-Solo lectura: el Backend nunca crea snapshots ni ejecuta offload. La API Key
-es server-to-server y nunca se incluye en respuestas ni mensajes de error.
+La API Key es server-to-server y nunca se incluye en respuestas ni mensajes de error.
 """
 
 import datetime as dt

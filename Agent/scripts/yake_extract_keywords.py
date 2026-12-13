@@ -11,7 +11,7 @@ from biblioteca_agent.text import normalize_text
 GENERIC_PATH = RESOURCES_DIR / "keywords/stopwords.json"
 
 
-def _extract(text, language, origin, limit=20):
+def _extract(text, language, limit=20):
     if not text.strip():
         return []
     extractor = yake.KeywordExtractor(lan=language, n=3, dedupLim=0.85, top=limit)
@@ -24,7 +24,7 @@ def _extract(text, language, origin, limit=20):
         {
             "termino": normalize_text(term),
             "relevancia": round(1.0 if high == low else 1 - ((score - low) / (high - low)), 4),
-            "origen": origin,
+            "origen": "prompt",
         }
         for term, score in raw
         if normalize_text(term)
@@ -33,14 +33,13 @@ def _extract(text, language, origin, limit=20):
 
 def handler(args):
     prompt = args.get("prompt_normalizado", "")
-    platform_text = args.get("texto_unificado", "")
     language = args.get("idioma_texto", "es")
     threshold = float(args.get("umbral_relevancia", 0.5))
     if not 0 <= threshold <= 1:
         raise ValueError("'umbral_relevancia' debe estar entre 0 y 1.")
     if language not in {"es", "en", "pt"}:
         language = "es"
-    keywords = _extract(prompt, language, "prompt") + _extract(platform_text, language, "plataforma")
+    keywords = _extract(prompt, language)
     generic = set()
     if args.get("excluir_genericas", True):
         with GENERIC_PATH.open(encoding="utf-8") as source:
@@ -49,7 +48,7 @@ def handler(args):
     for item in keywords:
         if item["relevancia"] < threshold or item["termino"] in generic:
             continue
-        key = (item["termino"], item["origen"])
+        key = item["termino"]
         if key not in best or best[key]["relevancia"] < item["relevancia"]:
             best[key] = item
     ordered = sorted(best.values(), key=lambda item: (-item["relevancia"], item["termino"], item["origen"]))

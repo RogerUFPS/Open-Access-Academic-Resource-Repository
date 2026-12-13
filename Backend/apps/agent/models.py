@@ -4,15 +4,13 @@ import uuid
 from django.db import models
 from django.db.models import Q
 
+from .model_choices import DEFAULT_MODEL, MODEL_CHOICES
 from .rag_models import RagDependency, RagEmbedding, RagExample, RagReviewEvent, RagRevision  # noqa: F401
-
-
-MODEL_CHOICES = [("qwen", "Qwen3-4B-Instruct-2507"), ("qwen3", "Qwen3-4B"), ("qwen35", "Qwen3.5-4B")]
 
 
 class AgentState(models.Model):
     id = models.PositiveSmallIntegerField(primary_key=True, default=1, editable=False)
-    active_model = models.CharField(max_length=8, choices=MODEL_CHOICES, default="qwen")
+    active_model = models.CharField(max_length=8, choices=MODEL_CHOICES, default=DEFAULT_MODEL)
     pending_model = models.CharField(max_length=8, choices=MODEL_CHOICES, blank=True)
     phase = models.CharField(max_length=16, default="ready", choices=[
         (name, name) for name in ("ready", "draining", "switching", "error")])

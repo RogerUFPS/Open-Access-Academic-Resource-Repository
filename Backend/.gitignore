@@ -6,6 +6,7 @@ db.sqlite3
 context.md
 pyrefly.toml
 docs/*
+!docs/MONITOREO_ENLACES.md
 !docs/guia_implementacion_chat.md
 !docs/rag_etapa_2.md
 !docs/rag_etapa_3.md

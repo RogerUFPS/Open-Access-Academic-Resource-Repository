@@ -21,7 +21,32 @@ registerHooks({
   },
 });
 
-const { mutateAgent } = await import("../src/shared/actions/backendMutations.js");
+const { mutateAccount, mutateAgent } = await import("../src/shared/actions/backendMutations.js");
+
+test.beforeEach((t) => {
+  const previous = process.env.BACKEND_INTERNAL_URL;
+  process.env.BACKEND_INTERNAL_URL = "http://backend:8000";
+  t.after(() => {
+    if (previous === undefined) delete process.env.BACKEND_INTERNAL_URL;
+    else process.env.BACKEND_INTERNAL_URL = previous;
+  });
+});
+
+test("missing API configuration sends neither credentials nor requests", async (t) => {
+  const previous = process.env.NEXT_PUBLIC_API_URL;
+  delete process.env.BACKEND_INTERNAL_URL;
+  delete process.env.NEXT_PUBLIC_API_URL;
+  t.after(() => {
+    if (previous !== undefined) process.env.NEXT_PUBLIC_API_URL = previous;
+  });
+  const fetch = t.mock.method(globalThis, "fetch", () => {
+    assert.fail("No debe conectarse a una API sin URL configurada");
+  });
+  const response = await mutateAccount("auth/login/", "POST", { email: "example@example.org" });
+  assert.equal(response.status, 503);
+  assert.match(response.data.detail, /BACKEND_INTERNAL_URL/);
+  assert.equal(fetch.mock.callCount(), 0);
+});
 
 test("cancel allows CPU model restoration beyond 90 seconds; switch keeps its request timeout", async (t) => {
   const requests = [];
